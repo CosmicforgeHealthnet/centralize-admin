@@ -12,6 +12,7 @@ import { useProductCapabilities, useProducts } from "@/lib/products.queries";
 import { BlockedPanel } from "./CfMeetBlocked";
 import CfMeetOverview from "./CfMeetOverview";
 import CfMeetSubNav from "./CfMeetSubNav";
+import ChannelsSection from "./channels/ChannelsSection";
 import ModuleBrowser from "./ModuleBrowser";
 import ReportsPanel from "./ReportsPanel";
 import ScopeSelector from "./ScopeSelector";
@@ -27,6 +28,14 @@ function SectionBody({ section, caps, product, scope }: { section: string; caps:
   if (section === OVERVIEW_SECTION) return <CfMeetOverview product={product} caps={caps} scope={scope} />;
   const def = sectionById(section);
   if (!def || !caps) return null;
+  if (def.custom === "channels") {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-[12px] text-muted-foreground">{def.description}</p>
+        <ChannelsSection caps={caps} scope={scope} role={product?.role} />
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-4">
       <p className="text-[12px] text-muted-foreground">{def.description}</p>
@@ -93,7 +102,7 @@ function CfMeetContent() {
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <header className="flex flex-col gap-1">
           <h1 className="font-poppins text-[20px] font-semibold text-foreground">CF Meet · {label}</h1>
-          <p className="text-[12px] text-muted-foreground">Read-only views served by CF Meet Admin. Every figure shows when it was observed, how fresh it is and how complete.</p>
+          <p className="text-[12px] text-muted-foreground">{section === "channels" ? "Served by CF Meet Admin. Every action needs a second staff member and is audited." : "Read-only views served by CF Meet Admin. Every figure shows when it was observed, how fresh it is and how complete."}</p>
         </header>
         {body}
       </div>

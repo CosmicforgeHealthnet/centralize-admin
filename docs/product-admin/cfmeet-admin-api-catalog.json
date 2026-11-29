@@ -8,10 +8,10 @@
   },
   "bridge_contract": {
     "contract": "cfmeet-admin-bridge",
-    "version": "2.0.0",
-    "source_commit": "67b65404c4be43ad06f79827d898eb3d7713916d",
+    "version": "2.1.0",
+    "source_commit": "958e4d60f6ab8c021b8ab028fd3702896409d150",
     "base_path": "/internal/cfmeet-admin/v1",
-    "capabilities": 255
+    "capabilities": 264
   },
   "exposure_environment": "unenrolled default (no Bridge enrollment, no enabled commands, no high-risk certification)",
   "http_status_policy": {
@@ -376,9 +376,9 @@
         "cfmeet.telecom.read",
         "cfmeet.platform.read"
       ],
-      "bridge_capability_count": 136,
+      "bridge_capability_count": 140,
       "exposure_states_unenrolled": {
-        "BLOCKED_DEPENDENCY": 136
+        "BLOCKED_DEPENDENCY": 140
       }
     },
     {
@@ -453,9 +453,9 @@
           ]
         }
       ],
-      "bridge_capability_count": 116,
+      "bridge_capability_count": 121,
       "exposure_states_unenrolled": {
-        "DISABLED": 116
+        "DISABLED": 121
       }
     },
     {
@@ -669,10 +669,10 @@
       "reports": [
         "cfmeet.report.safety_queue"
       ],
-      "bridge_capability_count": 66,
+      "bridge_capability_count": 75,
       "exposure_states_unenrolled": {
-        "BLOCKED_DEPENDENCY": 35,
-        "DISABLED": 31
+        "BLOCKED_DEPENDENCY": 39,
+        "DISABLED": 36
       },
       "bridge_capabilities": [
         {
@@ -1100,6 +1100,146 @@
           "cfmeet_capability_id": "cfmeet.messaging.key-transparency.checkpoint",
           "risk": "R3",
           "privacy": "INTERNAL",
+          "source_state": "AVAILABLE",
+          "exposure_state": "DISABLED",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED",
+            "HIGH_RISK_CERTIFICATION_REQUIRED"
+          ]
+        },
+        {
+          "bridge_capability_id": "messaging.channel-verifications.list",
+          "method": "GET",
+          "bridge_path": "/internal/cfmeet-admin/v1/messaging/channel-verifications",
+          "kind": "READ",
+          "module": "messaging",
+          "cfmeet_capability_id": "cfmeet.messaging.read",
+          "risk": "R1",
+          "privacy": "OPERATIONS_MINIMIZED",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "messaging.channel-reports.list",
+          "method": "GET",
+          "bridge_path": "/internal/cfmeet-admin/v1/messaging/channel-reports",
+          "kind": "READ",
+          "module": "messaging",
+          "cfmeet_capability_id": "cfmeet.messaging.read",
+          "risk": "R1",
+          "privacy": "SAFETY_EVIDENCE",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "messaging.channels.read",
+          "method": "GET",
+          "bridge_path": "/internal/cfmeet-admin/v1/messaging/channels/{channel_id}",
+          "kind": "READ",
+          "module": "messaging",
+          "cfmeet_capability_id": "cfmeet.messaging.read",
+          "risk": "R1",
+          "privacy": "OPERATIONS_MINIMIZED",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "messaging.channel-actions.list",
+          "method": "GET",
+          "bridge_path": "/internal/cfmeet-admin/v1/messaging/channel-actions",
+          "kind": "READ",
+          "module": "messaging",
+          "cfmeet_capability_id": "cfmeet.messaging.read",
+          "risk": "R1",
+          "privacy": "OPERATIONS_MINIMIZED",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "messaging.channel-verification.decide",
+          "method": "POST",
+          "bridge_path": "/internal/cfmeet-admin/v1/messaging/channel-verifications/{application_id}/decide",
+          "kind": "COMMAND",
+          "module": "messaging",
+          "cfmeet_capability_id": "cfmeet.messaging.channel-verification.decide",
+          "risk": "R3",
+          "privacy": "OPERATIONS_MINIMIZED",
+          "source_state": "AVAILABLE",
+          "exposure_state": "DISABLED",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED",
+            "HIGH_RISK_CERTIFICATION_REQUIRED"
+          ]
+        },
+        {
+          "bridge_capability_id": "messaging.channel-verification.revoke",
+          "method": "POST",
+          "bridge_path": "/internal/cfmeet-admin/v1/messaging/channels/{channel_id}/verification/revoke",
+          "kind": "COMMAND",
+          "module": "messaging",
+          "cfmeet_capability_id": "cfmeet.messaging.channel-verification.revoke",
+          "risk": "R3",
+          "privacy": "OPERATIONS_MINIMIZED",
+          "source_state": "AVAILABLE",
+          "exposure_state": "DISABLED",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED",
+            "HIGH_RISK_CERTIFICATION_REQUIRED"
+          ]
+        },
+        {
+          "bridge_capability_id": "messaging.channel.moderate",
+          "method": "POST",
+          "bridge_path": "/internal/cfmeet-admin/v1/messaging/channels/{channel_id}/moderate",
+          "kind": "COMMAND",
+          "module": "messaging",
+          "cfmeet_capability_id": "cfmeet.messaging.channel.moderate",
+          "risk": "R3",
+          "privacy": "SAFETY_EVIDENCE",
+          "source_state": "AVAILABLE",
+          "exposure_state": "DISABLED",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED",
+            "HIGH_RISK_CERTIFICATION_REQUIRED"
+          ]
+        },
+        {
+          "bridge_capability_id": "messaging.channel-post.takedown",
+          "method": "POST",
+          "bridge_path": "/internal/cfmeet-admin/v1/messaging/channels/{channel_id}/posts/{post_id}/takedown",
+          "kind": "COMMAND",
+          "module": "messaging",
+          "cfmeet_capability_id": "cfmeet.messaging.channel-post.takedown",
+          "risk": "R3",
+          "privacy": "SAFETY_EVIDENCE",
+          "source_state": "AVAILABLE",
+          "exposure_state": "DISABLED",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED",
+            "HIGH_RISK_CERTIFICATION_REQUIRED"
+          ]
+        },
+        {
+          "bridge_capability_id": "messaging.channel-report.resolve",
+          "method": "POST",
+          "bridge_path": "/internal/cfmeet-admin/v1/messaging/channel-reports/{report_id}/resolve",
+          "kind": "COMMAND",
+          "module": "messaging",
+          "cfmeet_capability_id": "cfmeet.messaging.channel-report.resolve",
+          "risk": "R3",
+          "privacy": "SAFETY_EVIDENCE",
           "source_state": "AVAILABLE",
           "exposure_state": "DISABLED",
           "blocker_codes": [

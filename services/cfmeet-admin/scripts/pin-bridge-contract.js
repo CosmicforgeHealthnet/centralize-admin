@@ -78,6 +78,13 @@ function queryShape(names) {
   return shape;
 }
 
+function purposesOf(query) {
+  const p = query.find((q) => q.name === "purpose");
+  const values = p && p.schema && Array.isArray(p.schema.enum) ? p.schema.enum : [];
+  for (const v of values) if (typeof v !== "string" || !/^[a-z][a-z-]{1,63}$/.test(v)) throw new Error("PURPOSE_VALUE_INVALID:" + v);
+  return [...values];
+}
+
 function pathParam(p) {
   const s = p.schema || {};
   const out = { name: p.name };
@@ -156,6 +163,10 @@ function buildPinnedRegistry(checkout) {
       path_params: params.filter((p) => p.in === "path").map(pathParam),
       query_shape: queryShape(query.map((p) => p.name)),
       query_required: query.filter((p) => p.required).map((p) => p.name),
+      // The purposes the Bridge accepts for this capability (the enum of its
+      // purpose query parameter); the Bridge refuses any other with
+      // PURPOSE_NOT_ALLOWED. Empty when the source publishes no enum.
+      purposes: purposesOf(query),
       request_body: body,
       success_status: success.status,
       success_media: success.media,

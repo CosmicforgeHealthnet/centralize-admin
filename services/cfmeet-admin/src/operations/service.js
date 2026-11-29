@@ -33,13 +33,17 @@ const { contractRevision } = require("../sync/bridge-consumer");
 const P = contracts.ProtocolError;
 const validateCommand = contracts.compile(contracts.schemas.SCHEMAS["operation-command.v1"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const UUID_ANY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const STALE_DISPATCH_MS = 60 * 1000;
 const REQUESTED_AT_SKEW_MS = 5 * 60 * 1000;
 // Owner decision: every two-person approval lives at most 12 hours (default).
 const APPROVAL_TTL_DEFAULT_SECONDS = 43200;
 
 // The Bridge accepts only its fixed, hyphenated purposes. A command's purpose
-// follows its module (operations switch-on requests are release requests).
+// follows its module (operations switch-on requests are release requests),
+// unless the pinned contract lists the purposes the capability accepts and
+// the module's purpose is not one of them: then the first listed one is used
+// (e.g. messaging.channel-verification.decide accepts only verification-review).
 const COMMAND_PURPOSE = Object.freeze({
   accounts: "support-review", organizations: "support-review", partners: "support-review", identity: "support-review",
   meetings: "abuse-review", messaging: "abuse-review", calling: "abuse-review", communications: "abuse-review",
@@ -47,8 +51,22 @@ const COMMAND_PURPOSE = Object.freeze({
   notifications: "ops-incident", operations: "ops-incident", privacy: "privacy-request", audit: "support-review", telecom: "ops-incident",
 });
 function commandPurpose(source) {
-  if (source.id.startsWith("operations.switch-on-requests.")) return "release-request";
-  return COMMAND_PURPOSE[source.module] || "ops-incident";
+  const preferred = source.id.startsWith("operations.switch-on-requests.") ? "release-request" : COMMAND_PURPOSE[source.module] || "ops-incident";
+  const accepted = Array.isArray(source.purposes) ? source.purposes : [];
+  return accepted.length === 0 || accepted.includes(preferred) ? preferred : accepted[0];
+}
+
+// Path parameters of a Bridge command from its target id: the id itself for
+// one parameter; "<a>:<b>" (the resource-id convention of the reads) when
+// every parameter is a UUID, so the split is unambiguous. Anything else is
+// not a shape HQ can address.
+function commandPathParams(source, targetId) {
+  const specs = source.path_params;
+  if (specs.length === 0) return {};
+  if (specs.length === 1) return { [specs[0].name]: targetId };
+  const parts = String(targetId).split(":");
+  if (!specs.every((p) => p.format === "uuid") || parts.length !== specs.length || !parts.every((v) => UUID_ANY.test(v))) return null;
+  return Object.fromEntries(specs.map((p, i) => [p.name, parts[i]]));
 }
 
 // Approval claim for the Bridge (interface v1 §3.4), from the consumed record.
@@ -312,9 +330,8 @@ function createOperations({ config, catalog, operations, approvals, bridgeClient
     if (source.request_body && !R.validateBody(source, params.body).valid) throw new P("INVALID_REQUEST", "BODY_DOES_NOT_MATCH_SOURCE_CONTRACT");
     const bound = bindingErrors(params.body, command, now(), source.id);
     if (bound) throw new P("INVALID_REQUEST", bound.split(":")[0]);
-    const pathParams = {};
-    if (source.path_params.length === 1) pathParams[source.path_params[0].name] = command.target.id;
-    else if (source.path_params.length > 1) throw new P("INVALID_REQUEST", "UNSUPPORTED_COMMAND_SHAPE");
+    const pathParams = commandPathParams(source, command.target.id);
+    if (!pathParams) throw new P("INVALID_REQUEST", "UNSUPPORTED_COMMAND_SHAPE");
     const approvalRequired = cap.requires_independent_approval;
     if (approvalRequired && !params.approval_ref) throw new P("FORBIDDEN", "INDEPENDENT_APPROVAL_REQUIRED");
     let certification;
@@ -426,4 +443,4 @@ function createOperations({ config, catalog, operations, approvals, bridgeClient
   return { submit, readback, view, localCapabilities };
 }
 
-module.exports = { createOperations, localCapabilities, withinScope, approverIneligibility, decidableBy, settle, outcomeOf, READBACK, readbackMap, OPERATIONS_READ, LOCAL };
+module.exports = { createOperations, localCapabilities, commandPurpose, commandPathParams, withinScope, approverIneligibility, decidableBy, settle, outcomeOf, READBACK, readbackMap, OPERATIONS_READ, LOCAL };

@@ -1,10 +1,10 @@
 {
  "contract": "cfmeet-admin-bridge",
- "contract_version": "2.0.0",
+ "contract_version": "2.1.0",
  "contract_status": "PINNED",
  "source_repository": "CosmicforgeHealthnet/cfmeet",
- "source_commit": "67b65404c4be43ad06f79827d898eb3d7713916d",
- "reviewed_at": "2026-11-23",
+ "source_commit": "958e4d60f6ab8c021b8ab028fd3702896409d150",
+ "reviewed_at": "2026-11-29",
  "bridge_base_path": "/internal/cfmeet-admin/v1",
  "hq_principal": "cosmicforge-hq-cfmeet-admin",
  "product": "cfmeet",
@@ -15,22 +15,22 @@
   "Ed25519 staff assertion bound to request_digest; approval claim on TWO_PERSON capabilities"
  ],
  "artifacts": {
-  "services/admin-bridge/docs/contract/openapi.json": "28c63e21a1f75f17056d37588783c456a67f477bc23a1922c60ec3023473e635",
-  "services/admin-bridge/docs/contract/CFMEET_ADMIN_CAPABILITY_MATRIX.json": "57074a2bc57a2ab53a8f053bdebb219deb9d3724cc2d7e744f073c6cc71bd30b",
+  "services/admin-bridge/docs/contract/openapi.json": "eef9faa4ca4d8813139596ff344557732b8d54d5e56ecceb07c4af8cfd3b6761",
+  "services/admin-bridge/docs/contract/CFMEET_ADMIN_CAPABILITY_MATRIX.json": "40adc758aca3b70dc2d42feb036ff6f9e5ca6293c24498ef14aea79090cf00e6",
   "services/admin-bridge/docs/contract/event-adapters.v1.json": "fcb13506542158399d7b6931638c98670ba393f41be69ae3c36f9c1cd3babb06",
-  "services/admin-bridge/docs/contract/signing-profile.md": "7071358746061c69a895603d4a5b7efabe1ad609c7bdb77c582a9a11f63f6709",
-  "services/admin-bridge/docs/contract/SHA256SUMS": "c45035a3b9756998596f5faf784fc07590a3617570cfa9629dda0f0fa4518522"
+  "services/admin-bridge/docs/contract/signing-profile.md": "b6828b166163c4af6239ca589897eff485ae0de7a155bbc0019ca7b99180f6b9",
+  "services/admin-bridge/docs/contract/SHA256SUMS": "838d41d2ad9dcfe9e4c56b19fe1e87b4cce8fc64d6dcd598b1124390fe190559"
  },
  "openapi": {
   "openapi": "3.1.0",
-  "info_version": "2.0.0",
-  "path_count": 232
+  "info_version": "2.1.0",
+  "path_count": 241
  },
  "capability_matrix": {
-  "total": 255,
+  "total": 264,
   "by_state": {
-   "READ_ONLY": 129,
-   "AVAILABLE": 111,
+   "READ_ONLY": 133,
+   "AVAILABLE": 116,
    "DISABLED": 5,
    "BLOCKED_DEPENDENCY": 10
   }
