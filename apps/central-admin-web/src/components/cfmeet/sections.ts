@@ -1,7 +1,8 @@
 // CF Meet section pages (design §10). Each page shows one or more Product
 // Admin modules with a fixed read purpose; the purpose is part of every read
 // and is audited by CF Meet Admin. Verification is not here: it has its own
-// generalized page for every product.
+// generalized page for every product. Channel verification (cfmeet ADR 0072)
+// is on the Channels page, with channel moderation: it is not a verification case.
 
 import type { ReadPurpose } from "./catalog";
 
@@ -14,6 +15,8 @@ export interface CfMeetSectionDef {
   /** Report ids without the "cfmeet.report." prefix. */
   reports: string[];
   description: string;
+  /** A dedicated page instead of the generic module browser. */
+  custom?: "channels";
 }
 
 export const OVERVIEW_SECTION = "overview";
@@ -22,6 +25,7 @@ export const CFMEET_SECTIONS: readonly CfMeetSectionDef[] = [
   { id: "users", label: "Users", modules: ["accounts"], purpose: "support-review", reports: [], description: "CF Meet accounts: users, sessions, devices, security history and duplicates." },
   { id: "meetings", label: "Meetings", modules: ["meetings"], purpose: "support-review", reports: ["meeting_activity"], description: "Spaces, meetings, live meetings, participants, recordings, webinars and meeting reports. No media or transcripts content." },
   { id: "chat-safety", label: "Chat safety", modules: ["messaging"], purpose: "abuse-review", reports: ["safety_queue"], description: "Message reports, moderation, holds, exports, deletion requests and off-switches. Encrypted content is never readable by HQ." },
+  { id: "channels", label: "Channels", modules: ["messaging"], purpose: "abuse-review", reports: [], custom: "channels", description: "Channel verification and moderation: the verification queue, channel and post reports, restrict, suspend, ban or restore a channel, take down a post, and HQ's action history. Every action needs a second staff member. HQ sees handles, codes, states and counts, never posts or reporters." },
   { id: "calls", label: "Calls", modules: ["calling"], purpose: "abuse-review", reports: [], description: "Calls, live calls, abuse reports, blocks, limits, spend, routing and incidents. No call audio." },
   { id: "profiles", label: "Profiles", modules: ["communications"], purpose: "support-review", reports: ["communications_metrics"], description: "Communications profiles, reports, holds and audit." },
   { id: "organizations", label: "Organizations", modules: ["organizations"], purpose: "support-review", reports: [], description: "Organizations, members, teams, policies, bindings and audit." },

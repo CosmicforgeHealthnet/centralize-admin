@@ -44,19 +44,19 @@ const selectClass = "h-8 rounded-md border border-border bg-background px-2 font
 
 // ── Outcome display ───────────────────────────────────────────────
 
-function VersionConflict({ onRefresh }: { onRefresh: () => void }) {
+function VersionConflict({ onRefresh, noun = "case" }: { onRefresh: () => void; noun?: string }) {
   return (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-600/30 bg-amber-50 p-3 dark:bg-amber-950/40">
       <p className="flex items-center gap-1.5 font-poppins text-[12px] font-medium text-amber-800 dark:text-amber-300">
-        <AlertTriangle className="h-4 w-4" aria-hidden="true" /> The case changed since you loaded it — refresh before acting again.
+        <AlertTriangle className="h-4 w-4" aria-hidden="true" /> The {noun} changed since you loaded it — refresh before acting again.
       </p>
-      <button type="button" className={outlineButton} onClick={onRefresh}>Refresh case</button>
+      <button type="button" className={outlineButton} onClick={onRefresh}>Refresh {noun}</button>
     </div>
   );
 }
 
-function Refusal({ error, onRefresh }: { error: ProductApiError; onRefresh: () => void }) {
-  if (isVersionConflictReason(error.reason)) return <VersionConflict onRefresh={onRefresh} />;
+export function Refusal({ error, onRefresh, noun }: { error: ProductApiError; onRefresh: () => void; noun?: string }) {
+  if (isVersionConflictReason(error.reason)) return <VersionConflict onRefresh={onRefresh} noun={noun} />;
   return (
     <div role="alert" className="flex flex-col gap-1 rounded-md border border-red-600/30 bg-red-50 p-3 dark:bg-red-950/40">
       <p className="font-poppins text-[12px] font-medium text-red-800 dark:text-red-300">Refused: {refusalText(error)}</p>
@@ -66,8 +66,8 @@ function Refusal({ error, onRefresh }: { error: ProductApiError; onRefresh: () =
 }
 
 /** Settled (or open) outcome of a sent case command. */
-export function OperationOutcome({ operation, onRefresh, onView }: { operation: OperationView; onRefresh: () => void; onView: () => void }) {
-  if (operation.status === "FAILED" && isVersionConflictReason(operation.reason_code)) return <VersionConflict onRefresh={onRefresh} />;
+export function OperationOutcome({ operation, onRefresh, onView, noun }: { operation: OperationView; onRefresh: () => void; onView: () => void; noun?: string }) {
+  if (operation.status === "FAILED" && isVersionConflictReason(operation.reason_code)) return <VersionConflict onRefresh={onRefresh} noun={noun} />;
   const text =
     operation.status === "SUCCEEDED" ? "Done: the source confirmed the change."
       : operation.status === "FAILED" ? `The source refused the command (${operation.reason_code ?? "no reason given"}).`
@@ -174,8 +174,10 @@ function ActionForm({
 }
 
 // ── A request waiting for (or past) its approval ──────────────────
+// Shared with the CF Meet channel actions: `item` is the record the command
+// targets (only its current version is used) and `noun` names it.
 
-function PreparedRequest({
+export function PreparedRequest({
   productId,
   record,
   item,
@@ -184,15 +186,17 @@ function PreparedRequest({
   onUpdate,
   onRemove,
   onRefresh,
+  noun = "case",
 }: {
   productId: string;
   record: PreparedCommand;
-  item: VerificationCaseDetail;
+  item: { version: number };
   readQuery: ResourceDetailQuery;
   staffId: string;
   onUpdate: (patch: Partial<PreparedCommand>) => void;
   onRemove: () => void;
   onRefresh: () => void;
+  noun?: string;
 }) {
   const commandId = record.command.command_id;
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -253,7 +257,7 @@ function PreparedRequest({
         <div className="flex min-w-0 flex-col">
           <span className="font-poppins text-[13px] font-semibold text-foreground">{record.action_label}</span>
           <span className="break-all font-poppins text-[11px] text-muted-foreground">
-            For case version {record.command.target.expected_version} · reason {record.command.reason_code} · requested <TimeText iso={record.created_at} />
+            For {noun} version {record.command.target.expected_version} · reason {record.command.reason_code} · requested <TimeText iso={record.created_at} />
           </span>
         </div>
         <div className="flex items-center gap-1">
@@ -266,7 +270,7 @@ function PreparedRequest({
 
       {record.run ? (
         operation ? (
-          <OperationOutcome operation={operation} onRefresh={onRefresh} onView={() => { setDrawerOperation(commandId); setDrawerOpen(true); }} />
+          <OperationOutcome operation={operation} onRefresh={onRefresh} noun={noun} onView={() => { setDrawerOperation(commandId); setDrawerOpen(true); }} />
         ) : runMutation.isPending ? (
           <p role="status" className="font-poppins text-[12px] text-muted-foreground">Sending once…</p>
         ) : !error ? (
@@ -294,11 +298,11 @@ function PreparedRequest({
           {a && a.status === "REVOKED" && <p role="status" className="font-poppins text-[12px] text-foreground">This approval was revoked. Nothing was sent.</p>}
           {a && a.expired && <p role="status" className="font-poppins text-[12px] text-foreground">This approval expired before it was used. Nothing was sent.</p>}
           {a && a.status === "CONSUMED" && <p role="status" className="font-poppins text-[12px] text-foreground">This approval was already used by an operation.</p>}
-          {a && !a.expired && (a.status === "APPROVED" || a.status === "PROPOSED") && versionChanged && <VersionConflict onRefresh={onRefresh} />}
+          {a && !a.expired && (a.status === "APPROVED" || a.status === "PROPOSED") && versionChanged && <VersionConflict onRefresh={onRefresh} noun={noun} />}
         </ProductDataState>
       )}
 
-      {error && <Refusal error={error} onRefresh={onRefresh} />}
+      {error && <Refusal error={error} onRefresh={onRefresh} noun={noun} />}
 
       <div className="flex flex-wrap gap-2">
         {runnable && (
