@@ -14,7 +14,8 @@
 //     iat <= nbf <= now < exp, short lifetime, auth_time <= iat, request
 //     digest over method/URI/body, unique JTI, non-revoked session, the
 //     capability permission, exact scope claims (zone/tenant on every
-//     route), an approved role, a purpose from the Bridge's fixed list, and
+//     route), an approved role, a purpose from the Bridge's fixed list (and
+//     from the capability's own purposes when the contract lists them), and
 //     the approval claim on TWO_PERSON capabilities (interface v1 §3.4);
 //   - route matching only from the pinned registry; policy and feature
 //     gates; JSON responses validated against the pinned result schema
@@ -100,6 +101,8 @@ async function startFakeBridge({ pki, workloadUri, staffPublicKey, hmacKeys, iss
     if (!claims.roles.some((r) => roles.includes(r))) return "ROLE";
     if (!claims.market_scopes.includes(query.get("market")) || !claims.organization_scopes.includes(query.get("organization"))) return "SCOPE";
     if (!R.PURPOSES.includes(query.get("purpose"))) return "PURPOSE";
+    // Like the Bridge: a capability that lists its purposes accepts no other.
+    if (Array.isArray(cap.purposes) && cap.purposes.length > 0 && !cap.purposes.includes(query.get("purpose"))) return "PURPOSE_NOT_ALLOWED";
     const approval = approvalCheck(cap, claims);
     if (approval) return approval;
     if (R.needsZoneTenant(cap) && (!Array.isArray(claims.zone_scopes) || !claims.zone_scopes.includes(query.get("zone")) || !Array.isArray(claims.tenant_scopes) || !claims.tenant_scopes.includes(query.get("tenant")))) return "ZONE_SCOPE";

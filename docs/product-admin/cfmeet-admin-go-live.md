@@ -13,14 +13,14 @@ through the `Product Admin staging operations` GitHub Actions workflow.
 **Secrets never go into git, chat, tickets or CI logs.** Operators carry them
 as sealed files.
 
-## Where things stand (2026-11-23)
+## Where things stand (2026-11-29)
 
 | Item | State |
 |---|---|
 | HQ: `services/cfmeet-admin` | Built. The image is built and smoke-tested in CI. In staging it starts with every flag off |
-| HQ: pinned Bridge contract | cfmeet `main` `67b65404`, contract 2.0.0 (response envelope `1.0`): 129 reads and 111 commands are in the contract. **This is a contract pin only: nothing is live** |
+| HQ: pinned Bridge contract | cfmeet `main` `958e4d60`, contract 2.1.0 (response envelope `1.0`): 133 reads and 116 commands are in the contract, including the channel verification and moderation family (ADR 0072). **This is a contract pin only: nothing is live** |
 | HQ: Bridge network | HQ staging and CF Meet production share one VPS, so the default transport is **same-host** (`PA_CM_BRIDGE_MODE=same-host`): `cf-staging-cfmeet-bridge` (`10.231.14.0/28`) is internal and holds exactly CF Meet Admin (`.3`), its worker (`.4`) and CF Meet's relay `cfmeet-admin-bridge-hq-relay` (`.2`). Rehearsed in Infrastructure Security CI with a stand-in relay; the tunnel transport stays available for separate hosts |
-| CF Meet: Bridge runtime | **Dark.** The code is on cfmeet `main`, but cfmeet #133 (dark deployment) is not merged, HQ is not enrolled and no activation has run |
+| CF Meet: Bridge runtime | **Dark.** The bridge container runs in CF Meet production at `958e4d60` with every flag off. CF Meet's activation reconciliation (2026-11-29) shows `activate-admin-bridge` recorded but not yet verified; `activate-admin-bridge-hq`, the owner families (including `-messaging`) and `-hq-commands` have not run, and HQ is not enrolled |
 | CF Meet: event feed | `hq.events.feed`/`hq.events.ack` are served from contract 2.0.0, so the HQ worker uses them once the Bridge is live and `CFMEET_BRIDGE_FEED_ENABLED=true` |
 | CF Meet: datasets | All 8 datasets have owner sources in contract 2.0.0. Figures appear only after the Bridge is live and its collector has run |
 | CF Meet: commands | In the contract, but **keep every command disabled** (`CFMEET_ADMIN_ENABLED_COMMANDS` empty) until CF Meet confirms each family is live. See step 7 |
@@ -272,6 +272,25 @@ until CF Meet confirms each one:
 | `cfmeet.organizations.organization.export` | A Notification Service template for the download email (the owner refuses with a definite 409 until then) |
 | `cfmeet.messaging.export.request` | The recipient's claim screen |
 | `cfmeet.accounts.user.export` | The Meeting Service's download page for the user (the email link is DOWNLOAD_LINK_EMAIL) |
+
+**Channel verification and moderation (contract 2.1.0, ADR 0072).** HQ's
+screens are on the CF Meet page, section *Channels*. All five commands are R3
+and TWO_PERSON, so each runs only through propose, an independent approver,
+then one run of the same command. They are not on the hold list. To switch
+them on:
+
+| Side | Step |
+|---|---|
+| CF Meet | `activate-admin-bridge-messaging` (Messaging grant, owner URL, `ADMIN_BRIDGE_MODULE_MESSAGING=true`) |
+| CF Meet | The read-only policy revision grants `messaging.channel-verifications.read`, `messaging.channels.read` and `messaging.channel-actions.read` to `cfmeet.verification.reviewer` and `cfmeet.trust_safety`, and `messaging.channel-reports.read` to `cfmeet.trust_safety` |
+| CF Meet | The command policy revision (CF Meet runbook §3.1) grants `messaging.channel-verification.decide` to `cfmeet.verification.reviewer`; `messaging.channel-verification.revoke` to both roles; `messaging.channel.moderate`, `messaging.channel-post.takedown` and `messaging.channel-report.resolve` to `cfmeet.trust_safety`. Then `activate-admin-bridge-hq-commands` |
+| HQ | Product grants with role `cfmeet.verification.reviewer` (verification queue) or `cfmeet.trust_safety` (moderation), each with `resource.read` and `operation.submit` |
+| HQ | A two-reviewer high-risk certification for each of `cfmeet.messaging.channel-verification.decide`, `cfmeet.messaging.channel-verification.revoke`, `cfmeet.messaging.channel.moderate`, `cfmeet.messaging.channel-post.takedown` and `cfmeet.messaging.channel-report.resolve`, then list them in `CFMEET_ADMIN_ENABLED_COMMANDS` |
+
+HQ sends `decide` with the purpose `verification-review` (the only one the
+Bridge accepts for it) and the other four with `abuse-review`. A post takedown
+is addressed as `<channel_id>:<post_id>`; its expected version is the
+channel's version.
 
 Secrets and exports never pass through HQ. The owner delivers them to the
 rightful recipient (claim link or reveal-once), and HQ receives a reference

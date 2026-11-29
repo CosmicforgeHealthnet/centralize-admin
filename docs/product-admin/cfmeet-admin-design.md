@@ -133,8 +133,8 @@ Roles are carried on HQ product grants. The bridge's signed access policy maps e
 |---|---|
 | `cfmeet.viewer` | Metrics and reports |
 | `cfmeet.support` | Users, meetings and profiles reads; request status, session and email changes |
-| `cfmeet.trust_safety` | Abuse queues, moderation, suspensions, holds |
-| `cfmeet.verification.reviewer` | Verification cases |
+| `cfmeet.trust_safety` | Abuse queues, moderation, suspensions, holds; channel reports, channel moderation, post takedowns and verification revocation |
+| `cfmeet.verification.reviewer` | Verification cases; channel verification decisions and revocation |
 | `cfmeet.partner_ops` | Partners, apps, identity; workspace and key actions |
 | `cfmeet.finance` | Finance reports, usage |
 | `cfmeet.pricing.editor` / `cfmeet.pricing.approver` | Editor: draft or submit prices and plans. Approver: approve, activate, freeze |
