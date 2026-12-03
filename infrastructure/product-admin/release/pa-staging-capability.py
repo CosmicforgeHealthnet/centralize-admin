@@ -42,7 +42,11 @@ def validate(data):
     match("sha", r"[a-f0-9]{40}")
     match("run", r"[0-9]{1,20}-[0-9]{1,10}")
     match("user", r"[A-Za-z0-9][A-Za-z0-9_\-\[\]]{0,99}")
-    match("token", r"[A-Za-z0-9_\-]{1,4096}")
+    # Treat GitHub credentials as opaque RFC 6750 bearer tokens. Both legacy
+    # ghs_ tokens and the stateless ghs_APPID_JWT format contain valid characters.
+    # Reject whitespace, controls, quotes, and oversized input before HTTP or Docker.
+    if len(data["token"]) > 4096 or not re.fullmatch(r"[A-Za-z0-9._~+/-]+=*", data["token"]):
+        raise ValueError("invalid token")
     for key, service in (("pic", "product-integration-core"), ("karryam", "karryam-admin"), ("cfmeet", "cfmeet-admin")):
         if key == "cfmeet" and not data[key]:
             continue
@@ -123,17 +127,21 @@ def certify(data):
     def require_head():
         if api_json("/git/ref/heads/staging",token)["object"]["sha"]!=sha:
             raise ValueError("staging revision superseded")
+    print("CERTIFY: current staging revision", file=sys.stderr, flush=True)
     require_head()
+    print("CERTIFY: exact push run and attempt", file=sys.stderr, flush=True)
     record=api_json("/actions/runs/"+str(run),token)
     if (record.get("head_sha")!=sha or record.get("head_branch")!="staging"
         or record.get("event")!="push" or record.get("run_attempt")!=attempt
         or record.get("path")!=".github/workflows/product-admin-staging-ops.yml"):
         raise ValueError("not the exact staging-push delivery run")
+    print("CERTIFY: required CI and image publication jobs", file=sys.stderr, flush=True)
     jobs=api_json("/actions/runs/"+str(run)+"/attempts/"+str(attempt)+"/jobs?per_page=100",token)["jobs"]
     for required in ("S0 - reviewed commit and required CI","Build, smoke-test and publish immutable images"):
         matches=[j for j in jobs if j.get("name")==required]
         if len(matches)!=1 or matches[0].get("conclusion")!="success":
             raise ValueError("required delivery job not successful")
+    print("CERTIFY: certified artifact and immutable image digests", file=sys.stderr, flush=True)
     arts=api_json("/actions/runs/"+str(run)+"/artifacts?per_page=100",token)["artifacts"]
     arts=[x for x in arts if x.get("name")=="product-admin-image-digests" and not x.get("expired")]
     if len(arts)!=1:
@@ -146,6 +154,7 @@ def certify(data):
         raise ValueError("requested images differ from CI-certified digests")
     # Fixed reviewed privileged code can serve unlimited application revisions,
     # but any change to that root code requires explicit capability reinstallation.
+    print("CERTIFY: installed root bundle matches reviewed commit", file=sys.stderr, flush=True)
     for rel in BUNDLE_FILES:
         file=BUNDLE/rel
         protected(file)
@@ -166,11 +175,14 @@ def main():
         if len(raw) > 16384:
             raise ValueError("request too large")
         data = json.loads(raw)
+        if isinstance(data, dict) and data.get("op") == "deploy":
+            print("CERTIFY: typed deployment request", file=sys.stderr, flush=True)
         env = validate(data)
         if data["op"] == "probe":
             print(PROTOCOL)
             return
         certify(data)
+        print("CERTIFY: passed; starting scoped staging deployment", file=sys.stderr, flush=True)
         # No caller-provided PATH, Docker context, PA_* overrides, shell or command.
         os.umask(0o077)
         os.chdir("/")
@@ -179,7 +191,9 @@ def main():
             "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", **env
         })
     except (OSError, ValueError, TypeError, KeyError, zipfile.BadZipFile, urllib.error.URLError) as exc:
-        # Never print raw request, token, or arbitrary exception text.
+        # Never print raw request, token, URL, or arbitrary exception text.
+        if isinstance(exc, urllib.error.HTTPError):
+            print("CERTIFY: GitHub HTTP status " + str(exc.code), file=sys.stderr)
         print("BLOCKED: request, CI image provenance, or installed root bundle verification failed. No privileged deployment was started.", file=sys.stderr)
         sys.exit(1)
 
