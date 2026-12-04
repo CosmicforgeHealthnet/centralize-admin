@@ -19,7 +19,7 @@ const q = (extra = {}) => ({ market: SCOPE.market, organization: SCOPE.organizat
 const report = (h, id, query, claims = {}) => protocolGet(h, "/reports/cfmeet.report." + id, query, { action: "report.read", ...claims });
 
 test("all CF Meet reports are cataloged with source, grain, units and definition", () => {
-  assert.equal(REPORTS.length, 15);
+  assert.equal(REPORTS.length, 16);
   const R = require("../src/bridge/contracts/registry");
   for (const r of REPORTS) {
     assert.ok(r.definition && r.grain && r.units.length && ["BRIDGE", "LOCAL", "BLOCKED"].includes(r.kind), r.id);

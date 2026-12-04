@@ -8,6 +8,7 @@
 // or a follower.
 
 import type { CfMeetScope } from "../catalog";
+import type { CfMeetActionDef } from "../CfMeetCommands";
 import type { CommandScope, ResourceDetailQuery } from "@/types/products.types";
 
 export const MESSAGING_READ = "cfmeet.messaging.read";
@@ -155,18 +156,8 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 // ── Commands ──────────────────────────────────────────────────────
 
-/** One action HQ can take. The server decides; `appliesTo` only hides actions that cannot apply. */
-export interface ChannelActionDef {
-  id: string;
-  /** Bridge command id; the HQ capability is `cfmeet.<command>`. */
-  command: string;
-  label: string;
-  /** Fixed body fields besides operation_id, reason_code, expected_version and note. */
-  fields: Record<string, string>;
-  /** Reason codes (UPPER_SNAKE, 3-48 characters). */
-  reasons: readonly string[];
-  destructive?: boolean;
-}
+/** One channel action (the shared CF Meet action shape; see ../CfMeetCommands). */
+export type ChannelActionDef = CfMeetActionDef;
 
 const MODERATION_REASONS = ["SPAM", "HARASSMENT", "HATE_SPEECH", "VIOLENT_CONTENT", "SEXUAL_CONTENT", "IMPERSONATION", "MISINFORMATION", "ILLEGAL_CONTENT", "POLICY_VIOLATION"] as const;
 

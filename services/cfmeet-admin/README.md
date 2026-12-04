@@ -65,9 +65,9 @@ Before every pin, read "Deviations from HQ interface v1" in `cfmeet/docs/admin/c
 - **12-hour approvals.** `cfmeet.governance.approval.propose` allows `ttl_seconds` from 60 to 43,200. The default is 43,200.
 - **Approvals inbox.** `cfmeet.governance.read` (READ_ONLY, local records, no Bridge call) serves `approvals-pending`, `approvals-mine` and `approvals/{id}` through the resource routes (`src/modules/approvals-inbox.js`). "Waiting for me" uses the decide path's own second-person rule; reads are scoped, MFA-fresh, audited and sealed-paged like module reads. Proposals record the proposing command's target, reason code and case reference for display (migration 005).
 - **Modules.** 17 modules plus platform metadata, from accounts to telecom (design §4). Each has one `cfmeet.<module>.read` capability; commands are `cfmeet.<bridge capability id>`. See `src/modules/catalog.js`.
-- **Reports.** 15 reports (`src/modules/reports.js`):
+- **Reports.** 16 reports (`src/modules/reports.js`):
   - Bridge summaries: meeting activity, communications metrics, partner usage, finance usage, estimated charges (withheld under partial coverage), plan spread, and service health.
-  - Local projection queues: verification, safety (4 owners), partner workspaces, and incidents (5 owners). Owners are never added together.
+  - Local projection queues: verification, safety (4 owners), partner workspaces, Partner Portal accounts (`partner_accounts`, from `partner.account.changed.v1`), and incidents (5 owners). Owners are never added together.
   - Pipeline reports.
   - Telecom stays an explicit blocked dependency.
 - **Datasets.** The 8 Bridge datasets (Track A §11) are pulled by the worker every `CFMEET_BRIDGE_DATASET_PULL_SECONDS` from `GET /datasets/{id}` (SCOPED_WINDOW, `metrics-read`).
@@ -77,7 +77,8 @@ Before every pin, read "Deviations from HQ interface v1" in `cfmeet/docs/admin/c
   - `cfmeet.sync_health` is HQ-local.
   - Only datasets listed in `CFMEET_ADMIN_CERTIFIED_DATASETS` are pulled or served.
 - **Events.** One adapter per (owner service, export type). Abuse reports come from 4 owners and incidents from 5. Events whose owner, type or fields don't match are quarantined.
-  - Track A ships the A0 adapters without fields until A7, so every payload is quarantined until then (fail closed).
+  - From contract 2.2.0 every pinned adapter declares its fields (`{type, pattern, format, minimum, source}`; `source` names the `hq.events.feed` item member). The verifier checks declared fields as well as HQ's draft form; `declaredPayload` maps a feed item through the `source` members.
+  - The worker still reads the HQ draft feed envelope (`events`, `head_sequence`, per-event `payload` and scope). The real Bridge feed item (`HqEvent`: `sequence, event_id, type, producer, subject, state, version, occurred_at, appended_at`, page `items, next_cursor`) is not adapted yet, so real feed events are quarantined (fail closed) until the consumer maps them.
   - No snapshot-backfill contract exists: open entity gaps are reported (`BACKFILL_CONTRACT_NOT_AVAILABLE`), never filled in.
 - **Container.** uid/gid **10003**, unix socket `/run/cosmicforge/cfmeet-admin.sock` (mode 0660), no `EXPOSE`.
 

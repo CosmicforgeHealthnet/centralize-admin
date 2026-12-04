@@ -8,10 +8,10 @@
   },
   "bridge_contract": {
     "contract": "cfmeet-admin-bridge",
-    "version": "2.1.0",
-    "source_commit": "958e4d60f6ab8c021b8ab028fd3702896409d150",
+    "version": "2.2.0",
+    "source_commit": "75cd2abb69dafcf241c3fff78a688c46bac1e02c",
     "base_path": "/internal/cfmeet-admin/v1",
-    "capabilities": 264
+    "capabilities": 278
   },
   "exposure_environment": "unenrolled default (no Bridge enrollment, no enabled commands, no high-risk certification)",
   "http_status_policy": {
@@ -158,6 +158,7 @@
         "cfmeet.report.verification_queue",
         "cfmeet.report.safety_queue",
         "cfmeet.report.partner_workspaces",
+        "cfmeet.report.partner_accounts",
         "cfmeet.report.incidents",
         "cfmeet.report.connector_health",
         "cfmeet.report.sync_lag",
@@ -376,9 +377,9 @@
         "cfmeet.telecom.read",
         "cfmeet.platform.read"
       ],
-      "bridge_capability_count": 140,
+      "bridge_capability_count": 146,
       "exposure_states_unenrolled": {
-        "BLOCKED_DEPENDENCY": 140
+        "BLOCKED_DEPENDENCY": 146
       }
     },
     {
@@ -453,9 +454,9 @@
           ]
         }
       ],
-      "bridge_capability_count": 121,
+      "bridge_capability_count": 129,
       "exposure_states_unenrolled": {
-        "DISABLED": 121
+        "DISABLED": 129
       }
     },
     {
@@ -1871,10 +1872,10 @@
       "reports": [
         "cfmeet.report.verification_queue"
       ],
-      "bridge_capability_count": 13,
+      "bridge_capability_count": 14,
       "exposure_states_unenrolled": {
         "BLOCKED_DEPENDENCY": 4,
-        "DISABLED": 9
+        "DISABLED": 10
       },
       "bridge_capabilities": [
         {
@@ -1929,6 +1930,21 @@
           "kind": "COMMAND",
           "module": "verification",
           "cfmeet_capability_id": "cfmeet.verification.case.claim",
+          "risk": "R2",
+          "privacy": "INTERNAL",
+          "source_state": "AVAILABLE",
+          "exposure_state": "DISABLED",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "verification.case.request-info",
+          "method": "POST",
+          "bridge_path": "/internal/cfmeet-admin/v1/verification/cases/{case_id}/request-info",
+          "kind": "COMMAND",
+          "module": "verification",
+          "cfmeet_capability_id": "cfmeet.verification.case.request-info",
           "risk": "R2",
           "privacy": "INTERNAL",
           "source_state": "AVAILABLE",

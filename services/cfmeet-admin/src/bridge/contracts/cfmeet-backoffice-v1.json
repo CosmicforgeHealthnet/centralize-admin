@@ -1,10 +1,10 @@
 {
  "contract": "cfmeet-admin-bridge",
- "contract_version": "2.1.0",
+ "contract_version": "2.2.0",
  "contract_status": "PINNED",
  "source_repository": "CosmicforgeHealthnet/cfmeet",
- "source_commit": "958e4d60f6ab8c021b8ab028fd3702896409d150",
- "reviewed_at": "2026-11-29",
+ "source_commit": "75cd2abb69dafcf241c3fff78a688c46bac1e02c",
+ "reviewed_at": "2026-12-04",
  "bridge_base_path": "/internal/cfmeet-admin/v1",
  "hq_principal": "cosmicforge-hq-cfmeet-admin",
  "product": "cfmeet",
@@ -15,22 +15,22 @@
   "Ed25519 staff assertion bound to request_digest; approval claim on TWO_PERSON capabilities"
  ],
  "artifacts": {
-  "services/admin-bridge/docs/contract/openapi.json": "eef9faa4ca4d8813139596ff344557732b8d54d5e56ecceb07c4af8cfd3b6761",
-  "services/admin-bridge/docs/contract/CFMEET_ADMIN_CAPABILITY_MATRIX.json": "40adc758aca3b70dc2d42feb036ff6f9e5ca6293c24498ef14aea79090cf00e6",
-  "services/admin-bridge/docs/contract/event-adapters.v1.json": "fcb13506542158399d7b6931638c98670ba393f41be69ae3c36f9c1cd3babb06",
-  "services/admin-bridge/docs/contract/signing-profile.md": "b6828b166163c4af6239ca589897eff485ae0de7a155bbc0019ca7b99180f6b9",
-  "services/admin-bridge/docs/contract/SHA256SUMS": "838d41d2ad9dcfe9e4c56b19fe1e87b4cce8fc64d6dcd598b1124390fe190559"
+  "services/admin-bridge/docs/contract/openapi.json": "4efd10829f81dff44c7005fc8bb20c061dfbcbe8dd582c7ee2bade32a6b5b8fe",
+  "services/admin-bridge/docs/contract/CFMEET_ADMIN_CAPABILITY_MATRIX.json": "33bd061c11ffe92c581fd9c3600256ae901052f0951fb144d8a170f9b793a468",
+  "services/admin-bridge/docs/contract/event-adapters.v1.json": "5db9e0f2d74cc2795928a37491723ce175ab4f9f2640234e7ce7105289113c67",
+  "services/admin-bridge/docs/contract/signing-profile.md": "c675917c1893e26dffc3678a98000a2fe0cdf9bae1cfbc0e2942ccba8151fbbc",
+  "services/admin-bridge/docs/contract/SHA256SUMS": "96279d05369bc77c5207fc934473f5542965f6cac55442787d428a1cfeecfbfa"
  },
  "openapi": {
   "openapi": "3.1.0",
-  "info_version": "2.1.0",
-  "path_count": 241
+  "info_version": "2.2.0",
+  "path_count": 255
  },
  "capability_matrix": {
-  "total": 264,
+  "total": 278,
   "by_state": {
-   "READ_ONLY": 133,
-   "AVAILABLE": 116,
+   "READ_ONLY": 139,
+   "AVAILABLE": 124,
    "DISABLED": 5,
    "BLOCKED_DEPENDENCY": 10
   }

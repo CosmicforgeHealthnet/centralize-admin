@@ -3,10 +3,12 @@ import { cfmeetCapabilities, cfmeetProduct, envelope, operationView, path, produ
 
 // Generalized Verification page: HealthNet stays the default (unchanged)
 // page; a CF Meet tab lists cases, shows evidence hashes and history, and
-// runs Claim directly and R4 decisions through propose -> approve -> run.
+// runs Claim and request-info (R2) directly and R4 decisions through
+// propose -> approve -> run.
 
 interface Sent {
   command_id: string;
+  idempotency_key?: string;
   capability_id: string;
   target: { type: string; id: string; expected_version: number | null };
   params: Record<string, unknown> & { intent_digest?: string; body?: unknown };
@@ -239,6 +241,49 @@ test("R4 decision: request approval, second person approves, requester runs the 
   const drawer = page.getByRole("dialog");
   await expect(drawer.getByText("Succeeded").first()).toBeVisible();
   await expect(drawer.getByText(APPROVAL_ID)).toBeVisible();
+});
+
+test("request-info: a go-live case asks the partner for information directly (R2, no approval), with a required note", async ({ page, api }) => {
+  await signIn(page, SUPER_USER);
+  setup(api);
+  api.on("POST", "/api/products/cfmeet/operations", (req) => {
+    const body = req.postDataJSON() as { command_id: string; capability_id: string };
+    return envelope(operationView(body.command_id, body.capability_id, "SUCCEEDED", { source_status: "CLAIMED", source_version: 2 }));
+  });
+  await gotoWithEntitlements(page, `/dashboard/verification?product=cfmeet&case=${encodeURIComponent(GO_LIVE_CASE)}`);
+
+  const actions = page.getByRole("region", { name: "Actions" });
+  const ask = actions.getByRole("button", { name: "Ask partner for information" });
+  await expect(ask).toBeEnabled();
+  await expect(ask).not.toContainText("2-person");
+  await ask.click();
+  const form = actions.getByRole("form", { name: "Ask partner for information" });
+  await expect(form).toContainText("Question for the partner (required, shown to the partner)");
+  await expect(form).toContainText("This is sent once for case version 1.");
+  await expect(form.getByLabel("Reason")).toHaveValue("INFO_REQUESTED");
+  const send = form.getByRole("button", { name: "Ask partner for information" });
+  await expect(send).toBeDisabled();
+  await expect(form.getByLabel("Note")).toHaveAttribute("maxlength", "500");
+  await form.getByLabel("Note").fill("Please describe where meeting recordings are stored and for how long.");
+  await send.click();
+  await expect(actions.getByRole("status").filter({ hasText: "Done: the source confirmed the change." })).toBeVisible();
+
+  const posts = api.callsTo("POST", "/api/products/cfmeet/operations");
+  expect(posts).toHaveLength(1);
+  const sent = posts[0].body as Sent;
+  expect(sent).toMatchObject({
+    capability_id: "cfmeet.verification.case.request-info",
+    target: { type: "cfmeet.verification_case", id: GO_LIVE_CASE, expected_version: 1 },
+    reason_code: "INFO_REQUESTED",
+    case_reference: GO_LIVE_CASE,
+  });
+  expect(sent.params).toEqual({ body: { operation_id: sent.command_id, expected_version: 1, reason_code: "INFO_REQUESTED", note: "Please describe where meeting recordings are stored and for how long." } });
+  expect(sent.idempotency_key).toBe(`hq.${sent.command_id}`);
+
+  // An app review case is never offered request-info.
+  await page.goto(`/dashboard/verification?product=cfmeet&case=${encodeURIComponent(APP_CASE)}`);
+  await expect(page.getByRole("region", { name: "Actions" }).getByRole("button", { name: /Approve app/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Actions" }).getByRole("button", { name: "Ask partner for information" })).toHaveCount(0);
 });
 
 test("claim: a version conflict asks for a refresh; a cancelled case is withdrawn", async ({ page, api }) => {
