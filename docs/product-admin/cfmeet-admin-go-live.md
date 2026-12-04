@@ -18,7 +18,7 @@ as sealed files.
 | Item | State |
 |---|---|
 | HQ: `services/cfmeet-admin` | Built. The image is built and smoke-tested in CI. In staging it starts with every flag off |
-| HQ: pinned Bridge contract | cfmeet `main` `958e4d60`, contract 2.1.0 (response envelope `1.0`): 133 reads and 116 commands are in the contract, including the channel verification and moderation family (ADR 0072). **This is a contract pin only: nothing is live** |
+| HQ: pinned Bridge contract | cfmeet contract 2.2.0 (response envelope `1.0`): 139 reads and 124 commands are in the contract, including the channel verification and moderation family (ADR 0072) and the Partner Portal controls (ADR 0075: partner accounts, support desk, status page, changelog, go-live request-info; event adapters `partner.account.changed.v1` and `partner.ticket.changed.v1`, every adapter with declared fields). The pinned commit is recorded in `cfmeet-backoffice-v1.json`. **This is a contract pin only: nothing is live** |
 | HQ: Bridge network | HQ staging and CF Meet production share one VPS, so the default transport is **same-host** (`PA_CM_BRIDGE_MODE=same-host`): `cf-staging-cfmeet-bridge` (`10.231.14.0/28`) is internal and holds exactly CF Meet Admin (`.3`), its worker (`.4`) and CF Meet's relay `cfmeet-admin-bridge-hq-relay` (`.2`). Rehearsed in Infrastructure Security CI with a stand-in relay; the tunnel transport stays available for separate hosts |
 | CF Meet: Bridge runtime | **Dark.** The bridge container runs in CF Meet production at `958e4d60` with every flag off. CF Meet's activation reconciliation (2026-11-29) shows `activate-admin-bridge` recorded but not yet verified; `activate-admin-bridge-hq`, the owner families (including `-messaging`) and `-hq-commands` have not run, and HQ is not enrolled |
 | CF Meet: event feed | `hq.events.feed`/`hq.events.ack` are served from contract 2.0.0, so the HQ worker uses them once the Bridge is live and `CFMEET_BRIDGE_FEED_ENABLED=true` |
@@ -272,6 +272,11 @@ until CF Meet confirms each one:
 | `cfmeet.organizations.organization.export` | A Notification Service template for the download email (the owner refuses with a definite 409 until then) |
 | `cfmeet.messaging.export.request` | The recipient's claim screen |
 | `cfmeet.accounts.user.export` | The Meeting Service's download page for the user (the email link is DOWNLOAD_LINK_EMAIL) |
+| `cfmeet.partners.account.state.change` (R3, TWO_PERSON), `cfmeet.partners.account.sign-out` | Partner Portal accounts (contract 2.2.0, cfmeet ADR 0075). Do not enable until CF Meet confirms the family is live (Developer Platform partner accounts released and `ADMIN_BRIDGE_MODULE_PARTNERS` on). The R3 command also needs its two-reviewer high-risk certification |
+| `cfmeet.partners.ticket.reply`, `cfmeet.partners.ticket.state.change` | Partner support desk (2.2.0). Do not enable until CF Meet confirms the family is live, including the partner reply email (`developer-platform.partner.ticket.replied`) |
+| `cfmeet.partners.status-incident.record`, `cfmeet.partners.status-incident.update` | Public status page (2.2.0). Do not enable until CF Meet confirms the family is live. CF Meet releases no list of status incidents to HQ, so an update needs the incident id and version from the public page |
+| `cfmeet.partners.changelog.publish` | Public changelog (2.2.0; entries are immutable). Do not enable until CF Meet confirms the family is live |
+| `cfmeet.verification.case.request-info` | Go-live "ask the partner for more information" (2.2.0). Do not enable until CF Meet confirms the family is live (the partner's answer screen and `NEEDS_INFO` state released) |
 
 **Channel verification and moderation (contract 2.1.0, ADR 0072).** HQ's
 screens are on the CF Meet page, section *Channels*. All five commands are R3

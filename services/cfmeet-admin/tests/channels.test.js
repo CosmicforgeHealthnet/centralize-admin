@@ -39,7 +39,8 @@ const COMMANDS = {
 };
 
 test("pinned contract: the channel reads and R3 commands carry their exact permissions, purposes and approval rule", () => {
-  assert.equal(R.summary().contract_version, "2.1.0");
+  // Introduced in 2.1.0; later minor pins are additive (2.2.0: partner portal).
+  assert.match(R.summary().contract_version, /^2\.(?:[1-9]|\d{2,})\.\d+$/);
   for (const [id, want] of Object.entries(READS)) {
     const cap = R.capability(id);
     assert.ok(cap, id);

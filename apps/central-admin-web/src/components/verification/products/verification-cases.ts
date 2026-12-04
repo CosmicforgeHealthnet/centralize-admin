@@ -94,15 +94,44 @@ export interface CaseAction {
   /** PARTNER_GO_LIVE approve: approved_capabilities subset (1-16). */
   approvedCapabilities?: boolean;
   destructive?: boolean;
+  /**
+   * The note is required and is what the partner reads (request-info). Its
+   * label and the source limit (the pinned schema's maxLength) replace the
+   * optional staff note.
+   */
+  partnerNote?: { label: string; maxLength: number };
 }
+
+/** VerificationRequestInfoRequest.note maxLength in the pinned contract (2.2.0). */
+export const REQUEST_INFO_NOTE_MAX = 500;
 
 const REJECT_REASONS = ["EVIDENCE_INSUFFICIENT", "USE_CASE_NOT_PERMITTED", "POLICY_VIOLATION", "DUPLICATE_SUBMISSION"] as const;
 
-/** Case commands (Bridge 1.12.0). The server decides; states only hide actions that cannot apply. */
+/**
+ * Case commands (Bridge 1.12.0; request-info 2.2.0, cfmeet ADR 0075). The
+ * server decides; states only hide actions that cannot apply. Whether an
+ * action needs a second person comes from the live capability
+ * (`requires_independent_approval`), never from this table: claim and
+ * request-info are R2 and sent directly, the decisions are R4 and two-person.
+ *
+ *   action            kinds             states           reason (default)          two-person
+ *   claim             both              OPEN             REVIEW_STARTED            no (R2)
+ *   go-live approve   PARTNER_GO_LIVE   OPEN, CLAIMED    REVIEW_PASSED             yes (R4)
+ *   go-live reject    PARTNER_GO_LIVE   OPEN, CLAIMED    required                  yes (R4)
+ *   request-info      PARTNER_GO_LIVE   OPEN, CLAIMED    INFO_REQUESTED            no (R2); note to the partner required, at most 500
+ *   go-live suspend   PARTNER_GO_LIVE   APPROVED         POLICY_VIOLATION          yes (R4)
+ *   app approve       APP_REVIEW        OPEN, CLAIMED    REVIEW_PASSED             yes (R4)
+ *   app reject        APP_REVIEW        OPEN, CLAIMED    required                  yes (R4)
+ *   app publish       APP_REVIEW        APPROVED         REVIEW_PASSED             yes (R4)
+ */
 export const CASE_ACTIONS: readonly CaseAction[] = [
   { id: "claim", command: "verification.case.claim", label: "Claim case", kinds: CASE_KINDS, states: ["OPEN"], reasons: ["REVIEW_STARTED"], reasonRequired: false },
   { id: "go-live-approve", command: "verification.partner-go-live.approve", label: "Approve go-live", kinds: ["PARTNER_GO_LIVE"], states: ["OPEN", "CLAIMED"], reasons: ["REVIEW_PASSED"], reasonRequired: false, approvedCapabilities: true },
   { id: "go-live-reject", command: "verification.partner-go-live.reject", label: "Reject go-live", kinds: ["PARTNER_GO_LIVE"], states: ["OPEN", "CLAIMED"], reasons: REJECT_REASONS, reasonRequired: true, destructive: true },
+  {
+    id: "go-live-request-info", command: "verification.case.request-info", label: "Ask partner for information", kinds: ["PARTNER_GO_LIVE"], states: ["OPEN", "CLAIMED"],
+    reasons: ["INFO_REQUESTED"], reasonRequired: false, partnerNote: { label: "Question for the partner (required, shown to the partner)", maxLength: REQUEST_INFO_NOTE_MAX },
+  },
   { id: "go-live-suspend", command: "verification.partner-go-live.suspend", label: "Suspend partner", kinds: ["PARTNER_GO_LIVE"], states: ["APPROVED"], reasons: ["POLICY_VIOLATION", "SECURITY_CONCERN", "PARTNER_REQUEST"], reasonRequired: false, destructive: true },
   { id: "app-approve", command: "verification.app-review.approve", label: "Approve app", kinds: ["APP_REVIEW"], states: ["OPEN", "CLAIMED"], reasons: ["REVIEW_PASSED"], reasonRequired: false },
   { id: "app-reject", command: "verification.app-review.reject", label: "Reject app", kinds: ["APP_REVIEW"], states: ["OPEN", "CLAIMED"], reasons: REJECT_REASONS, reasonRequired: true, destructive: true },

@@ -37,8 +37,42 @@ function rawDigest(value) {
   return "sha256:" + createHash("sha256").update(String(text)).digest("hex");
 }
 
+// Two field forms:
+//  - HQ's draft form {kind: OPAQUE|COUNT|BOOL|ENUM|TIME..., required, enum};
+//  - the declared form CF Meet pins from contract 2.2.0 {type, pattern,
+//    format, minimum, source}: a JSON-schema subset, where `source` names the
+//    hq.events.feed item member the value is read from. A declared field is
+//    required unless its type lists "null".
+const typesOf = (field) => (Array.isArray(field.type) ? field.type : [field.type]);
+const isDeclared = (field) => field && field.kind === undefined && field.type !== undefined;
+
+function fieldRequired(field) {
+  return isDeclared(field) ? !typesOf(field).includes("null") : Boolean(field.required);
+}
+
+function checkDeclared(field, value) {
+  const types = typesOf(field);
+  if (typeof value === "string" && types.includes("string")) {
+    if (field.maxLength !== undefined && value.length > field.maxLength) return false;
+    if (field.pattern && !new RegExp(field.pattern, "u").test(value)) return false;
+    if (field.format === "uuid" && !UUID.test(value)) return false;
+    if (field.format === "date-time" && (!TIME.test(value) || Number.isNaN(Date.parse(value)))) return false;
+    if (Array.isArray(field.enum) && !field.enum.includes(value)) return false;
+    return true;
+  }
+  if (typeof value === "number" && (types.includes("integer") || types.includes("number"))) {
+    if (types.includes("integer") && !types.includes("number") && !Number.isSafeInteger(value)) return false;
+    if (field.minimum !== undefined && value < field.minimum) return false;
+    if (field.maximum !== undefined && value > field.maximum) return false;
+    return true;
+  }
+  if (typeof value === "boolean") return types.includes("boolean");
+  return false;
+}
+
 function checkField(field, value) {
-  if (value === null || value === undefined) return !field.required;
+  if (value === null || value === undefined) return !fieldRequired(field);
+  if (isDeclared(field)) return checkDeclared(field, value);
   switch (field.kind) {
     case "OPAQUE": case "OPAQUE_NULLABLE": return typeof value === "string" && OPAQUE.test(value);
     case "COUNT": return Number.isSafeInteger(value) && value >= 0;
@@ -89,7 +123,7 @@ function verifyEvent(event, partition, { now = Date.now() } = {}) {
     for (const key of Object.keys(payload)) if (!adapter.fields[key]) return fail("PAYLOAD_FIELD_UNKNOWN");
     for (const [name, field] of Object.entries(adapter.fields)) {
       const value = payload[name];
-      if ((value === undefined || value === null) && field.required) return fail("PAYLOAD_FIELD_MISSING");
+      if ((value === undefined || value === null) && fieldRequired(field)) return fail("PAYLOAD_FIELD_MISSING");
       if (!checkField(field, value)) return fail("PAYLOAD_FIELD_INVALID");
       out[name] = value === undefined ? null : value;
     }
@@ -97,4 +131,23 @@ function verifyEvent(event, partition, { now = Date.now() } = {}) {
   return { ok: true, adapter, payload: out, digest: eventDigest(event) };
 }
 
-module.exports = { verifyEvent, eventDigest, rawDigest, scopeMatches, ADAPTERS, adapterKey, REASONS, PINNED_ADAPTERS: pinned };
+/**
+ * The payload an adapter with declared fields (contract 2.2.0) maps from one
+ * hq.events.feed item: each field's value is read from the item member its
+ * `source` names ("subject.id", "state", ...). Returns null when the adapter
+ * has a field without a declared source (nothing is guessed). The result is
+ * still verified by verifyEvent like any payload.
+ */
+function declaredPayload(adapter, item) {
+  if (!adapter || !adapter.fields || !item || typeof item !== "object") return null;
+  const out = {};
+  for (const [name, field] of Object.entries(adapter.fields)) {
+    if (!isDeclared(field) || typeof field.source !== "string" || !/^[a-z_]+(?:\.[a-z_]+)*$/.test(field.source)) return null;
+    let value = item;
+    for (const part of field.source.split(".")) value = value !== null && typeof value === "object" && Object.prototype.hasOwnProperty.call(value, part) ? value[part] : undefined;
+    out[name] = value === undefined ? null : value;
+  }
+  return out;
+}
+
+module.exports = { verifyEvent, declaredPayload, checkField, eventDigest, rawDigest, scopeMatches, ADAPTERS, adapterKey, REASONS, PINNED_ADAPTERS: pinned };

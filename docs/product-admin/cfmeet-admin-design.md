@@ -85,10 +85,10 @@ Each module has one read capability, `cfmeet.<module>.read`. Its collections and
 | calling | calls, live, abuse reports, blocks, limits, spend, routing, enterprise features, recordings, holds, incidents, webhook keys, audit | resolve report; release block ✔; limits ✔; spend ✔; routing or features ✔; hold ✔; reseal key ✔ |
 | communications | profiles, reports, holds, audit, metrics | suspend or restore ✔; review report ✔; backfill or replay |
 | organizations | organizations, audit, members, teams, policies, bindings, events | create; suspend or archive ✔; ownership recovery ✔; export ✔; bindings ✔; members, teams, policies ✔; replay |
-| partners | workspaces, projects, environments, members, keys, service accounts, websites, push keys (details only), partner users, webhooks, usage, incidents, activity | workspace state ✔; revoke key ✔; sign out partner users ✔; retry webhook; support tier; record incident |
+| partners | workspaces, projects, environments, members, keys, service accounts, websites, push keys (details only), partner users, webhooks, usage, incidents, activity; **Partner Portal (contract 2.2.0, cfmeet ADR 0075):** accounts (`partners.accounts.search` by company or exact email, `partners.accounts.read`; masked address only), account security events, new sign-ups (window), support tickets (`partners.tickets.list` / `.read`: partner-written subject and messages, PERSONAL; internal notes are staff-only) | workspace state ✔; revoke key ✔; sign out partner users ✔; retry webhook; support tier; record incident; **suspend, restore or close a Partner Portal account ✔** (`partners.account.state.change`, R3); sign a Partner Portal account out everywhere (`partners.account.sign-out`, R2); reply to a ticket or add an internal note (`partners.ticket.reply`, R2); ticket state (`partners.ticket.state.change`, R2); record or update a public status incident (`partners.status-incident.record` / `.update`, R2, purpose `ops-incident`); publish a changelog entry (`partners.changelog.publish`, R2) |
 | identity | tenants, apps, environments, service accounts, scopes, keys, identity records, OAuth apps, audit | status ✔; scopes ✔; keys ✔; remove identity ✔ |
 | apps | apps, versions, installs | suspend or lift ✔ |
-| **verification** | `cases` (shared case shape), case history | claim; approve or reject partner go-live ✔; approve, reject or publish app ✔; suspend ✔ |
+| **verification** | `cases` (shared case shape), case history | claim; approve or reject partner go-live ✔; ask the partner for more information on a go-live case (`verification.case.request-info`, R2, note to the partner required, at most 500 characters; the case stays CLAIMED); approve, reject or publish app ✔; suspend ✔ |
 | pricing | price books, versions, activations, freezes, plans (Free/Pro/Business), plan assignments, overrides, simulator | draft or submit; approve or reject ✔; activate or roll back ✔; freeze or unfreeze ✔; assign plan ✔; overrides ✔ |
 | finance | usage, estimated charges, plan spread | — |
 | notifications | deliveries, failed deliveries, suppressions, routing, providers | retry; remove suppression; routing ✔; cancel reroute ✔ |
@@ -234,7 +234,7 @@ Evidence goes in `docs/product-admin/evidence/cfmeet-*.json`, in the same form a
 | Calls | Calling lists and actions |
 | Profiles | Communications |
 | Organizations | Organization lists and actions |
-| Partners | Workspaces → projects → environments → keys, users, webhooks, usage |
+| Partners | Tabs (`?section=partners&tab=`): **Accounts** (search by company or exact email, sent as POST `.../search`; masked addresses only; state filter on loaded rows; account drawer with workspaces, live sessions, created / last sign-in, security events, Suspend / Restore / Close through propose → approvals inbox → run with a reason code, and Sign out sent directly); **New sign-ups** (24 h / 7 d / 31 d window); **Support inbox** (state and priority filters on loaded tickets, thread with internal notes marked staff-only, reply with an internal-note switch, state change); **Status & changelog** (record or update a public status incident, publish a changelog entry; everything there is public); **Workspaces & platform** (workspaces → projects → environments → keys, users, webhooks, usage; identity; reports `partner_accounts`, `partner_workspaces`, `partner_usage`) |
 | Apps | Apps, installs |
 | Pricing | Price books, version editor, approve, schedule, freeze; Free/Pro/Business plans and assignments; simulator |
 | Finance | Reports |
@@ -248,6 +248,7 @@ Evidence goes in `docs/product-admin/evidence/cfmeet-*.json`, in the same form a
 - CF Meet cases come from `/api/products/cfmeet/resources/cfmeet.verification.read/cases`.
 - The detail view shows evidence and history.
 - Approve and reject go through propose → second person decides → run, with MFA step-up.
+- Claim and, on partner go-live cases (OPEN or CLAIMED), **Ask partner for information** (`verification.case.request-info`, R2) are sent directly once. The question is required (at most 500 characters, the pinned schema's limit) and is shown to the partner; the reason code defaults to `INFO_REQUESTED`.
 - The HealthNet tabs stay unchanged.
 
 ## 11. Tests and CI

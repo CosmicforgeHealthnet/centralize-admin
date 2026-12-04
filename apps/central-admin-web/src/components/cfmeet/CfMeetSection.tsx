@@ -13,18 +13,24 @@ import { BlockedPanel } from "./CfMeetBlocked";
 import CfMeetOverview from "./CfMeetOverview";
 import CfMeetSubNav from "./CfMeetSubNav";
 import ChannelsSection from "./channels/ChannelsSection";
+import PartnersSection from "./partners/PartnersSection";
 import ModuleBrowser from "./ModuleBrowser";
 import ReportsPanel from "./ReportsPanel";
 import ScopeSelector from "./ScopeSelector";
 import { CFMEET_PRODUCT_ID, initialScope, moduleById, type CfMeetCapabilities, type CfMeetScope } from "./catalog";
 import { OVERVIEW_SECTION, SECTION_IDS, sectionById } from "./sections";
 
+const SUBTITLE: Record<string, string> = {
+  channels: "Served by CF Meet Admin. Every action needs a second staff member and is audited.",
+  partners: "Served by CF Meet Admin. Every read and action is audited; account suspension, restore and close need a second staff member.",
+};
+
 const REASON_TEXT: Record<string, string> = {
   NOT_REGISTERED: "CF Meet is not registered with HQ in this environment yet.",
   NOT_ENABLED: "CF Meet is registered but not enabled (onboarding is not finished).",
 };
 
-function SectionBody({ section, caps, product, scope }: { section: string; caps: CfMeetCapabilities | undefined; product: Parameters<typeof CfMeetOverview>[0]["product"]; scope: CfMeetScope }) {
+function SectionBody({ section, caps, product, scope, tab }: { section: string; caps: CfMeetCapabilities | undefined; product: Parameters<typeof CfMeetOverview>[0]["product"]; scope: CfMeetScope; tab: string | null }) {
   if (section === OVERVIEW_SECTION) return <CfMeetOverview product={product} caps={caps} scope={scope} />;
   const def = sectionById(section);
   if (!def || !caps) return null;
@@ -33,6 +39,14 @@ function SectionBody({ section, caps, product, scope }: { section: string; caps:
       <div className="flex flex-col gap-4">
         <p className="text-[12px] text-muted-foreground">{def.description}</p>
         <ChannelsSection caps={caps} scope={scope} role={product?.role} />
+      </div>
+    );
+  }
+  if (def.custom === "partners") {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-[12px] text-muted-foreground">{def.description}</p>
+        <PartnersSection def={def} caps={caps} scope={scope} initialTab={tab} />
       </div>
     );
   }
@@ -87,7 +101,7 @@ function CfMeetContent() {
         {section !== OVERVIEW_SECTION && (caps.isPending || caps.error) ? (
           <ProductDataState title="CF Meet capabilities" loading={caps.isPending} error={caps.error} onRetry={() => caps.refetch()} />
         ) : (
-          <SectionBody section={section} caps={caps.data?.result} product={product} scope={scope} />
+          <SectionBody section={section} caps={caps.data?.result} product={product} scope={scope} tab={params.get("tab")} />
         )}
         {section === OVERVIEW_SECTION && (caps.isPending || !!caps.error) && (
           <ProductDataState title="CF Meet modules" loading={caps.isPending} error={caps.error} onRetry={() => caps.refetch()} />
@@ -102,7 +116,7 @@ function CfMeetContent() {
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <header className="flex flex-col gap-1">
           <h1 className="font-poppins text-[20px] font-semibold text-foreground">CF Meet · {label}</h1>
-          <p className="text-[12px] text-muted-foreground">{section === "channels" ? "Served by CF Meet Admin. Every action needs a second staff member and is audited." : "Read-only views served by CF Meet Admin. Every figure shows when it was observed, how fresh it is and how complete."}</p>
+          <p className="text-[12px] text-muted-foreground">{SUBTITLE[section] ?? "Read-only views served by CF Meet Admin. Every figure shows when it was observed, how fresh it is and how complete."}</p>
         </header>
         {body}
       </div>

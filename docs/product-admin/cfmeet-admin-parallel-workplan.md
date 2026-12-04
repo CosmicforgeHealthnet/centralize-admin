@@ -182,9 +182,9 @@ These capability IDs are fixed so that HQ's existing event consumer can be reuse
 | Item | State |
 |---|---|
 | Design and this plan on HQ `staging` | Done |
-| `services/cfmeet-admin` (B1–B3 code against the HQ draft contract) | Done: protocol, connector with approval claim, 17 modules + platform, 15 reports, 8 Bridge datasets + sync health, governed operations with 12 h approvals. 136/137 tests pass on Windows with PostgreSQL; the 1 failure is the Unix-socket test, which fails the same way for karryam-admin on Windows |
-| A0–A8 | Contract work merged into cfmeet `main`; contract 2.1.0 (ADR 0072 channels) at `958e4d60`, which is also CF Meet's released production commit. The bridge runs dark |
-| Pinned CF Meet commit | `958e4d60f6ab8c021b8ab028fd3702896409d150` (cfmeet `main`, contract 2.1.0, response envelope `1.0`): `contract_status` is `PINNED`. A contract pin only: the Bridge is dark, HQ is not enrolled, and every command stays disabled until CF Meet confirms it |
+| `services/cfmeet-admin` (B1–B3 code against the HQ draft contract) | Done: protocol, connector with approval claim, 17 modules + platform, 16 reports, 8 Bridge datasets + sync health, governed operations with 12 h approvals. 136/137 tests pass on Windows with PostgreSQL; the 1 failure is the Unix-socket test, which fails the same way for karryam-admin on Windows |
+| A0–A8 | Contract work merged into cfmeet `main`; contract 2.1.0 (ADR 0072 channels) at `958e4d60`, which is also CF Meet's released production commit. Contract 2.2.0 (ADR 0075 Partner Portal controls) pinned from the CF Meet partner-portal branch. The bridge runs dark |
+| Pinned CF Meet commit | Recorded in `services/cfmeet-admin/src/bridge/contracts/cfmeet-backoffice-v1.json` (contract 2.2.0, response envelope `1.0`): `contract_status` is `PINNED`. A contract pin only: the Bridge is dark, HQ is not enrolled, and every command stays disabled until CF Meet confirms it |
 | A1/A2 slices | #122–#138 verified against HQ before merge (schemas compile, no personal-data keys, every error code mapped, 0 diffs on shared ids, contact-search flags honoured) |
 
 ## 5. Changing the interface

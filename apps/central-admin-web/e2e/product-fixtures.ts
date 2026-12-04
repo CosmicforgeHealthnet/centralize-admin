@@ -84,6 +84,7 @@ export function cfmeetCapabilities(o: CapabilityOptions = {}) {
       capability({ id: "cfmeet.governance.approval.decide", kind: "COMMAND", state: "AVAILABLE", risk: "R2" }),
       capability({ id: "cfmeet.governance.approval.revoke", kind: "COMMAND", state: "AVAILABLE", risk: "R2" }),
       capability({ id: "cfmeet.verification.case.claim", kind: "COMMAND", state: cmd, risk: "R2" }),
+      capability({ id: "cfmeet.verification.case.request-info", kind: "COMMAND", state: cmd, risk: "R2" }),
       capability({ id: "cfmeet.verification.app-review.approve", kind: "COMMAND", state: cmd, risk: "R4", two: true }),
       capability({ id: "cfmeet.verification.app-review.reject", kind: "COMMAND", state: cmd, risk: "R4", two: true }),
       capability({ id: "cfmeet.verification.app-review.publish", kind: "COMMAND", state: cmd, risk: "R4", two: true }),

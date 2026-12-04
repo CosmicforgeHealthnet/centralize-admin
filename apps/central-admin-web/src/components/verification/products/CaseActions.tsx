@@ -112,6 +112,7 @@ function ActionForm({
   const [note, setNote] = useState("");
   const [approved, setApproved] = useState<string[]>(requested);
   const capsInvalid = !!action.approvedCapabilities && requested.length > 0 && (approved.length < 1 || approved.length > 16);
+  const noteMissing = !!action.partnerNote && !note.trim();
 
   return (
     <form
@@ -119,7 +120,7 @@ function ActionForm({
       className="flex flex-col gap-3 rounded-[10px] border border-border bg-background p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!capsInvalid) onSubmit({ reason, note: note.trim(), approved });
+        if (!capsInvalid && !noteMissing) onSubmit({ reason, note: note.trim(), approved });
       }}
     >
       <h4 className="font-poppins text-[13px] font-semibold text-foreground">{action.label}</h4>
@@ -148,14 +149,20 @@ function ActionForm({
         </fieldset>
       )}
       <label className="flex flex-col gap-1">
-        <span className="font-poppins text-[11px] text-muted-foreground">Note (optional, no personal data)</span>
+        <span className="font-poppins text-[11px] text-muted-foreground">{action.partnerNote ? action.partnerNote.label : "Note (optional, no personal data)"}</span>
         <textarea
           className="min-h-[60px] rounded-md border border-border bg-background p-2 font-poppins text-[12px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          maxLength={500}
+          maxLength={action.partnerNote ? action.partnerNote.maxLength : 500}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           aria-label="Note"
+          aria-required={action.partnerNote ? true : undefined}
         />
+        {action.partnerNote && (
+          <span className="font-poppins text-[10px] text-muted-foreground">
+            {note.length} / {action.partnerNote.maxLength} · The case stays claimed while CF Meet waits for the partner&apos;s answer.
+          </span>
+        )}
       </label>
       <p className="font-poppins text-[11px] text-muted-foreground">
         {needsApproval
@@ -163,7 +170,7 @@ function ActionForm({
           : "This is sent once for case version " + item.version + ". You may be asked to confirm with your authenticator app."}
       </p>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={primaryButton} disabled={busy || capsInvalid}>
+        <button type="submit" className={primaryButton} disabled={busy || capsInvalid || noteMissing}>
           {needsApproval ? <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> : <Send className="h-3.5 w-3.5" aria-hidden="true" />}
           {busy ? "Submitting…" : needsApproval ? "Request approval" : action.label}
         </button>
@@ -190,7 +197,8 @@ export function PreparedRequest({
 }: {
   productId: string;
   record: PreparedCommand;
-  item: { version: number };
+  /** The target's current version; null for an unversioned command. */
+  item: { version: number | null };
   readQuery: ResourceDetailQuery;
   staffId: string;
   onUpdate: (patch: Partial<PreparedCommand>) => void;
