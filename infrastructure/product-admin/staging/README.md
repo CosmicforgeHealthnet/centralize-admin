@@ -98,16 +98,17 @@ working variable was renamed.
 `KARRYAM_BRIDGE_CA_FILE`, `KARRYAM_BRIDGE_HMAC_KEY_FILE`,
 `KARRYAM_BRIDGE_SERVICE_KID`, `KARRYAM_BRIDGE_STAFF_PRIVATE_KEY_FILE`,
 `KARRYAM_BRIDGE_STAFF_KID`, `KARRYAM_BRIDGE_ISSUER`, `KARRYAM_BRIDGE_AUDIENCE`,
-`KARRYAM_ADMIN_MARKET`, `KARRYAM_ADMIN_ORGANIZATION`, `KARRYAM_ADMIN_ACR`,
-`KARRYAM_ADMIN_ROLE_MAP`; the socket is `KARRYAM_ADMIN_LISTEN=unix:<path>`
+`KARRYAM_ADMIN_MARKET`, `KARRYAM_ADMIN_ORGANIZATION`, `KARRYAM_ADMIN_ACR`
+(`KARRYAM_ADMIN_ROLE_MAP` is retired: Bridge permissions come from HQ KarryAm
+sections on each delegation); the socket is `KARRYAM_ADMIN_LISTEN=unix:<path>`
 (spec `KARRYAM_ADMIN_SOCKET_PATH`). Additional implemented families: identity
 (`_SERVICE_INSTANCE_ID`, `_WORKLOAD_IDENTITY`, `_BUILD_SHA`), Bridge pinning
 (`KARRYAM_BRIDGE_ADDRESS`, `_CLIENT_URI`, `_SERVER_FINGERPRINTS`,
 `_REVOKED_FINGERPRINTS`), scope (`KARRYAM_ADMIN_ZONES`, `_TENANTS`, never `*`),
 HQ trust (`_HQ_SERVICE_KEYS_FILE`, `_DELEGATION_KEYS_FILE`,
 `_MANIFEST_SIGNING_KEY_FILE`/`_KID`), continuation tokens (`_CURSOR_KEY_FILE`),
-feed (`KARRYAM_BRIDGE_FEED_*`), certification (`_CERTIFIED_DATASETS`,
-`_ENABLED_COMMANDS`), retention (`_INBOX_RETENTION_DAYS`). See
+feed (`KARRYAM_BRIDGE_FEED_*`), certification (`_CERTIFIED_DATASETS`),
+commands (`_ENABLED_COMMANDS`, staging default `*`), retention (`_INBOX_RETENTION_DAYS`). See
 [`karryam-admin.env.template`](karryam-admin.env.template).
 
 **Bridge (source-owned, never copied into HQ)** — verified in KarryGo
