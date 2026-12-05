@@ -21,7 +21,7 @@ const PLATFORM_ROLES = {
   approver: ["integration.read", "integration.approve", "integration.suspend", "integration.revoke", "integration.subscriptions.manage"],
 };
 
-async function startHarness({ extraEndpoints = {}, extraSigners = {}, migrationsDir } = {}) {
+async function startHarness({ extraEndpoints = {}, extraSigners = {}, migrationsDir, hqGovernedProducts = [] } = {}) {
   const database = await db.createDisposableDatabase({ migrationsDir });
   const product = await startSyntheticProductAdmin();
   const endpoints = buildEndpoints({ endpoints: { ...product.endpointConfig(), ...extraEndpoints } }, { environment: "test", allowInsecureLoopback: true });
@@ -37,7 +37,7 @@ async function startHarness({ extraEndpoints = {}, extraSigners = {}, migrations
     return engine;
   };
   const defaultEngine = makeEngine({ workerId: "pic-worker-a" });
-  const app = createApp({ pool: database.pool, endpoints, trustStore, hqDelegationKeys, environment: "test", nonceStore: createNonceStore(database.pool), now, syncEngine: defaultEngine });
+  const app = createApp({ pool: database.pool, endpoints, trustStore, hqDelegationKeys, environment: "test", nonceStore: createNonceStore(database.pool), now, syncEngine: defaultEngine, hqGovernedProducts });
   const server = http.createServer(app);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -50,11 +50,11 @@ async function startHarness({ extraEndpoints = {}, extraSigners = {}, migrations
   }
 
   // Calls the PIC API as the Central Admin API would after session checks.
-  function call(who, method, path, body, { mfa = true, tamper = null, raw = false, token: forcedToken } = {}) {
+  function call(who, method, path, body, { mfa = true, tamper = null, raw = false, token: forcedToken, claims: extraClaims = {} } = {}) {
     const s = typeof who === "string" ? subject(who, { mfa }) : who;
     const payload = body === undefined ? Buffer.alloc(0) : Buffer.from(JSON.stringify(body));
     const fullPath = "/internal/pic/v1" + path;
-    const token = forcedToken || I.signDelegation({ iss: "central-admin-api", aud: "product-integration-core", sub: s.staffId, sid: s.sessionId, auth_time: s.authTime, mfa_at: s.mfaAt, tier: s.tier, bnd: I.requestBinding(method, tamper && tamper.path ? "/internal/pic/v1" + tamper.path : fullPath, payload) }, { key: hqKey, kid: "hq-k1", typ: I.TYPES.HQ, now: now() });
+    const token = forcedToken || I.signDelegation({ iss: "central-admin-api", aud: "product-integration-core", sub: s.staffId, sid: s.sessionId, auth_time: s.authTime, mfa_at: s.mfaAt, tier: s.tier, ...extraClaims, bnd: I.requestBinding(method, tamper && tamper.path ? "/internal/pic/v1" + tamper.path : fullPath, payload) }, { key: hqKey, kid: "hq-k1", typ: I.TYPES.HQ, now: now() });
     return new Promise((resolve, reject) => {
       const headers = { Accept: "application/json" };
       if (!raw) headers["X-CF-HQ-Delegation"] = token;

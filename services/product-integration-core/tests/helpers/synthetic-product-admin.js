@@ -45,6 +45,7 @@ async function startSyntheticProductAdmin({ environment = "test" } = {}) {
     hiddenSequences: new Set(),
     onAck: null,
     snapshotThroughOverride: null,
+    onOperationSubmit: null,
   };
 
   function partitionEvents(key) {
@@ -136,7 +137,8 @@ async function startSyntheticProductAdmin({ environment = "test" } = {}) {
       }, { asOf, coverage: "COMPLETE", freshness: "FRESH" });
     },
     operationGet: async (ctx) => fail(ctx, "NOT_FOUND", "UNKNOWN_OPERATION"),
-    operationSubmit: async (ctx) => fail(ctx, "DISABLED", "CAPABILITY_DISABLED"),
+    // Tests may observe forwarded commands (and their delegation) through state.onOperationSubmit.
+    operationSubmit: async (ctx) => (state.onOperationSubmit ? ok(ctx, await state.onOperationSubmit(ctx)) : fail(ctx, "DISABLED", "CAPABILITY_DISABLED")),
     auditGet: async (ctx) => fail(ctx, "NOT_FOUND", "UNKNOWN_OPERATION"),
   };
 

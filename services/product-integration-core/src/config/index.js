@@ -104,8 +104,13 @@ function loadConfig(env = process.env) {
   const workerId = env.PIC_WORKER_ID || null;
   if (workerId !== null && !/^[a-z0-9][a-z0-9.-]{2,63}$/.test(workerId)) throw new ConfigError("PIC_WORKER_ID_INVALID");
 
+  // Products whose commands HQ governs with sections and approvals even if a
+  // caller omitted the sections claim (fail closed). Comma-separated ids.
+  const hqGovernedProducts = String(env.PIC_HQ_GOVERNED_PRODUCTS || "").split(",").map((v) => v.trim()).filter(Boolean);
+  if (hqGovernedProducts.some((id) => !/^[a-z][a-z0-9-]{1,31}$/.test(id))) throw new ConfigError("PIC_HQ_GOVERNED_PRODUCTS_INVALID");
+
   return {
-    enabled: true, listen, environment, databaseUrl: env.PIC_DATABASE_URL, endpoints, trustStore, hqDelegationKeys,
+    enabled: true, listen, environment, databaseUrl: env.PIC_DATABASE_URL, endpoints, trustStore, hqDelegationKeys, hqGovernedProducts,
     sync: { enabled: syncEnabled, intervalSeconds: interval, leaseSeconds: lease, workerId },
     allowInsecureLoopback,
   };

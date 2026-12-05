@@ -68,7 +68,27 @@ function resourceQueryKeys(isDetail) {
   return isDetail ? C.RESOURCE_QUERY.filter((k) => !LIST_ONLY_QUERY.includes(k)) : C.RESOURCE_QUERY;
 }
 
-function createProducts({ pool, endpoints, environment, trustStore = false, now = Date.now, clientOptions = {} }) {
+// A command needs an HQ approval when the product contract says it needs an
+// independent approval or rates it R3/R4 (build plan C2).
+const HIGH_RISK = Object.freeze(["R3", "R4"]);
+function approvalRequired(capability) {
+  return capability.requires_independent_approval === true || HIGH_RISK.includes(capability.risk);
+}
+
+// HQ governance claims carried into the product delegation, only when HQ
+// sent them (products that do not use them get unchanged tokens).
+function governanceClaims(subject, { approval = false } = {}) {
+  const out = {};
+  if (subject.sections) out.sections = subject.sections;
+  if (approval && subject.approval) out.approval = subject.approval;
+  return out;
+}
+
+function createProducts({ pool, endpoints, environment, trustStore = false, now = Date.now, clientOptions = {}, hqGovernedProducts = [] }) {
+  // Products whose commands are governed by HQ sections and HQ approvals:
+  // configured here, or announced by HQ attaching the sections claim.
+  const governed = new Set(hqGovernedProducts);
+  const isGoverned = (productId, subject) => governed.has(productId) || Array.isArray(subject.sections);
   // Same gate as the sync engine: a product that may not synchronize is not
   // offered for live reads either, so navigation, reads and runtime state
   // cannot disagree. Committed history is kept; it is served again once the
@@ -108,6 +128,7 @@ function createProducts({ pool, endpoints, environment, trustStore = false, now 
       iss: "product-integration-core", aud: row.product_id + ":" + row.service_instance_id, sub: subject.staffId, sid: subject.sessionId,
       auth_time: subject.authTime, mfa_at: subject.mfaAt ?? null, product_id: row.product_id, action,
       scope: decision.effectiveScope, role: decision.role, grant_id: decision.grantId, bnd: I.requestBinding("GET", uri, Buffer.alloc(0)),
+      ...governanceClaims(subject),
     }, { key: endpoint.delegation.key, kid: endpoint.delegation.kid, typ: I.TYPES.PRODUCT, now: now(), ttlSeconds: 30 });
   }
 
@@ -125,6 +146,7 @@ function createProducts({ pool, endpoints, environment, trustStore = false, now 
       iss: "product-integration-core", aud: row.product_id + ":" + row.service_instance_id, sub: subject.staffId, sid: subject.sessionId,
       auth_time: subject.authTime, mfa_at: subject.mfaAt ?? null, product_id: row.product_id, action,
       scope: decision.effectiveScope, role: decision.role, grant_id: decision.grantId, bnd: I.requestBinding("GET", uri, Buffer.alloc(0)),
+      ...governanceClaims(subject),
     }, { key: endpoint.delegation.key, kid: endpoint.delegation.kid, typ: I.TYPES.PRODUCT, now: now(), ttlSeconds: 30 });
     const client = clientFor(endpoints, row, clientOptions);
     let res;
@@ -343,12 +365,17 @@ function createProducts({ pool, endpoints, environment, trustStore = false, now 
       if (capability.kind !== "COMMAND") return refuse(400, "INVALID_REQUEST", "NOT_A_COMMAND");
       if (capability.state !== "AVAILABLE") return refuse(403, "DISABLED", "CAPABILITY_" + capability.state);
       if (!row.operations_enabled) return refuse(403, "DISABLED", "OPERATIONS_NOT_ENABLED_FOR_PRODUCT");
+      if (isGoverned(productId, subject)) {
+        if (!Array.isArray(subject.sections)) return refuse(403, "FORBIDDEN", "HQ_SECTIONS_REQUIRED");
+        if (approvalRequired(capability) && !subject.approval) return refuse(403, "FORBIDDEN", "HQ_APPROVAL_REQUIRED");
+      }
       const bytes = Buffer.from(JSON.stringify(body));
       const endpoint = resolveEndpoint(endpoints, row);
       const token = I.signDelegation({
         iss: "product-integration-core", aud: row.product_id + ":" + row.service_instance_id, sub: subject.staffId, sid: subject.sessionId,
         auth_time: subject.authTime, mfa_at: subject.mfaAt ?? null, product_id: row.product_id, action: "operation.submit",
         scope: decision.effectiveScope, role: decision.role, grant_id: decision.grantId, bnd: I.requestBinding("POST", C.endpointPath("operationSubmit"), bytes),
+        ...governanceClaims(subject, { approval: true }),
       }, { key: endpoint.delegation.key, kid: endpoint.delegation.kid, typ: I.TYPES.PRODUCT, now: now(), ttlSeconds: 30 });
       let res;
       try { res = await clientFor(endpoints, row, clientOptions).submitOperation(body, { delegation: token, correlationId: ctx.correlationId }); }
@@ -363,6 +390,22 @@ function createProducts({ pool, endpoints, environment, trustStore = false, now 
         outcome: res.json && res.json.error ? "DENIED" : "RECORDED", reasonCode: res.json && res.json.error ? res.json.error.reason : null,
         metadata: { capability_id: capability.id, command_digest: C.digestOf(body), operation_status: result && typeof result.status === "string" ? result.status : null } }).catch(() => {});
       return { status: res.status, body: res.json };
+    },
+
+    // Approval requirement of one command capability of the ACTIVE contract.
+    // Metadata only (no product call): any staff member who may view the
+    // product may ask, so HQ never keeps its own copy of a product catalog.
+    async commandRequirement(subject, productId, capabilityId, ctx) {
+      const { row, contract } = await enabledRegistration(productId, { requireSyncGate: false });
+      await authorize(subject, "product.view", ctx, { productId, productAdminId: row.id, productScope: row.allowed_scope });
+      const capability = contract.catalog.capabilities.find((c) => c.id === capabilityId);
+      if (!capability) throw new ProductError("NOT_FOUND", "UNKNOWN_CAPABILITY");
+      if (capability.kind !== "COMMAND") throw new ProductError("INVALID_REQUEST", "NOT_A_COMMAND");
+      return envelope(productId, ctx, { result: {
+        capability_id: capability.id, contract_revision: contract.revision, state: capability.state, risk: capability.risk,
+        requires_independent_approval: capability.requires_independent_approval === true, requires_recent_mfa: capability.requires_recent_mfa === true,
+        hq_approval_required: approvalRequired(capability), hq_governed: isGoverned(productId, subject),
+      } });
     },
 
     // The original requester's audit trail of one operation (same owner rule
@@ -382,4 +425,4 @@ function createProducts({ pool, endpoints, environment, trustStore = false, now 
   };
 }
 
-module.exports = { createProducts, ProductError, randomUUID, readQuery, resourceQueryKeys };
+module.exports = { createProducts, ProductError, randomUUID, readQuery, resourceQueryKeys, approvalRequired };

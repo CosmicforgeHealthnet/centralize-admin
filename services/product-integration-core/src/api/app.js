@@ -46,11 +46,11 @@ function readBody(req) {
   });
 }
 
-function createApp({ pool, endpoints, trustStore, hqDelegationKeys, environment, enabled = true, nonceStore, now = Date.now, logger = () => {}, clientOptions = {}, syncEngine = null, observability = null, syncEnabled = false }) {
+function createApp({ pool, endpoints, trustStore, hqDelegationKeys, environment, enabled = true, nonceStore, now = Date.now, logger = () => {}, clientOptions = {}, syncEngine = null, observability = null, syncEnabled = false, hqGovernedProducts = [] }) {
   // Private Prometheus metrics (this listener only; never proxied by HQ).
   const metrics = observability || createPicMetrics({ pool: enabled ? pool : null, enabled, syncEnabled, environment: enabled ? environment : null, trustStore, hqDelegationKeys, now });
   const onboarding = createOnboarding({ pool, endpoints, trustStore, environment, now, clientOptions });
-  const products = createProducts({ pool, endpoints, environment, trustStore, now, clientOptions });
+  const products = createProducts({ pool, endpoints, environment, trustStore, now, clientOptions, hqGovernedProducts });
   const health = createHealthChecker({ pool, endpoints, trustStore, now, clientOptions });
 
   const admin = (suffix) => new RegExp("^" + BASE + "/admin/product-integrations/" + ID + suffix + "$");
@@ -70,6 +70,9 @@ function createApp({ pool, endpoints, trustStore, hqDelegationKeys, environment,
     ["GET", new RegExp("^" + BASE + "/products/" + PRODUCT + "/reports/" + OPAQUE + "$"), (c, m) => products.report(c.subject, m[1], m[2], c.query, c).then(env)],
     ["GET", new RegExp("^" + BASE + "/products/" + PRODUCT + "/operations/" + OPAQUE + "$"), (c, m) => products.operation(c.subject, m[1], m[2], c).then(env)],
     ["POST", new RegExp("^" + BASE + "/products/" + PRODUCT + "/operations$"), (c, m) => products.submitOperation(c.subject, m[1], c.body, c).then(env)],
+    // Approval requirement of one command capability of the ACTIVE contract
+    // (HQ product action requests read it instead of keeping a catalog copy).
+    ["GET", new RegExp("^" + BASE + "/products/" + PRODUCT + "/command-requirements/" + OPAQUE + "$"), (c, m) => products.commandRequirement(c.subject, m[1], m[2], c).then(env)],
     ["GET", new RegExp("^" + BASE + "/products/" + PRODUCT + "/operations/" + OPAQUE + "/audit$"), (c, m) => products.operationAudit(c.subject, m[1], m[2], c).then(env)],
     // Read-only staff grant views for one product (integration.grants.manage).
     ["GET", new RegExp("^" + BASE + "/products/" + PRODUCT + "/grants$"), (c, m) => onboarding.listGrants(c.subject, m[1], c.query, c).then(ok)],
@@ -121,7 +124,29 @@ function createApp({ pool, endpoints, trustStore, hqDelegationKeys, environment,
     let fresh;
     try { fresh = await nonceStore.claim("hq-delegation", claims.jti, claims.exp * 1000); } catch { throw new HttpError(503, "UNAVAILABLE", "REPLAY_STORE_UNAVAILABLE"); }
     if (!fresh) throw new HttpError(401, "UNAUTHENTICATED", "DELEGATION_REPLAYED");
-    return { staffId: claims.sub, sessionId: claims.sid, authTime: claims.auth_time, mfaAt: claims.mfa_at, tier: claims.tier || null };
+    return { staffId: claims.sub, sessionId: claims.sid, authTime: claims.auth_time, mfaAt: claims.mfa_at, tier: claims.tier || null,
+      sections: claims.sections === undefined ? null : claims.sections, approval: claims.approval === undefined ? null : claims.approval };
+  }
+
+  // HQ product action approval (build plan C3). Shape and lifetime bound are
+  // checked by verifyDelegation; here: only on operation submission, issued
+  // to this staff member by someone else, unexpired, bound to these exact
+  // command bytes, for a section the requester holds EDIT on, and single use.
+  async function verifyApproval(subject, parsed, isSubmit) {
+    const a = subject.approval;
+    if (!a) return;
+    const refuse = (reason) => new HttpError(403, "FORBIDDEN", reason);
+    if (!isSubmit) throw new HttpError(400, "INVALID_REQUEST", "APPROVAL_NOT_ALLOWED_HERE");
+    if (a.requester !== subject.staffId) throw refuse("APPROVAL_REQUESTER_MISMATCH");
+    if (a.approver === subject.staffId) throw refuse("APPROVAL_SELF_APPROVED");
+    const seconds = Math.floor(now() / 1000);
+    if (a.expires_at <= seconds || a.approved_at > seconds + 5) throw refuse("APPROVAL_EXPIRED");
+    if (a.expires_at > a.approved_at + I.MAX_APPROVAL_SECONDS) throw refuse("APPROVAL_LIFETIME_INVALID");
+    if (!parsed || C.digestOf(parsed) !== a.command_digest) throw refuse("APPROVAL_DIGEST_MISMATCH");
+    if (!Array.isArray(subject.sections) || !subject.sections.some((g) => g.s === a.section && g.m === "EDIT")) throw refuse("APPROVAL_SECTION_NOT_HELD");
+    let fresh;
+    try { fresh = await nonceStore.claim("hq-approval", a.id, a.expires_at * 1000); } catch { throw new HttpError(503, "UNAVAILABLE", "REPLAY_STORE_UNAVAILABLE"); }
+    if (!fresh) throw refuse("APPROVAL_ALREADY_USED");
   }
 
   return async function handler(req, res) {
@@ -178,6 +203,7 @@ function createApp({ pool, endpoints, trustStore, hqDelegationKeys, environment,
         try { parsed = JSON.parse(body.toString("utf8")); } catch { throw new HttpError(400, "INVALID_REQUEST", "BODY_NOT_JSON"); }
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new HttpError(400, "INVALID_REQUEST", "BODY_NOT_OBJECT");
       }
+      await verifyApproval(subject, parsed, req.method === "POST" && /\/operations$/.test(url.pathname) && url.pathname.startsWith(BASE + "/products/"));
       const result = await matched[2]({ subject, body: parsed, query: url.searchParams, correlationId }, matched[1].exec(url.pathname));
       if (result.body && result.body.error) outcome = { ...outcome, code: result.body.error.code || "ERROR", reason: result.body.error.reason || null };
       return send(result.status, result.body);

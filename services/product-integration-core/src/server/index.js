@@ -32,7 +32,7 @@ function start(env = process.env) {
     pool.on("error", () => log({ event: "database_pool_error" }));
     syncEngine = createSyncEngine({ pool, endpoints: config.endpoints, environment: config.environment, trustStore: config.trustStore, workerId: config.sync.workerId || undefined, leaseSeconds: config.sync.leaseSeconds, logger: log });
     observability = createPicMetrics({ pool, enabled: true, syncEnabled: config.sync.enabled, environment: config.environment, trustStore: config.trustStore, hqDelegationKeys: config.hqDelegationKeys, buildSha: env.PIC_BUILD_SHA });
-    handler = createApp({ pool, endpoints: config.endpoints, trustStore: config.trustStore, hqDelegationKeys: config.hqDelegationKeys, environment: config.environment, nonceStore: createNonceStore(pool), logger: log, syncEngine, observability, syncEnabled: config.sync.enabled });
+    handler = createApp({ pool, endpoints: config.endpoints, trustStore: config.trustStore, hqDelegationKeys: config.hqDelegationKeys, environment: config.environment, nonceStore: createNonceStore(pool), logger: log, syncEngine, observability, syncEnabled: config.sync.enabled, hqGovernedProducts: config.hqGovernedProducts });
     if (config.sync.enabled) {
       const health = createHealthChecker({ pool, endpoints: config.endpoints, trustStore: config.trustStore });
       const retention = createRetention(pool);

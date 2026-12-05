@@ -48,6 +48,9 @@ async function createDisposableDatabase({ migrateNow = true, migrationsDir } = {
   async function drop() {
     await pool.end().catch(() => {});
     await migClient.end().catch(() => {});
+    // PIC_TEST_KEEP_DATABASES=true leaves the disposable database and roles
+    // in place (for shared local clusters where tests must never DROP).
+    if (process.env.PIC_TEST_KEEP_DATABASES === "true") return;
     const c = new Client({ connectionString: ADMIN_URL });
     await c.connect();
     await c.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1`, [database]);
