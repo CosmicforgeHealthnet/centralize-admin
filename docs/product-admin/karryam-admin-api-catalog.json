@@ -411,7 +411,7 @@
     },
     {
       "family": "10.1.4 Operations",
-      "notes": "Typed commands only; durable intent and audit before one dispatch; UNKNOWN_OUTCOME settled only by owner readback; who may run a command is decided by HQ sections (EDIT); R3/R4 need an HQ approval carried on the delegation and forwarded to the Bridge as hq_approval.",
+      "notes": "Typed commands only; durable intent and audit before one dispatch; UNKNOWN_OUTCOME settled only by owner readback; who may run a command is decided by HQ sections (EDIT); R3/R4 need an HQ approval carried on the delegation and forwarded to the Bridge as hq_approval, except owner-command submits, which declare approval_actions: an approval is needed exactly for the pinned RequiresApproval actions (params.body.action).",
       "endpoints": [
         {
           "protocol_endpoint": "operationSubmit",
@@ -987,7 +987,7 @@
     },
     {
       "family": "10.1.8 Verification",
-      "notes": "One inbox for every subject type: verification-cases (case index with origin fields), provider cases, documents and history, vendor cases, organization submissions, asset cases and the verification-outcomes collection, all Protocol 1.1 snapshot reads (the Bridge feed exports no verification-outcome events). Decisions (APPROVE, REJECT, REQUEST_MORE_INFO, SUSPEND) go through verification.command.submit (R3: every decision carries an HQ approval). Automated recommendations are never approvals.",
+      "notes": "One inbox for every subject type: verification-cases (case index with origin fields), provider cases, documents and history, vendor cases, organization submissions, asset cases and the verification-outcomes collection, all Protocol 1.1 snapshot reads (the Bridge feed exports no verification-outcome events). Decisions (APPROVE, REJECT, REQUEST_MORE_INFO, SUSPEND) go through verification.command.submit; the HQ approval follows the owner action (approval_actions: APPROVE and SUSPEND need one, REJECT and REQUEST_MORE_INFO do not). Automated recommendations are never approvals.",
       "endpoints": [
         {
           "protocol_endpoint": "resourceList",
@@ -1504,7 +1504,7 @@
     },
     {
       "family": "10.1.9a Referral programme and campaigns",
-      "notes": "Programmes, campaigns, campaign leaderboards and the referral ledger as Protocol 1.1 snapshot reads (no referral campaign events on the Bridge feed). Campaign drafts, terms, schedule, activation, pause, resume, end, cancel and budget increases are owner actions submitted through referral.command.submit on subject programmes/karryam; HQ Marketing (referral section, EDIT) runs them; referral.command.submit is R3, so every submission carries an HQ approval.",
+      "notes": "Programmes, campaigns, campaign leaderboards and the referral ledger as Protocol 1.1 snapshot reads (no referral campaign events on the Bridge feed). Campaign drafts, terms, schedule, activation, pause, resume, end, cancel and budget increases are owner actions submitted through referral.command.submit on subject programmes/karryam; HQ Marketing (referral section, EDIT) runs them; the HQ approval follows the owner action (approval_actions: schedule, activate, end and budget increase need one; drafts, terms, pause, resume and cancel do not).",
       "endpoints": [
         {
           "protocol_endpoint": "resourceList",

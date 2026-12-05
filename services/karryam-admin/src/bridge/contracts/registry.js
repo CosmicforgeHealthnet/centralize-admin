@@ -9,6 +9,7 @@
 
 const pinned = require("./karrygo-capabilities.v1.json");
 const components = require("./karrygo-bridge-schemas.v1.json").components.schemas;
+const ownerCommands = require("./karrygo-owner-commands.v1.json");
 const { compileBridgeSchema } = require("./schema");
 
 const BRIDGE_BASE = pinned.bridge_base_path;
@@ -153,6 +154,28 @@ function envelopeErrors(env) {
   return errors;
 }
 
+// Owner-command dictionaries (KarryGo shared/go/admincommand), keyed by the
+// exact submit capability. An owner submit's approval rule is per action:
+// ActionSpec.RequiresApproval for params.body.action, never the route risk.
+const OWNER_DICTIONARIES = (() => {
+  const out = new Map();
+  for (const d of Object.values(ownerCommands.domains)) {
+    out.set(d.submit_capability, deepFreeze({ contract: d.contract, actions: { ...d.actions } }));
+  }
+  return out;
+})();
+
+function ownerDictionary(capabilityId) {
+  return OWNER_DICTIONARIES.get(capabilityId) || null;
+}
+
+// Sorted action names of an owner submit that need an independent approval.
+function approvalActions(capabilityId) {
+  const d = ownerDictionary(capabilityId);
+  if (!d) return null;
+  return Object.keys(d.actions).filter((a) => d.actions[a].requires_approval === true).sort();
+}
+
 function summary() {
   return {
     contract: pinned.contract,
@@ -164,5 +187,6 @@ function summary() {
 
 module.exports = {
   BRIDGE_BASE, CAPABILITIES, ContractError, ANALYTICS_AUTHORITIES, SHAPE_PARAMS, OPAQUE, SEGMENT, MAX_WINDOW_MS,
+  OWNER_DICTIONARIES, ownerDictionary, approvalActions,
   capability, requireCapability, capabilitiesFor, permissionsFor, needsZoneTenant, buildUri, validateResult, validateBody, envelopeErrors, summary,
 };

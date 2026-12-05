@@ -192,3 +192,110 @@ test("commands without approval need only EDIT on a covering section; an R3 owne
   const wallet = { command_id: randomUUID(), idempotency_key: "idem-" + randomUUID(), capability_id: OWNER_CAP, target: { type: "wallet", id: "w-1", expected_version: 2 }, params: { body: {} }, reason_code: "REFUND", case_reference: null, scope: scopeArrays };
   assert.equal((await h.submit(wallet, { sections: sections(["customers", "EDIT"]) })).error.reason, "SECTION_NOT_GRANTED");
 });
+
+// Owner-command submits decide per action (pinned shared/go/admincommand
+// ActionSpec.RequiresApproval), not by the route's R3 risk.
+test("owner-command submits need an HQ approval exactly for RequiresApproval actions; unknown actions are refused", { skip }, async (t) => {
+  const h = await harness(t);
+  const handled = [];
+  for (const id of ["referral.command.submit", "verification.command.submit"]) {
+    h.fake.state.handlers[id] = ({ body }) => { handled.push({ id, action: body.action, approval_id: body.approval_id }); return { result: { status: "CONFIRMED", source_version: 1 } }; };
+  }
+  const ownerCommand = (domain, action, { caseRef = "", subjectKind = "programmes", subjectId = "karryam", approvalId = "", params = {} } = {}) => {
+    const id = randomUUID();
+    const idem = "idem-" + randomUUID();
+    return {
+      command_id: id, idempotency_key: idem, capability_id: "karryam." + domain + ".command.submit", target: { type: subjectKind, id: subjectId, expected_version: 0 },
+      params: { body: { contract_version: domain + ".admin-command.v1", operation_id: id, subject_kind: subjectKind, subject_id: subjectId, case_ref: caseRef, action, expected_version: 0, idempotency_key: idem, reason_code: "MARKETING_PLAN", params, approval_id: approvalId, requested_at: new Date().toISOString() } },
+      reason_code: "MARKETING_PLAN", case_reference: caseRef || null, scope: scopeArrays,
+    };
+  };
+  // Carried = recorded and dispatched once (the fake owner's receipt shape
+  // is not the point here, so the settled status may be UNKNOWN_OUTCOME).
+  const carried = (out) => Boolean(out.result) && ["SUCCEEDED", "UNKNOWN_OUTCOME"].includes(out.result.status);
+  const marketing = { sections: sections(["referral", "EDIT"]) };
+  const reviewer = { sections: sections(["verification", "EDIT"]) };
+
+  // No second approver for drafts, terms, pause, resume and cancel.
+  for (const action of ["CREATE_CAMPAIGN_DRAFT", "UPDATE_CAMPAIGN_DRAFT", "PUBLISH_CAMPAIGN_TERMS", "PAUSE_CAMPAIGN", "RESUME_CAMPAIGN", "CANCEL_CAMPAIGN"]) {
+    const out = await h.submit(ownerCommand("referral", action, { caseRef: "campaign-1" }), marketing);
+    assert.ok(carried(out), action);
+  }
+  assert.equal(h.dispatched("referral.command.submit").length, 6);
+  assert.equal(h.dispatched("referral.command.submit").every((r) => r.claims.hq_approval === undefined), true);
+
+  // Schedule, activate, end and budget increase need the HQ approval.
+  for (const action of ["SCHEDULE_CAMPAIGN", "ACTIVATE_CAMPAIGN", "END_CAMPAIGN", "INCREASE_CAMPAIGN_BUDGET"]) {
+    assert.equal((await h.submit(ownerCommand("referral", action, { caseRef: "campaign-1" }), marketing)).error.reason, "HQ_APPROVAL_REQUIRED", action);
+  }
+  const activate = ownerCommand("referral", "ACTIVATE_CAMPAIGN", { caseRef: "campaign-1" });
+  const approved = await h.submit(activate, { ...marketing, approval: h.hqApproval(activate, { section: "referral" }) });
+  assert.ok(carried(approved), JSON.stringify(approved));
+  const sent = h.dispatched("referral.command.submit").at(-1);
+  assert.equal(sent.claims.hq_approval.approver_ref, "staff-99");
+  assert.equal(handled.at(-1).approval_id, sent.claims.hq_approval.approval_id);
+
+  // Verification: REJECT and REQUEST_MORE_INFO need no second approver; APPROVE and SUSPEND do.
+  for (const action of ["REJECT", "REQUEST_MORE_INFO"]) {
+    const out = await h.submit(ownerCommand("verification", action, { subjectKind: "provider-cases", subjectId: "case-1", params: { reason: "DOCUMENT_MISMATCH" } }), reviewer);
+    assert.ok(carried(out), action + " " + JSON.stringify(out));
+  }
+  for (const action of ["APPROVE", "SUSPEND"]) {
+    assert.equal((await h.submit(ownerCommand("verification", action, { subjectKind: "provider-cases", subjectId: "case-1" }), reviewer)).error.reason, "HQ_APPROVAL_REQUIRED", action);
+  }
+  // An approval presented for an action that needs none is still verified and forwarded.
+  const reject = ownerCommand("verification", "REJECT", { subjectKind: "vendor-cases", subjectId: "case-2", params: { reason: "FRAUD_SIGNAL" } });
+  const extra = h.hqApproval(reject, { section: "verification" });
+  const rejected = await h.submit(reject, { ...reviewer, approval: extra });
+  assert.ok(carried(rejected), JSON.stringify(rejected));
+  assert.equal(h.dispatched("verification.command.submit").at(-1).claims.hq_approval.approval_id, extra.id);
+  assert.equal(handled.at(-1).approval_id, "", "the owner contract refuses an approval_id on an action that needs none");
+  const forged = ownerCommand("verification", "REJECT", { subjectKind: "vendor-cases", subjectId: "case-3", params: { reason: "FRAUD_SIGNAL" } });
+  assert.equal((await h.submit(forged, { ...reviewer, approval: h.hqApproval(forged, { section: "verification", approver: "staff-17" }) })).error.reason, "HQ_APPROVAL_NOT_INDEPENDENT");
+
+  // An action outside the pinned dictionary is refused before any source call.
+  const before = h.dispatched("verification.command.submit").length;
+  assert.equal((await h.submit(ownerCommand("verification", "APPROVE_EVERYTHING", { subjectKind: "provider-cases", subjectId: "case-1" }), reviewer)).error.reason, "OWNER_ACTION_UNKNOWN");
+  assert.equal(h.dispatched("verification.command.submit").length, before);
+});
+
+// An approved command is executed long after HQ fixed it: requested_at is
+// bounded by the approval (approved_at - 24 h - skew .. approved_at + skew),
+// not by the 5-minute submission window.
+test("an approved owner command keeps its original requested_at; the window follows the approval", { skip }, async (t) => {
+  const clock = { ms: Date.now() };
+  const h = await harness(t, { clock });
+  h.fake.state.handlers["referral.command.submit"] = () => ({ result: { status: "CONFIRMED", source_version: 1 } });
+  const build = (requestedAtMs, action = "ACTIVATE_CAMPAIGN") => {
+    const id = randomUUID();
+    const idem = "idem-" + randomUUID();
+    return {
+      command_id: id, idempotency_key: idem, capability_id: "karryam.referral.command.submit", target: { type: "programmes", id: "karryam", expected_version: 0 },
+      params: { body: { contract_version: "referral.admin-command.v1", operation_id: id, subject_kind: "programmes", subject_id: "karryam", case_ref: "campaign-9", action, expected_version: 0, idempotency_key: idem, reason_code: "MARKETING_PLAN", params: {}, approval_id: "", requested_at: new Date(requestedAtMs).toISOString() } },
+      reason_code: "MARKETING_PLAN", case_reference: "campaign-9", scope: scopeArrays,
+    };
+  };
+  const marketing = { sections: sections(["referral", "EDIT"]) };
+  const H = 3600 * 1000;
+  const approve = (cmd, approvedAtMs, lifetimeS = 3600) => h.hqApproval(cmd, { section: "referral", approved_at: Math.floor(approvedAtMs / 1000), expires_at: Math.floor(approvedAtMs / 1000) + lifetimeS });
+  // Drafted 20 h ago, approved 1 h ago, executed now: accepted.
+  const old = build(clock.ms - 20 * H);
+  const ok = await h.submit(old, { ...marketing, approval: approve(old, clock.ms - H, 6 * 3600) });
+  assert.ok(ok.result && ["SUCCEEDED", "UNKNOWN_OUTCOME"].includes(ok.result.status), JSON.stringify(ok));
+  assert.equal(h.dispatched("referral.command.submit").at(-1).claims.hq_approval.approval_id !== undefined, true);
+  // requested_at after approved_at (beyond skew): refused.
+  const late = build(clock.ms - 10 * 60 * 1000);
+  assert.equal((await h.submit(late, { ...marketing, approval: approve(late, clock.ms - H, 6 * 3600) })).error.reason, "BODY_FIELD_NOT_BOUND");
+  // requested_at more than 24 h (+ skew) before approved_at: refused.
+  const ancient = build(clock.ms - 26 * H);
+  assert.equal((await h.submit(ancient, { ...marketing, approval: approve(ancient, clock.ms - H, 6 * 3600) })).error.reason, "BODY_FIELD_NOT_BOUND");
+  // An expired approval caps the lifetime.
+  const expired = build(clock.ms - 3 * H);
+  assert.equal((await h.submit(expired, { ...marketing, approval: approve(expired, clock.ms - 2 * H, 3600) })).error.reason, "HQ_APPROVAL_EXPIRED");
+  // Without an approval (or for an action needing none) the 5-minute window still applies.
+  const stale = build(clock.ms - 10 * 60 * 1000, "PAUSE_CAMPAIGN");
+  assert.equal((await h.submit(stale, marketing)).error.reason, "BODY_FIELD_NOT_BOUND");
+  const fresh = build(clock.ms - 60 * 1000, "PAUSE_CAMPAIGN");
+  const done = await h.submit(fresh, marketing);
+  assert.ok(done.result, JSON.stringify(done));
+});

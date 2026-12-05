@@ -34,7 +34,7 @@ const { contracts } = require("../packages");
 const R = require("../bridge/contracts/registry");
 const { protocolMapping } = require("../bridge/errors");
 const { bridgeStaffContext, StaffContextError } = require("../bridge/capabilities");
-const { commandExposure } = require("../modules/catalog");
+const { commandExposure, commandNeedsApproval } = require("../modules/catalog");
 const { requireCommand, commandSections, holdsEdit, SectionError } = require("../security/sections");
 
 const P = contracts.ProtocolError;
@@ -46,6 +46,13 @@ const MAX_APPROVAL_LIFETIME_S = 24 * 3600;
 const CLOCK_SKEW_S = 5;
 const STALE_DISPATCH_MS = 60 * 1000;
 const REQUESTED_AT_SKEW_MS = 5 * 60 * 1000;
+// An approved command was fixed (and digest-bound) when HQ created the action
+// request, which lives at most 24 hours before it is approved. Its
+// requested_at is therefore bounded by the approval, not by "now":
+//   approved_at - 24 h - skew <= requested_at <= approved_at + skew,
+// and the approval's own expires_at (at most 24 h) caps the lifetime.
+const APPROVAL_REQUEST_MAX_AGE_MS = 24 * 3600 * 1000;
+const APPROVAL_CLOCK_SKEW_MS = 60 * 1000;
 
 // Readback: GET <command path>/{x} where body[x] names the original operation.
 const READBACK = (() => {
@@ -150,7 +157,9 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
   // source operation identity (operation_id, request_id, or the field the
   // readback route is keyed by) is always the command ID, so a readback of
   // the original operation is possible after an uncertain outcome.
-  function bindingErrors(body, command, nowMs, sourceId) {
+  // approvalWindow: { approvedAtMs } when a verified HQ approval governs this
+  // command (the owner then bounds requested_at by the approval too).
+  function bindingErrors(body, command, nowMs, sourceId, approvalWindow = null) {
     const readback = READBACK.get(sourceId);
     const idField = ["operation_id", "request_id"].find((f) => Object.prototype.hasOwnProperty.call(body, f)) ||
       (readback && Object.prototype.hasOwnProperty.call(body, readback.field) ? readback.field : null);
@@ -164,7 +173,14 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
     for (const [field, expected] of Object.entries(checks)) {
       if (Object.prototype.hasOwnProperty.call(body, field) && body[field] !== expected) return "BODY_FIELD_NOT_BOUND:" + field;
     }
-    if (Object.prototype.hasOwnProperty.call(body, "requested_at") && Math.abs(Date.parse(body.requested_at) - nowMs) > REQUESTED_AT_SKEW_MS) return "BODY_FIELD_NOT_BOUND:requested_at";
+    if (Object.prototype.hasOwnProperty.call(body, "requested_at")) {
+      const at = Date.parse(body.requested_at);
+      if (Number.isNaN(at)) return "BODY_FIELD_NOT_BOUND:requested_at";
+      if (approvalWindow) {
+        const { approvedAtMs } = approvalWindow;
+        if (at < approvedAtMs - APPROVAL_REQUEST_MAX_AGE_MS - REQUESTED_AT_SKEW_MS || at > approvedAtMs + APPROVAL_CLOCK_SKEW_MS || at > nowMs + APPROVAL_CLOCK_SKEW_MS) return "BODY_FIELD_NOT_BOUND:requested_at";
+      } else if (Math.abs(at - nowMs) > REQUESTED_AT_SKEW_MS) return "BODY_FIELD_NOT_BOUND:requested_at";
+    }
     return null;
   }
 
@@ -193,9 +209,17 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
     let staff;
     try { staff = bridgeStaffContext(ctx.delegation, config.bridge, nowS, R.needsZoneTenant(source) ? { zone: scope.zone, tenant: scope.tenant } : {}); }
     catch (err) { throw new P("FORBIDDEN", err instanceof StaffContextError ? err.reason : "STAFF_CONTEXT_INVALID"); }
-    // HQ approval (plan C2): required for R3/R4, verified whenever present.
+    // HQ approval (plan C2): owner-command submits need one exactly when the
+    // pinned owner dictionary marks params.body.action RequiresApproval (an
+    // action outside the dictionary is refused); every other command when it
+    // is R3/R4. A presented approval is verified and forwarded whenever present.
+    const dictionary = R.ownerDictionary(source.id);
+    if (dictionary && !(typeof params.body.action === "string" && Object.prototype.hasOwnProperty.call(dictionary.actions, params.body.action))) {
+      throw new P("INVALID_REQUEST", "OWNER_ACTION_UNKNOWN");
+    }
     const claim = ctx.delegation.approval;
-    if (cap.requires_independent_approval && (claim === undefined || claim === null)) throw new P("FORBIDDEN", "HQ_APPROVAL_REQUIRED");
+    const needsApproval = commandNeedsApproval(source, params.body);
+    if (needsApproval && (claim === undefined || claim === null)) throw new P("FORBIDDEN", "HQ_APPROVAL_REQUIRED");
     let approval = null;
     if (claim !== undefined && claim !== null) {
       try { approval = verifyHqApproval(claim, { delegation: ctx.delegation, command, source, nowS }); } catch (err) {
@@ -213,13 +237,17 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
     // The source body's approval_id is HQ's approval ID (or "" without one);
     // HQ may send "" (the approval ID did not exist when the command was
     // drafted) or the ID itself. Validated against the source schema after.
+    // An owner action that needs no approval always carries "": the owner
+    // contract refuses an approval_id there, while a presented HQ approval
+    // still travels (verified) as the staff-assertion claim.
     let body = params.body;
+    const bodyApproval = approval && (needsApproval || !dictionary) ? approval : null;
     if (Object.prototype.hasOwnProperty.call(body, "approval_id")) {
       if (body.approval_id !== "" && (!approval || body.approval_id !== approval.id)) throw new P("INVALID_REQUEST", "BODY_FIELD_NOT_BOUND");
-      body = { ...body, approval_id: approval ? approval.id : "" };
+      body = { ...body, approval_id: bodyApproval ? bodyApproval.id : "" };
     }
     if (source.request_body && !R.validateBody(source, body).valid) throw new P("INVALID_REQUEST", "BODY_DOES_NOT_MATCH_SOURCE_CONTRACT");
-    const bound = bindingErrors(body, command, now(), source.id);
+    const bound = bindingErrors(body, command, now(), source.id, bodyApproval ? { approvedAtMs: bodyApproval.approvedAt * 1000 } : null);
     if (bound) throw new P("INVALID_REQUEST", bound.split(":")[0]);
     const pathParams = {};
     if (source.path_params.length === 1) pathParams[source.path_params[0].name] = command.target.id;
