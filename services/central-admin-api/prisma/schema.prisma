@@ -140,6 +140,13 @@ enum AuditAction {
   PRODUCT_ACTION_REQUEST_EXECUTED
   PRODUCT_ACTION_REQUEST_EXECUTION_FAILED
   PRODUCT_OPERATION_SUBMITTED
+  KARRYAM_REFERRAL_CAMPAIGN_CREATED
+  KARRYAM_REFERRAL_CAMPAIGN_REVISED
+  KARRYAM_REFERRAL_CAMPAIGN_TERMS_DRAFTED
+  KARRYAM_REFERRAL_CAMPAIGN_PUSHED
+  KARRYAM_REFERRAL_CAMPAIGN_PUSH_FAILED
+  KARRYAM_REFERRAL_CAMPAIGN_APPROVAL_REQUESTED
+  KARRYAM_REFERRAL_CAMPAIGN_LIVE_READ
 }
 
 enum ProjectStatus {
@@ -5956,4 +5963,86 @@ model ProductActionRequest {
   @@index([productId, status, createdAt], map: "IDX_product_action_requests_product_status")
   @@index([requesterId, createdAt], map: "IDX_product_action_requests_requester")
   @@map("product_action_requests")
+}
+
+// HQ Marketing: Karryam referral campaigns (Karryam admin-bridge build plan
+// C7, Wave 2 HQ4; manual migration 20261206_karryam_referral_campaigns.sql).
+// HQ authors and keeps the text; Karryam keeps digests. Revisions, terms and
+// push records are append-only (database triggers).
+model KarryamReferralCampaign {
+  id                   String   @id @default(uuid()) @db.Uuid
+  code                 String   @db.VarChar(40)
+  currentRevision      Int      @map("current_revision")
+  currentTermsRevision Int?     @map("current_terms_revision")
+  createdBy            String   @map("created_by") @db.VarChar(64)
+  updatedBy            String   @map("updated_by") @db.VarChar(64)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  revisions KarryamReferralCampaignRevision[]
+  terms     KarryamReferralCampaignTerms[]
+  pushes    KarryamReferralCampaignPush[]
+
+  @@unique([code], map: "UQ_karryam_referral_campaigns_code")
+  @@map("karryam_referral_campaigns")
+}
+
+model KarryamReferralCampaignRevision {
+  id            String   @id @default(uuid()) @db.Uuid
+  campaignId    String   @map("campaign_id") @db.Uuid
+  revision      Int
+  content       Json
+  contentSha256 String   @map("content_sha256") @db.Char(64)
+  note          String?  @db.VarChar(500)
+  createdBy     String   @map("created_by") @db.VarChar(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  campaign KarryamReferralCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "FK_karryam_referral_campaign_revisions_campaign")
+
+  @@unique([campaignId, revision], map: "UQ_karryam_referral_campaign_revisions_campaign_revision")
+  @@index([contentSha256], map: "IDX_karryam_referral_campaign_revisions_digest")
+  @@map("karryam_referral_campaign_revisions")
+}
+
+model KarryamReferralCampaignTerms {
+  id                 String   @id @default(uuid()) @db.Uuid
+  campaignId         String   @map("campaign_id") @db.Uuid
+  revision           Int
+  title              String   @db.VarChar(160)
+  body               String
+  contentSha256      String   @map("content_sha256") @db.Char(64)
+  requiresAcceptance Boolean  @map("requires_acceptance")
+  createdBy          String   @map("created_by") @db.VarChar(64)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  campaign KarryamReferralCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "FK_karryam_referral_campaign_terms_campaign")
+
+  @@unique([campaignId, revision], map: "UQ_karryam_referral_campaign_terms_campaign_revision")
+  @@index([contentSha256], map: "IDX_karryam_referral_campaign_terms_digest")
+  @@map("karryam_referral_campaign_terms")
+}
+
+model KarryamReferralCampaignPush {
+  id              String   @id @default(uuid()) @db.Uuid
+  campaignId      String   @map("campaign_id") @db.Uuid
+  action          String   @db.VarChar(40)
+  revision        Int?
+  termsRevision   Int?     @map("terms_revision")
+  commandId       String   @map("command_id") @db.Uuid
+  commandDigest   String   @map("command_digest") @db.VarChar(71)
+  expectedVersion Int      @map("expected_version")
+  mode            String   @db.VarChar(10)
+  actionRequestId String?  @map("action_request_id") @db.Uuid
+  outcome         String   @db.VarChar(30)
+  httpStatus      Int?     @map("http_status")
+  reason          String?  @db.VarChar(128)
+  operationId     String?  @map("operation_id") @db.VarChar(128)
+  createdBy       String   @map("created_by") @db.VarChar(64)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  campaign KarryamReferralCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "FK_karryam_referral_campaign_pushes_campaign")
+
+  @@unique([commandId], map: "UQ_karryam_referral_campaign_pushes_command")
+  @@index([campaignId, createdAt], map: "IDX_karryam_referral_campaign_pushes_campaign")
+  @@map("karryam_referral_campaign_pushes")
 }

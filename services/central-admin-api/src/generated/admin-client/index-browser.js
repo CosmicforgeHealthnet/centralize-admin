@@ -3222,6 +3222,59 @@ exports.Prisma.ProductActionRequestScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.KarryamReferralCampaignScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  currentRevision: 'currentRevision',
+  currentTermsRevision: 'currentTermsRevision',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.KarryamReferralCampaignRevisionScalarFieldEnum = {
+  id: 'id',
+  campaignId: 'campaignId',
+  revision: 'revision',
+  content: 'content',
+  contentSha256: 'contentSha256',
+  note: 'note',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.KarryamReferralCampaignTermsScalarFieldEnum = {
+  id: 'id',
+  campaignId: 'campaignId',
+  revision: 'revision',
+  title: 'title',
+  body: 'body',
+  contentSha256: 'contentSha256',
+  requiresAcceptance: 'requiresAcceptance',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.KarryamReferralCampaignPushScalarFieldEnum = {
+  id: 'id',
+  campaignId: 'campaignId',
+  action: 'action',
+  revision: 'revision',
+  termsRevision: 'termsRevision',
+  commandId: 'commandId',
+  commandDigest: 'commandDigest',
+  expectedVersion: 'expectedVersion',
+  mode: 'mode',
+  actionRequestId: 'actionRequestId',
+  outcome: 'outcome',
+  httpStatus: 'httpStatus',
+  reason: 'reason',
+  operationId: 'operationId',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -4029,7 +4082,14 @@ exports.AuditAction = exports.$Enums.AuditAction = {
   PRODUCT_ACTION_REQUEST_CANCELLED: 'PRODUCT_ACTION_REQUEST_CANCELLED',
   PRODUCT_ACTION_REQUEST_EXECUTED: 'PRODUCT_ACTION_REQUEST_EXECUTED',
   PRODUCT_ACTION_REQUEST_EXECUTION_FAILED: 'PRODUCT_ACTION_REQUEST_EXECUTION_FAILED',
-  PRODUCT_OPERATION_SUBMITTED: 'PRODUCT_OPERATION_SUBMITTED'
+  PRODUCT_OPERATION_SUBMITTED: 'PRODUCT_OPERATION_SUBMITTED',
+  KARRYAM_REFERRAL_CAMPAIGN_CREATED: 'KARRYAM_REFERRAL_CAMPAIGN_CREATED',
+  KARRYAM_REFERRAL_CAMPAIGN_REVISED: 'KARRYAM_REFERRAL_CAMPAIGN_REVISED',
+  KARRYAM_REFERRAL_CAMPAIGN_TERMS_DRAFTED: 'KARRYAM_REFERRAL_CAMPAIGN_TERMS_DRAFTED',
+  KARRYAM_REFERRAL_CAMPAIGN_PUSHED: 'KARRYAM_REFERRAL_CAMPAIGN_PUSHED',
+  KARRYAM_REFERRAL_CAMPAIGN_PUSH_FAILED: 'KARRYAM_REFERRAL_CAMPAIGN_PUSH_FAILED',
+  KARRYAM_REFERRAL_CAMPAIGN_APPROVAL_REQUESTED: 'KARRYAM_REFERRAL_CAMPAIGN_APPROVAL_REQUESTED',
+  KARRYAM_REFERRAL_CAMPAIGN_LIVE_READ: 'KARRYAM_REFERRAL_CAMPAIGN_LIVE_READ'
 };
 
 exports.SectionAccessMode = exports.$Enums.SectionAccessMode = {
@@ -4630,7 +4690,11 @@ exports.Prisma.ModelName = {
   MailStorageDeletion: 'MailStorageDeletion',
   MailQuarantineDecision: 'MailQuarantineDecision',
   MailMessageProviderId: 'MailMessageProviderId',
-  ProductActionRequest: 'ProductActionRequest'
+  ProductActionRequest: 'ProductActionRequest',
+  KarryamReferralCampaign: 'KarryamReferralCampaign',
+  KarryamReferralCampaignRevision: 'KarryamReferralCampaignRevision',
+  KarryamReferralCampaignTerms: 'KarryamReferralCampaignTerms',
+  KarryamReferralCampaignPush: 'KarryamReferralCampaignPush'
 };
 
 /**

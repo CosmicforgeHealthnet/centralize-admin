@@ -27,7 +27,15 @@ function nodeScript(script) {
 test("manual migration manifest protects order and checksums", () => {
   const result = verifyMigrationManifest();
   assert.equal(result.failures.length, 0);
-  assert.equal(result.count, 39);
+  // HQ4 adds 20261206_karryam_referral_campaigns.sql; a parallel Wave 2
+  // stream (HQ3) adds a 20261205_* migration that sorts before it. Whichever
+  // merges first, the referral migration is the last entry: order 40 alone,
+  // 41 once both are in (the manifest is regenerated on merge).
+  assert.ok(result.count >= 40);
+  const referral = result.manifest.migrations.find((entry) => entry.file === "20261206_karryam_referral_campaigns.sql");
+  assert.ok(referral, "the Karryam referral campaigns migration is listed");
+  assert.equal(referral.order, result.count);
+  assert.ok(referral.order === 40 || referral.order === 41);
   assert.equal(
     result.manifest.migrations.some(
       (entry) => entry.file === "20261205_product_action_requests.sql" && entry.order === 39,
