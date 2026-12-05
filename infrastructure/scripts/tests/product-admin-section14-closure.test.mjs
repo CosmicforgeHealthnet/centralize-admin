@@ -50,6 +50,7 @@ test("all live gates pass still requires an independently verified owner decisio
 });
 test("karryam work packages are unchanged by the product mapping",()=>{
   assert.deepEqual(workPackagesFor("karryam"),WORK_PACKAGES.map(w=>({...w})));
+  for(const p of workPackagesFor("karryam").flatMap(w=>w.paths)) assert.ok(fs.existsSync(path.join(ROOT,p)),"Karryam closure path missing: "+p);
   assert.equal(evaluate({sha:SHA,gatesReport:gates()}).product,undefined);
 });
 test("CF Meet closure maps every Product Admin path to services/cfmeet-admin, and those paths exist",()=>{

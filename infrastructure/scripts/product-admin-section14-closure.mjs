@@ -24,7 +24,10 @@ export const WORK_PACKAGES = [
   { id: "WP6", name: "Karryam event processor", gates: [8], paths: ["services/karryam-admin/src/sync/bridge-consumer.js","services/karryam-admin/src/worker/index.js"] },
   { id: "WP7", name: "HQ generic sync workers", gates: [8,9], paths: ["services/product-integration-core/src/sync/engine.js","services/product-integration-core/src/projections/metrics.js"] },
   { id: "WP8", name: "Shared departments and metrics", gates: [10,13], paths: ["services/karryam-admin/src/modules/reports.js","services/central-admin-api/src/modules/product-gateway/routes.js"] },
-  { id: "WP9", name: "Commands and governance", gates: [11], paths: ["services/karryam-admin/src/operations/service.js","services/karryam-admin/scripts/high-risk-certification.js"] },
+  // Karryam is HQ-governed: sections and HQ approvals replaced its local
+  // certification script. CF Meet still certifies R3/R4 commands locally.
+  { id: "WP9", name: "Commands and governance", gates: [11], paths: ["services/karryam-admin/src/operations/service.js","services/karryam-admin/src/security/sections.js"],
+    paths_by_product: { cfmeet: ["services/cfmeet-admin/src/operations/service.js","services/cfmeet-admin/scripts/high-risk-certification.js"] } },
   { id: "WP10", name: "Single-VPS staging", gates: [3,4,5,7,12,14], paths: ["infrastructure/product-admin/staging/docker-compose.yml",".github/workflows/product-admin-staging-ops.yml"] },
   { id: "WP11", name: "Release certification", gates: [8,9,10,11,12,13], paths: ["infrastructure/scripts/product-admin-staging-gates.mjs","services/product-integration-core/tests/journeys-postgres.test.js"] }
 ];
@@ -68,7 +71,7 @@ export function productProfile(product = "karryam") {
 /** Work packages with product-specific source paths (karryam: unchanged). */
 export function workPackagesFor(product = "karryam") {
   const p = productProfile(product);
-  return WORK_PACKAGES.map((w) => ({ ...w, name: product === "karryam" ? w.name : w.name.replace(/Karryam/g, p.label), paths: w.paths.map(p.map) }));
+  return WORK_PACKAGES.map((w) => ({ ...w, name: product === "karryam" ? w.name : w.name.replace(/Karryam/g, p.label), paths: w.paths_by_product?.[product] || w.paths.map(p.map) }));
 }
 function statusFor(ids, byId) {
   const a=ids.map(id=>byId.get(id)?.status || "NOT_RUN");
