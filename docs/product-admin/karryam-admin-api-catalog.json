@@ -13,7 +13,7 @@
     "base_path": "/internal/karryam-admin/v1",
     "capabilities": 435
   },
-  "exposure_environment": "unenrolled default (no Bridge enrollment, no enabled commands, no high-risk certification)",
+  "exposure_environment": "unenrolled default (no Bridge enrollment, no enabled commands)",
   "http_status_policy": {
     "UNAUTHENTICATED": 401,
     "FORBIDDEN": 403,
@@ -411,7 +411,7 @@
     },
     {
       "family": "10.1.4 Operations",
-      "notes": "Typed commands only; durable intent and audit before one dispatch; UNKNOWN_OUTCOME settled only by owner readback; R3/R4 need certification, runtime availability and an independent approval.",
+      "notes": "Typed commands only; durable intent and audit before one dispatch; UNKNOWN_OUTCOME settled only by owner readback; who may run a command is decided by HQ sections (EDIT); R3/R4 need an HQ approval carried on the delegation and forwarded to the Bridge as hq_approval.",
       "endpoints": [
         {
           "protocol_endpoint": "operationSubmit",
@@ -437,11 +437,6 @@
           "hq_gateway": "GET /api/products/{product}/operations/{operationId}/audit",
           "pic": "GET /internal/pic/v1/products/{product}/operations/{operationId}/audit"
         }
-      ],
-      "local_governance_commands": [
-        "karryam.governance.approval.propose",
-        "karryam.governance.approval.decide",
-        "karryam.governance.approval.revoke"
       ],
       "bridge_capability_count": 58,
       "exposure_states_unenrolled": {
@@ -804,8 +799,7 @@
           "source_state": "AVAILABLE",
           "exposure_state": "DISABLED",
           "blocker_codes": [
-            "BRIDGE_TRUST_NOT_ENROLLED",
-            "HIGH_RISK_CERTIFICATION_REQUIRED"
+            "BRIDGE_TRUST_NOT_ENROLLED"
           ]
         },
         {
@@ -880,8 +874,7 @@
           "source_state": "AVAILABLE",
           "exposure_state": "DISABLED",
           "blocker_codes": [
-            "BRIDGE_TRUST_NOT_ENROLLED",
-            "HIGH_RISK_CERTIFICATION_REQUIRED"
+            "BRIDGE_TRUST_NOT_ENROLLED"
           ]
         },
         {
@@ -1094,8 +1087,7 @@
           "source_state": "AVAILABLE",
           "exposure_state": "DISABLED",
           "blocker_codes": [
-            "BRIDGE_TRUST_NOT_ENROLLED",
-            "HIGH_RISK_CERTIFICATION_REQUIRED"
+            "BRIDGE_TRUST_NOT_ENROLLED"
           ]
         },
         {
@@ -1170,8 +1162,7 @@
           "source_state": "AVAILABLE",
           "exposure_state": "DISABLED",
           "blocker_codes": [
-            "BRIDGE_TRUST_NOT_ENROLLED",
-            "HIGH_RISK_CERTIFICATION_REQUIRED"
+            "BRIDGE_TRUST_NOT_ENROLLED"
           ]
         }
       ]
@@ -1234,8 +1225,7 @@
           "source_state": "AVAILABLE",
           "exposure_state": "DISABLED",
           "blocker_codes": [
-            "BRIDGE_TRUST_NOT_ENROLLED",
-            "HIGH_RISK_CERTIFICATION_REQUIRED"
+            "BRIDGE_TRUST_NOT_ENROLLED"
           ]
         },
         {
@@ -1354,7 +1344,7 @@
     },
     {
       "family": "10.1.11 Exports",
-      "notes": "Scoped export creation (R3: certification + independent approval); single-use, short-lived download through the source; download tokens never stored or returned in receipts.",
+      "notes": "Scoped export creation (R3: HQ approval); single-use, short-lived download through the source; download tokens never stored or returned in receipts.",
       "endpoints": [
         {
           "protocol_endpoint": "operationSubmit",
@@ -1391,8 +1381,7 @@
           "source_state": "AVAILABLE",
           "exposure_state": "DISABLED",
           "blocker_codes": [
-            "BRIDGE_TRUST_NOT_ENROLLED",
-            "HIGH_RISK_CERTIFICATION_REQUIRED"
+            "BRIDGE_TRUST_NOT_ENROLLED"
           ]
         },
         {
@@ -1545,8 +1534,7 @@
       "source_state": "AVAILABLE",
       "exposure_state": "DISABLED",
       "blocker_codes": [
-        "BRIDGE_TRUST_NOT_ENROLLED",
-        "HIGH_RISK_CERTIFICATION_REQUIRED"
+        "BRIDGE_TRUST_NOT_ENROLLED"
       ],
       "specified_method": "POST",
       "specified_suffix": "/hq/approvals/{approval_id}/decisions",
@@ -1564,8 +1552,7 @@
       "source_state": "AVAILABLE",
       "exposure_state": "DISABLED",
       "blocker_codes": [
-        "BRIDGE_TRUST_NOT_ENROLLED",
-        "HIGH_RISK_CERTIFICATION_REQUIRED"
+        "BRIDGE_TRUST_NOT_ENROLLED"
       ],
       "specified_method": "POST",
       "specified_suffix": "/hq/campaigns",
@@ -1691,8 +1678,7 @@
       "source_state": "AVAILABLE",
       "exposure_state": "DISABLED",
       "blocker_codes": [
-        "BRIDGE_TRUST_NOT_ENROLLED",
-        "HIGH_RISK_CERTIFICATION_REQUIRED"
+        "BRIDGE_TRUST_NOT_ENROLLED"
       ],
       "specified_method": "POST",
       "specified_suffix": "/hq/exports",

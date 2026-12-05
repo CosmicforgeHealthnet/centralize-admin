@@ -90,7 +90,7 @@ test("bridge origin refuses HTTP, credentials, query and unexpected path (PR #36
   assert.equal(bridgeOrigin("https://127.0.0.1:8110").protocol, "https:");
 });
 
-test("bridge configuration is all-or-nothing, private-IP pinned and never maps staff tiers", (t) => {
+test("bridge configuration is all-or-nothing, private-IP pinned and the retired role map decides nothing", (t) => {
   const m = F.material();
   t.after(m.cleanup);
   const base = F.enabledEnv(m, { KARRYAM_BRIDGE_ENABLED: "true" });
@@ -99,9 +99,10 @@ test("bridge configuration is all-or-nothing, private-IP pinned and never maps s
   assert.throws(() => loadConfig(bridgeEnv), reason("KARRYAM_BRIDGE_ADDRESS_NOT_PRIVATE_IP"));
   assert.throws(() => loadConfig({ ...bridgeEnv, KARRYAM_BRIDGE_ADDRESS: "bridge.karryam.internal" }), reason("KARRYAM_BRIDGE_ADDRESS_NOT_PRIVATE_IP"));
   const scoped = { ...bridgeEnv, KARRYAM_BRIDGE_ADDRESS: "10.20.0.9", KARRYAM_ADMIN_MARKET: "NG-LAGOS", KARRYAM_ADMIN_ORGANIZATION: "karryam-ng", KARRYAM_ADMIN_ACR: "mfa", KARRYAM_BRIDGE_SERVICE_KID: "svc-1", KARRYAM_BRIDGE_STAFF_KID: "staff-1", KARRYAM_BRIDGE_ISSUER: "hq", KARRYAM_BRIDGE_AUDIENCE: "karryam-bridge" };
-  assert.throws(() => loadConfig({ ...scoped, KARRYAM_ADMIN_ROLE_MAP: JSON.stringify({ super: "approved-read" }) }), reason("KARRYAM_ADMIN_ROLE_MAP_INVALID"));
-  assert.throws(() => loadConfig({ ...scoped, KARRYAM_ADMIN_ROLE_MAP: "{}" }), reason("KARRYAM_ADMIN_ROLE_MAP_INVALID"));
-  assert.throws(() => loadConfig({ ...scoped, KARRYAM_ADMIN_ROLE_MAP: JSON.stringify({ "karryam.capabilities.viewer": "approved-read" }) }), reason("KARRYAM_BRIDGE_CA_FILE_REQUIRED"));
+  // No role map is required any more (permissions come from HQ sections);
+  // the next missing piece is the trust material, with or without one.
+  assert.throws(() => loadConfig(scoped), reason("KARRYAM_BRIDGE_CA_FILE_REQUIRED"));
+  assert.throws(() => loadConfig({ ...scoped, KARRYAM_ADMIN_ROLE_MAP: JSON.stringify({ super: "approved-read" }) }), reason("KARRYAM_BRIDGE_CA_FILE_REQUIRED"));
 });
 
 test("service-auth and delegation keys may never share key material", (t) => {

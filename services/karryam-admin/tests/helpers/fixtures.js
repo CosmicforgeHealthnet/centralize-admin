@@ -18,6 +18,25 @@ const { memoryNonceStore } = require("../../src/security/nonce-store");
 
 const INSTANCE = "karryam-admin-test-1";
 const SERVICE_ID = "hq-product-integration-core";
+const { SECTIONS } = require("../../src/security/sections");
+
+// Every HQ KarryAm section with EDIT (plan C1: what SUPER/EXECUTIVE hold).
+const ALL_EDIT = Object.freeze(SECTIONS.map((s) => Object.freeze({ s, m: "EDIT" })));
+
+// The HQ delegation claims `sections` and `approval` (plan C3) are added to
+// the shared identity package by the HQ1 work stream. Until that lands the
+// package refuses them, and every test that needs them is skipped with this
+// reason instead of failing.
+const HQ_CLAIMS = (() => {
+  try {
+    identity.signDelegation({ sub: "probe", sections: [], approval: null }, { key: randomBytes(32), kid: "probe", typ: identity.TYPES.PRODUCT });
+    return true;
+  } catch (err) {
+    if (/CLAIM_NOT_ALLOWED/.test(String(err && (err.reason || err.message)))) return false;
+    throw err;
+  }
+})();
+const HQ_CLAIMS_SKIP = !HQ_CLAIMS && "awaiting HQ delegation claims sections/approval in packages/identity-and-permissions (plan C3, HQ1)";
 
 function material() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "karryam-admin-test-"));
@@ -63,10 +82,8 @@ async function startApp(config, deps = {}) {
     logger: deps.logger || (() => {}),
     ...(deps.bridgeClient !== undefined ? { bridgeClient: deps.bridgeClient } : {}),
     ...(deps.accessLog ? { accessLog: deps.accessLog } : {}),
-    ...(deps.approvals ? { approvals: deps.approvals } : {}),
     ...(deps.pipeline ? { pipeline: deps.pipeline } : {}),
     ...(deps.bridgeMetrics ? { bridgeMetrics: deps.bridgeMetrics } : {}),
-    ...(deps.certifications ? { certifications: deps.certifications } : {}),
     ...(deps.governance ? { governance: deps.governance } : {}),
     ...(deps.now ? { now: deps.now } : {}),
     ...(deps.pool ? { pool: deps.pool } : {}),
@@ -91,6 +108,7 @@ function delegation(m, { method = "GET", uri, body, action, now = Date.now(), ..
     iss: "product-integration-core", aud: "karryam:" + INSTANCE, sub: "staff-17", sid: "session-17",
     auth_time: nowS - 120, mfa_at: nowS - 30, product_id: "karryam", action,
     scope: { market: ["NG-LAGOS"], organization: ["karryam-ng"] }, role: "karryam.capabilities.viewer", grant_id: "grant-1",
+    ...(HQ_CLAIMS ? { sections: ALL_EDIT } : {}),
     bnd: identity.requestBinding(method, uri, bytes), ...claims,
   }, { key: m.delegationKey, kid: "d1", typ: identity.TYPES.PRODUCT, now });
 }
@@ -107,4 +125,4 @@ function rawRequest(port, { method = "GET", path: p, headers = {}, body } = {}) 
   });
 }
 
-module.exports = { INSTANCE, SERVICE_ID, material, enabledEnv, startApp, hqClient, delegation, rawRequest, loadConfig, contracts, clients, identity };
+module.exports = { INSTANCE, SERVICE_ID, ALL_EDIT, HQ_CLAIMS, HQ_CLAIMS_SKIP, material, enabledEnv, startApp, hqClient, delegation, rawRequest, loadConfig, contracts, clients, identity };

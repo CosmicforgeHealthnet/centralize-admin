@@ -13,7 +13,6 @@ const K = require("../security/keys");
 
 const { ConfigError } = K;
 const OPAQUE = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$/;
-const PRODUCT_ROLE = /^[a-z][a-z0-9_.-]{1,95}$/;
 const BRIDGE_ROLE = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$/;
 const FINGERPRINT = /^[0-9a-f]{64}$/;
 const PRODUCT_ID = "karryam";
@@ -122,16 +121,9 @@ function loadBridgeConfig(env, now = Date.now()) {
   const staffKid = required(env, "KARRYAM_BRIDGE_STAFF_KID", OPAQUE);
   const issuer = required(env, "KARRYAM_BRIDGE_ISSUER", OPAQUE);
   const audience = required(env, "KARRYAM_BRIDGE_AUDIENCE", OPAQUE);
-  let roleMap;
-  try { roleMap = JSON.parse(required(env, "KARRYAM_ADMIN_ROLE_MAP")); } catch (err) {
-    if (err instanceof ConfigError) throw err;
-    throw new ConfigError("KARRYAM_ADMIN_ROLE_MAP_INVALID");
-  }
-  // Keys are HQ *product grant roles*; staff tiers are never mapped.
-  if (!roleMap || typeof roleMap !== "object" || Array.isArray(roleMap) || Object.keys(roleMap).length === 0 ||
-      Object.entries(roleMap).some(([k, v]) => !PRODUCT_ROLE.test(k) || ["SUPER", "EXECUTIVE", "ADMIN", "EMPLOYEE"].includes(k.toUpperCase()) || typeof v !== "string" || !BRIDGE_ROLE.test(v))) {
-    throw new ConfigError("KARRYAM_ADMIN_ROLE_MAP_INVALID");
-  }
+  // KARRYAM_ADMIN_ROLE_MAP is retired: permissions come only from HQ
+  // sections on the delegation (security/sections.js). A leftover value is
+  // never read; describeConfig reports it so an operator can remove it.
   const serverCa = K.readSecretFile(required(env, "KARRYAM_BRIDGE_CA_FILE"), "KARRYAM_BRIDGE_CA_FILE");
   const clientCert = K.readSecretFile(required(env, "KARRYAM_BRIDGE_CLIENT_CERT_FILE"), "KARRYAM_BRIDGE_CLIENT_CERT_FILE");
   const revokedServerFingerprints = fingerprintList(env.KARRYAM_BRIDGE_REVOKED_FINGERPRINTS, "KARRYAM_BRIDGE_REVOKED_FINGERPRINTS");
@@ -152,7 +144,6 @@ function loadBridgeConfig(env, now = Date.now()) {
     serverFingerprints: Object.freeze(fingerprintList(env.KARRYAM_BRIDGE_SERVER_FINGERPRINTS, "KARRYAM_BRIDGE_SERVER_FINGERPRINTS")),
     revokedServerFingerprints: Object.freeze(revokedServerFingerprints),
     clientIdentity,
-    roleMap: Object.freeze({ ...roleMap }),
     serverCa,
     clientCert,
     clientKey,
@@ -204,7 +195,7 @@ function loadConfig(env = process.env, { now = Date.now() } = {}) {
   const cursorKey = env.KARRYAM_ADMIN_CURSOR_KEY_FILE || bridge.enabled
     ? K.loadBase64UrlKeyFile(required(env, "KARRYAM_ADMIN_CURSOR_KEY_FILE"), "KARRYAM_ADMIN_CURSOR_KEY_FILE")
     : null;
-  const enabledCommands = commandAllowlist(env.KARRYAM_ADMIN_ENABLED_COMMANDS, bridge);
+  const enabledCommands = commandAllowlist(env.KARRYAM_ADMIN_ENABLED_COMMANDS, bridge, environment);
   const certifiedDatasets = idList(env.KARRYAM_ADMIN_CERTIFIED_DATASETS, "KARRYAM_ADMIN_CERTIFIED_DATASETS", KNOWN_DATASETS);
   const feed = loadFeedConfig(env, bridge, environment);
   // Each trust boundary needs its own key: service authentication, staff
@@ -250,6 +241,7 @@ function loadConfig(env = process.env, { now = Date.now() } = {}) {
     bridge,
     cursorKey,
     enabledCommands,
+    retiredRoleMapPresent: Boolean(env.KARRYAM_ADMIN_ROLE_MAP),
     certifiedDatasets,
     feed,
   });
@@ -266,20 +258,33 @@ function idList(value, name, known) {
   return Object.freeze(list);
 }
 
-// Explicitly enabled source commands. Only exact pinned COMMAND/RETRIEVAL
-// capabilities qualify, R3/R4 are refused until a separate certification,
-// and nothing can be enabled without an enrolled Bridge.
-function commandAllowlist(value, bridge) {
-  const list = idList(value, "KARRYAM_ADMIN_ENABLED_COMMANDS");
-  if (list.length === 0) return list;
-  if (!bridge.enabled) throw new ConfigError("KARRYAM_ADMIN_ENABLED_COMMANDS_REQUIRE_BRIDGE");
+// Source commands this service will carry (KARRYAM_ADMIN_ENABLED_COMMANDS):
+//   "*"     every pinned COMMAND/RETRIEVAL whose source matrix state is
+//           AVAILABLE or BLOCKED_POLICY (the Bridge still gives its own
+//           answer on every call);
+//   "none"  nothing;
+//   a comma list of exact pinned karryam.<bridge capability> IDs.
+// Staging defaults to "*" when the variable is unset or empty; every other
+// environment defaults to nothing. Listing is not authorization: HQ sections
+// decide who may run a command, and R3/R4 additionally need an HQ approval.
+// Without an enrolled Bridge nothing is carried ("*" then resolves to none;
+// an explicit list is refused).
+const WILDCARD_STATES = Object.freeze(["AVAILABLE", "BLOCKED_POLICY"]);
+
+function commandAllowlist(value, bridge, environment) {
+  const raw = value === undefined || value.trim() === "" ? (environment === "staging" ? "*" : "") : value.trim();
+  if (raw === "" || raw === "none") return Object.freeze([]);
   const registry = require("../bridge/contracts/registry");
+  if (raw === "*") {
+    if (!bridge.enabled) return Object.freeze([]);
+    return Object.freeze(registry.CAPABILITIES.filter((c) => ["COMMAND", "RETRIEVAL"].includes(c.kind) && WILDCARD_STATES.includes(c.matrix_state)).map((c) => "karryam." + c.id));
+  }
+  if (raw.split(",").some((v) => v.trim() === "*" || v.trim() === "none")) throw new ConfigError("KARRYAM_ADMIN_ENABLED_COMMANDS_INVALID");
+  const list = idList(raw, "KARRYAM_ADMIN_ENABLED_COMMANDS");
+  if (!bridge.enabled) throw new ConfigError("KARRYAM_ADMIN_ENABLED_COMMANDS_REQUIRE_BRIDGE");
   for (const id of list) {
     const cap = id.startsWith("karryam.") ? registry.capability(id.slice("karryam.".length)) : null;
     if (!cap || !["COMMAND", "RETRIEVAL"].includes(cap.kind) || ["BLOCKED_DEPENDENCY", "DISABLED"].includes(cap.matrix_state)) throw new ConfigError("KARRYAM_ADMIN_ENABLED_COMMANDS_INVALID");
-    // R3/R4 may be listed, but listing never makes them executable: exposure
-    // also requires a high-risk certification in force (database, operator
-    // identity only) and execution re-checks it with an independent approval.
   }
   return list;
 }
@@ -336,9 +341,10 @@ function describeConfig(config) {
     bridge: config.bridge.enabled ? "CONFIGURED_NOT_CERTIFIED" : "DISABLED",
     bridge_client_cert_expires_in_days: config.bridge.enabled ? Math.floor((Date.parse(config.bridge.clientIdentity.notAfter) - Date.now()) / 86400000) : null,
     enabled_commands: config.enabledCommands.length,
+    role_map: config.retiredRoleMapPresent ? "IGNORED_RETIRED" : "ABSENT",
     certified_datasets: config.certifiedDatasets.length,
     bridge_feed: config.feed.enabled ? { partitions: config.feed.scopes.length } : "DISABLED",
   };
 }
 
-module.exports = { loadConfig, describeConfig, bridgeOrigin, ConfigError, PRODUCT_ID };
+module.exports = { loadConfig, describeConfig, bridgeOrigin, commandAllowlist, ConfigError, PRODUCT_ID, WILDCARD_STATES };

@@ -18,10 +18,9 @@ const R = require("../src/bridge/contracts/registry");
 const { PINNED_BRIDGE_CONTRACT } = require("../src/bridge/contracts");
 const { MODULES, capabilityMap } = require("../src/modules/catalog");
 const { REPORTS } = require("../src/modules/reports");
-const { LOCAL } = require("../src/operations/service");
 
 const OUT = path.join(__dirname, "..", "..", "..", "docs", "product-admin", "karryam-admin-api-catalog.json");
-const DEFAULT_ENV = Object.freeze({ bridge: { enabled: false }, enabledCommands: [], highRiskCertified: [] });
+const DEFAULT_ENV = Object.freeze({ bridge: { enabled: false }, enabledCommands: [] });
 
 // Protocol endpoint -> [HQ gateway route, PIC route] (both generic).
 const ROUTES = {
@@ -51,8 +50,8 @@ const FAMILIES = [
     notes: "14 reports with source, grain, units, scope, coverage and freshness; unavailable sources answer explicit blockers, never invented values." },
   { family: "10.1.3 Resources", endpoints: ["resourceList", "resourceGet"], modules: MODULES.filter((m) => m.read).map((m) => m.read), bridgeKinds: ["READ"],
     notes: "Bounded, scoped, stably sorted reads of exact pinned collections with opaque continuation tokens bound to staff/scope/filters; every read audited." },
-  { family: "10.1.4 Operations", endpoints: ["operationSubmit", "operationGet", "auditGet"], local: Object.keys(LOCAL), bridgeKinds: ["COMMAND", "RETRIEVAL"],
-    notes: "Typed commands only; durable intent and audit before one dispatch; UNKNOWN_OUTCOME settled only by owner readback; R3/R4 need certification, runtime availability and an independent approval." },
+  { family: "10.1.4 Operations", endpoints: ["operationSubmit", "operationGet", "auditGet"], bridgeKinds: ["COMMAND", "RETRIEVAL"],
+    notes: "Typed commands only; durable intent and audit before one dispatch; UNKNOWN_OUTCOME settled only by owner readback; who may run a command is decided by HQ sections (EDIT); R3/R4 need an HQ approval carried on the delegation and forwarded to the Bridge as hq_approval." },
   { family: "10.1.5 Events", endpoints: ["events", "eventsAck", "datasetSnapshots", "syncStatus"], bridge: ["hq.events.feed", "hq.events.ack", "hq.projections.status"],
     notes: "Stage A Bridge feed/ACK (worker) and Stage B derived HQ outbox, ACKs, snapshots and partition/quarantine/gap status." },
   { family: "10.1.6 Finance reports", endpoints: ["reportGet", "resourceList"], reports: ["karryam.report.wallet_by_currency", "karryam.report.payment_reconciliation"], bridge: ["hq.finance.report"],
@@ -66,7 +65,7 @@ const FAMILIES = [
   { family: "10.1.10 Privacy requests", endpoints: ["operationSubmit", "operationGet", "resourceGet"], bridge: ["hq.privacy.register", "hq.privacy.read", "hq.privacy.fulfilment"],
     notes: "Register, read, record fulfilment; fulfilled only on source-native confirmation; local erasure only after an owner-confirmed fulfilment and never under legal hold." },
   { family: "10.1.11 Exports", endpoints: ["operationSubmit", "operationGet"], bridge: ["hq.exports.create", "hq.exports.download", "hq.media.legacy-mapping"],
-    notes: "Scoped export creation (R3: certification + independent approval); single-use, short-lived download through the source; download tokens never stored or returned in receipts." },
+    notes: "Scoped export creation (R3: HQ approval); single-use, short-lived download through the source; download tokens never stored or returned in receipts." },
 ];
 
 // Section 10.2: the 17 pinned HQ Bridge contracts (method + suffix verbatim).
@@ -103,7 +102,6 @@ function buildCatalog() {
       ...(f.metrics ? { metric_route: METRIC_ROUTE } : {}),
       ...(f.reports ? { reports: f.reports } : {}),
       ...(f.modules ? { module_read_capabilities: f.modules } : {}),
-      ...(f.local ? { local_governance_commands: f.local } : {}),
       bridge_capability_count: all.length,
       exposure_states_unenrolled: states,
       ...(f.bridge ? { bridge_capabilities: bridge } : {}),
@@ -113,7 +111,7 @@ function buildCatalog() {
     catalog: "karryam-admin-api-catalog",
     protocol: { name: contracts.PROTOCOL_NAME, major: contracts.PROTOCOL_VERSION.major, minor: contracts.PROTOCOL_VERSION.minor, base_path: contracts.BASE_PATH },
     bridge_contract: { contract: PINNED_BRIDGE_CONTRACT.contract, version: PINNED_BRIDGE_CONTRACT.contract_version, source_commit: PINNED_BRIDGE_CONTRACT.source_commit, base_path: R.BRIDGE_BASE, capabilities: R.CAPABILITIES.length },
-    exposure_environment: "unenrolled default (no Bridge enrollment, no enabled commands, no high-risk certification)",
+    exposure_environment: "unenrolled default (no Bridge enrollment, no enabled commands)",
     http_status_policy: Object.fromEntries(Object.entries(contracts.ERROR_CODES)),
     operation_states: ["REJECTED", "RECORDED", "DISPATCHING", "SUCCEEDED", "FAILED", "UNKNOWN_OUTCOME"],
     families,

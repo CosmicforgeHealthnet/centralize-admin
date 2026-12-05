@@ -2,22 +2,30 @@
 
 // Governed action pipeline (Section 4.3-4.5) behind POST /operations.
 //
+// HQ (Centralized Admin) authorizes; this service carries the command; the
+// Bridge executes it in the owning service, which keeps its own process
+// (build plan C2/C4).
+//
 //  1. Typed command (operation-command.v1) with an operation.submit
 //     delegation; scope must stay inside the delegation.
 //  2. Exact capability mapping: karryam.<bridge capability> commands from
-//     the pinned registry, or the two local approval commands. Anything not
-//     AVAILABLE is durably REJECTED (nothing executes).
-//  3. The exact Bridge body is validated against the pinned source schema;
+//     the pinned registry. Anything not AVAILABLE is durably REJECTED.
+//  3. The requester must hold EDIT on an HQ section covering the command
+//     (security/sections.js); recent MFA and scope are HQ facts re-checked
+//     from the delegation.
+//  4. The exact Bridge body is validated against the pinned source schema;
 //     server-bound fields (operation_id, idempotency_key, reason_code,
-//     expected_version, case_ref) must equal the command's own values.
-//  4. Intent + audit are persisted BEFORE dispatch; an approval reference,
-//     when present or required, is validated and consumed exactly once.
-//  4b. R3/R4 (Section 11.3) additionally need a high-risk certification in
-//     force for the pinned contract revision, a current runtime Bridge
-//     observation that the capability is AVAILABLE for the staff role, and an
-//     independent approval bound to that certification, policy revision,
-//     exact intent, scope and expected source version.
-//  5. One dispatch. A definite refusal is FAILED; a timeout, 5xx or broken
+//     expected_version, case_ref, approval_id) must equal the command's own
+//     values.
+//  5. A command needing approval (R3/R4) must carry the HQ approval claim
+//     (delegation.approval): requester is the submitting staff member, the
+//     approver is someone else, it is bound to digestOf(command), unexpired,
+//     for a section the requester holds EDIT on, and single use (consumed
+//     durably together with the intent). It travels to the Bridge as the
+//     staff-assertion claim hq_approval, and the source body's approval_id
+//     is the HQ approval ID. There are no local approvals.
+//  6. Intent + audit are persisted BEFORE dispatch.
+//  7. One dispatch. A definite refusal is FAILED; a timeout, 5xx or broken
 //     response after the request may have arrived is UNKNOWN_OUTCOME and is
 //     never resubmitted: only authoritative readback of the original
 //     operation (GET /operations/{id}) can settle it.
@@ -27,34 +35,17 @@ const R = require("../bridge/contracts/registry");
 const { protocolMapping } = require("../bridge/errors");
 const { bridgeStaffContext, StaffContextError } = require("../bridge/capabilities");
 const { commandExposure } = require("../modules/catalog");
-const { ApprovalError } = require("../db/approvals");
-const { contractRevision } = require("../sync/bridge-consumer");
+const { requireCommand, commandSections, holdsEdit, SectionError } = require("../security/sections");
 
 const P = contracts.ProtocolError;
 const validateCommand = contracts.compile(contracts.schemas.SCHEMAS["operation-command.v1"]);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const ANY_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const OPAQUE = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$/;
+const DIGEST = /^sha256:[0-9a-f]{64}$/;
+const MAX_APPROVAL_LIFETIME_S = 24 * 3600;
+const CLOCK_SKEW_S = 5;
 const STALE_DISPATCH_MS = 60 * 1000;
 const REQUESTED_AT_SKEW_MS = 5 * 60 * 1000;
-
-const LOCAL = Object.freeze({
-  "karryam.governance.approval.propose": {
-    risk: "R2", description: "Propose an independent approval bound to one capability, intent digest and exact scope (local record; no source call)",
-    schema: { type: "object", additionalProperties: false, required: ["capability_id", "intent_digest", "ttl_seconds"], properties: {
-      capability_id: { type: "string", pattern: "^[a-z][a-z0-9_.-]{1,95}$" }, intent_digest: { type: "string", pattern: "^sha256:[0-9a-f]{64}$" }, ttl_seconds: { type: "integer", minimum: 60, maximum: 3600 },
-      expected_version: { type: "integer", minimum: 0 } } },
-  },
-  "karryam.governance.approval.decide": {
-    risk: "R2", description: "Approve or reject a proposed approval as an independent second staff member with recent MFA (local record; no source call)",
-    schema: { type: "object", additionalProperties: false, required: ["approval_id", "decision"], properties: {
-      approval_id: { type: "string", format: "uuid" }, decision: { type: "string", enum: ["APPROVE", "REJECT"] } } },
-  },
-  "karryam.governance.approval.revoke": {
-    risk: "R2", description: "Revoke a proposed or approved approval before it is consumed (e.g. approver access withdrawn); never by the requester of an approved reference (local record; no source call)",
-    schema: { type: "object", additionalProperties: false, required: ["approval_id", "reason_code"], properties: {
-      approval_id: { type: "string", format: "uuid" }, reason_code: { type: "string", pattern: "^[A-Z][A-Z0-9_]{2,63}$" } } },
-  },
-});
-const validateLocal = Object.fromEntries(Object.entries(LOCAL).map(([id, l]) => [id, contracts.compile(l.schema)]));
 
 // Readback: GET <command path>/{x} where body[x] names the original operation.
 const READBACK = (() => {
@@ -66,13 +57,6 @@ const READBACK = (() => {
   }
   return out;
 })();
-
-function localCapabilities() {
-  return Object.entries(LOCAL).map(([id, l]) => ({
-    id, version: "1.0.0", kind: "COMMAND", state: "AVAILABLE", risk: l.risk, description: l.description, datasets: [], blockers: [],
-    requires_recent_mfa: true, requires_independent_approval: false, request_schema: l.schema,
-  }));
-}
 
 function withinScope(requested, delegated) {
   if (!requested || typeof requested !== "object" || Array.isArray(requested)) return false;
@@ -97,20 +81,41 @@ function evidenceOf(res, sourceStatus) {
   return { source_status: sourceStatus, source_version: version, observed_at: res.asOf, bridge_correlation_id: res.bridgeCorrelationId, bridge_capability_id: res.capability.id };
 }
 
-function createOperations({ config, catalog, operations, approvals, bridgeClient, certifications = null, governance = null, now = Date.now, logger = () => {}, signal = () => {} }) {
+class ApprovalRefusal extends Error {
+  constructor(reason) { super(reason); this.name = "ApprovalRefusal"; this.reason = reason; }
+}
+
+const rfc3339 = (seconds) => new Date(seconds * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+// Verifies the HQ approval claim against this exact submission (plan C2/C3).
+// PIC already checked requester/approver/digest/expiry; this is the product
+// side of the same contract, so a forged or replayed claim never executes.
+function verifyHqApproval(approval, { delegation, command, source, nowS }) {
+  if (!approval || typeof approval !== "object" || Array.isArray(approval)) throw new ApprovalRefusal("HQ_APPROVAL_INVALID");
+  const { id, requester, approver, approved_at: approvedAt, expires_at: expiresAt, command_digest: digest } = approval;
+  const section = typeof approval.section === "string" ? approval.section.replace(/^karryam\//, "") : null;
+  if (typeof id !== "string" || !ANY_UUID.test(id) || typeof requester !== "string" || !OPAQUE.test(requester) || typeof approver !== "string" || !OPAQUE.test(approver) ||
+      !Number.isInteger(approvedAt) || !Number.isInteger(expiresAt) || typeof digest !== "string" || !DIGEST.test(digest) || !section) {
+    throw new ApprovalRefusal("HQ_APPROVAL_INVALID");
+  }
+  if (requester !== delegation.sub) throw new ApprovalRefusal("HQ_APPROVAL_REQUESTER_MISMATCH");
+  if (approver === delegation.sub) throw new ApprovalRefusal("HQ_APPROVAL_NOT_INDEPENDENT");
+  if (digest !== contracts.digestOf(command)) throw new ApprovalRefusal("HQ_APPROVAL_COMMAND_MISMATCH");
+  if (approvedAt <= 0 || approvedAt > nowS + CLOCK_SKEW_S || expiresAt <= approvedAt || expiresAt - approvedAt > MAX_APPROVAL_LIFETIME_S) throw new ApprovalRefusal("HQ_APPROVAL_INVALID");
+  if (nowS >= expiresAt) throw new ApprovalRefusal("HQ_APPROVAL_EXPIRED");
+  if (!holdsEdit(delegation, section)) throw new ApprovalRefusal("HQ_APPROVAL_SECTION_NOT_GRANTED");
+  if (!commandSections(source).includes(section)) throw new ApprovalRefusal("HQ_APPROVAL_SECTION_MISMATCH");
+  return Object.freeze({
+    id, requester, approver, section, commandDigest: digest, approvedAt, expiresAt,
+    // Exact staff-assertion claim (plan C4).
+    claim: Object.freeze({ approval_id: id, requester_ref: requester, approver_ref: approver, approved_at: rfc3339(approvedAt), expires_at: rfc3339(expiresAt), command_digest: digest }),
+  });
+}
+
+function createOperations({ config, catalog, operations, bridgeClient, now = Date.now, logger = () => {}, signal = () => {} }) {
   // signal(kind, value): bounded command signals for metrics (dispatch outcome, readback state).
   const emit = (kind, value) => { try { signal(kind, value); } catch { /* metrics never break a command */ } };
   const findCapability = (id) => catalog.capabilities.find((c) => c.id === id) || null;
-  const HIGH = (risk) => risk === "R3" || risk === "R4";
-  const revision = contractRevision();
-
-  // Certification in force for a high-risk capability, or null (fail closed
-  // when the store is unavailable).
-  async function certificationFor(capabilityId) {
-    if (!certifications) return null;
-    try { return await certifications.active(capabilityId, revision); } catch { return null; }
-  }
-
   function auditBase(ctx, cap, outcome, reasonCode, extra = {}) {
     return { correlation_id: ctx.correlationId, request_id: ctx.requestId, endpoint: "operationSubmit", method: "POST", service_id: ctx.service.serviceId,
       staff_ref: ctx.delegation.sub, action: "operation.submit", outcome, reason_code: reasonCode, metadata: { capability_id: cap.id, risk: cap.risk, ...extra } };
@@ -163,57 +168,6 @@ function createOperations({ config, catalog, operations, approvals, bridgeClient
     return null;
   }
 
-  async function submitLocal(ctx, cap, command) {
-    if (!validateLocal[cap.id](command.params).valid) throw new P("INVALID_REQUEST", "PARAMS_INVALID");
-    const mfaAt = ctx.delegation.mfa_at;
-    const nowS = Math.floor(now() / 1000);
-    if (!Number.isInteger(mfaAt) || nowS - mfaAt > 300 || mfaAt > nowS + 5) throw new P("FORBIDDEN", "RECENT_MFA_REQUIRED");
-    const intent = await operations.recordIntent({
-      id: command.command_id, serviceId: ctx.service.serviceId, idempotencyKey: command.idempotency_key, requestDigest: contracts.digestOf(command), capabilityId: cap.id,
-      staffRef: ctx.delegation.sub, risk: cap.risk, intentDigest: contracts.digestOf({ capability: cap.id, params: command.params, scope: command.scope, staff: ctx.delegation.sub }),
-      scope: command.scope, requestReasonCode: command.reason_code, caseReference: command.case_reference,
-    }, auditBase(ctx, cap, "OPERATION_RECORDED", null));
-    if (intent.kind === "KEY_CONFLICT") throw new P("CONFLICT", "IDEMPOTENCY_KEY_REUSED");
-    if (intent.kind === "COMMAND_CONFLICT") throw new P("CONFLICT", "COMMAND_ID_REUSED");
-    if (intent.kind === "REPLAY") return { body: contracts.okEnvelope({ productId: config.productId, correlationId: ctx.correlationId, result: view(intent.operation, { replay: true }) }, now()) };
-    const op = await operations.transition(command.command_id, "RECORDED", "DISPATCHING", {}, null);
-    let result;
-    try {
-      if (cap.id === "karryam.governance.approval.propose") {
-        const target = findCapability(command.params.capability_id);
-        if (!target || target.kind !== "COMMAND" || LOCAL[target.id]) throw new ApprovalError("APPROVAL_TARGET_INVALID");
-        let cert = null;
-        if (HIGH(target.risk)) {
-          cert = await certificationFor(target.id);
-          if (!cert) throw new ApprovalError("APPROVAL_TARGET_NOT_CERTIFIED");
-        }
-        result = await approvals.propose({ id: command.command_id, capabilityId: target.id, intentDigest: command.params.intent_digest, scope: command.scope, requestedBy: ctx.delegation.sub, ttlSeconds: command.params.ttl_seconds,
-          risk: target.risk, expectedVersion: Number.isInteger(command.params.expected_version) ? command.params.expected_version : null,
-          sourcePolicyRevision: cert ? cert.source_policy_revision : null, certificationId: cert ? cert.certification_id : null });
-      } else {
-        // The approver (or revoker) must hold the approval's whole scope; for
-        // high-risk targets the approver's role must also be an approved
-        // Bridge role. Staff tier never counts.
-        const pending = await approvals.get(command.params.approval_id);
-        if (!pending) throw new ApprovalError("APPROVAL_NOT_FOUND");
-        if (!withinScope(pending.scope, ctx.delegation.scope)) throw new ApprovalError("APPROVER_SCOPE_INSUFFICIENT");
-        if (cap.id === "karryam.governance.approval.decide" && HIGH(pending.risk)) {
-          if (!config.bridge.enabled) throw new ApprovalError("APPROVER_ROLE_NOT_VERIFIABLE");
-          try { bridgeStaffContext(ctx.delegation, config.bridge, Math.floor(now() / 1000)); } catch (err) { throw new ApprovalError("APPROVER_" + (err instanceof StaffContextError ? err.reason : "STAFF_CONTEXT_INVALID")); }
-        }
-        result = cap.id === "karryam.governance.approval.decide"
-          ? await approvals.decide({ id: command.params.approval_id, decidedBy: ctx.delegation.sub, approve: command.params.decision === "APPROVE", mfaAt })
-          : await approvals.revoke({ id: command.params.approval_id, revokedBy: ctx.delegation.sub, reasonCode: command.params.reason_code });
-      }
-    } catch (err) {
-      const reason = err instanceof ApprovalError ? err.reason : "APPROVAL_STORE_UNAVAILABLE";
-      await operations.transition(op.operation_id, "DISPATCHING", "FAILED", { reasonCode: reason }, auditBase(ctx, cap, "OPERATION_FAILED", reason));
-      throw new P(err instanceof ApprovalError ? "CONFLICT" : "UNAVAILABLE", reason, { operationId: op.operation_id, retryable: !(err instanceof ApprovalError) });
-    }
-    const done = await operations.transition(op.operation_id, "DISPATCHING", "SUCCEEDED", { sourceStatus: result.status, evidence: { approval_id: result.approval_id, status: result.status, expires_at: result.expires_at } }, auditBase(ctx, cap, "OPERATION_SUCCEEDED", null));
-    return { body: contracts.okEnvelope({ productId: config.productId, correlationId: ctx.correlationId, result: view(done, { approval: result }) }, now()) };
-  }
-
   async function submit(ctx) {
     if (!ctx.body || !validateCommand(ctx.body).valid) throw new P("INVALID_REQUEST", "COMMAND_INVALID");
     if (!ctx.delegation || ctx.delegation.action !== "operation.submit") throw new P("FORBIDDEN", "DELEGATION_ACTION_MISMATCH");
@@ -222,7 +176,6 @@ function createOperations({ config, catalog, operations, approvals, bridgeClient
     const cap = findCapability(command.capability_id);
     if (!cap) throw new P("NOT_FOUND", "UNKNOWN_CAPABILITY");
     if (cap.kind !== "COMMAND") throw new P("INVALID_REQUEST", "CAPABILITY_NOT_COMMAND");
-    if (LOCAL[cap.id]) return submitLocal(ctx, cap, command);
     if (cap.state !== "AVAILABLE") return reject(ctx, cap, command, cap.state === "BLOCKED_POLICY" ? "CAPABILITY_BLOCKED_POLICY" : "CAPABILITY_DISABLED", cap.state === "BLOCKED_POLICY" ? "BLOCKED_POLICY" : "DISABLED");
 
     // Re-check exposure against live configuration (defence in depth).
@@ -230,64 +183,72 @@ function createOperations({ config, catalog, operations, approvals, bridgeClient
     if (!source || commandExposure(source, config).state !== "AVAILABLE") return reject(ctx, cap, command, "CAPABILITY_DISABLED");
     if (!bridgeClient) return reject(ctx, cap, command, "BRIDGE_TRUST_NOT_ENROLLED", "UNAVAILABLE");
     const params = command.params || {};
-    if (!params || typeof params.body !== "object" || Array.isArray(params.body) || Object.keys(params).some((k) => !["body", "approval_ref"].includes(k))) throw new P("INVALID_REQUEST", "PARAMS_INVALID");
-    if (params.approval_ref !== undefined && !UUID.test(String(params.approval_ref))) throw new P("INVALID_REQUEST", "PARAMS_INVALID");
+    if (!params || typeof params.body !== "object" || params.body === null || Array.isArray(params.body) || Object.keys(params).some((k) => k !== "body")) throw new P("INVALID_REQUEST", "PARAMS_INVALID");
     const scope = { market: single(command.scope, "market"), organization: single(command.scope, "organization"), zone: single(command.scope, "zone"), tenant: single(command.scope, "tenant") };
     if (!scope.market || !scope.organization || (R.needsZoneTenant(source) && (!scope.zone || !scope.tenant))) throw new P("INVALID_REQUEST", "SINGLE_EXACT_SCOPE_REQUIRED");
     if (scope.market !== config.bridge.market || scope.organization !== config.bridge.organization) throw new P("FORBIDDEN", "SCOPE_NOT_ENROLLED");
+    // HQ decides who may run the command: EDIT on a covering section.
+    try { requireCommand(ctx.delegation, source); } catch (err) { throw new P("FORBIDDEN", err instanceof SectionError ? err.reason : "SECTION_NOT_GRANTED"); }
+    const nowS = Math.floor(now() / 1000);
     let staff;
-    try { staff = bridgeStaffContext(ctx.delegation, config.bridge, Math.floor(now() / 1000), R.needsZoneTenant(source) ? { zone: scope.zone, tenant: scope.tenant } : {}); }
+    try { staff = bridgeStaffContext(ctx.delegation, config.bridge, nowS, R.needsZoneTenant(source) ? { zone: scope.zone, tenant: scope.tenant } : {}); }
     catch (err) { throw new P("FORBIDDEN", err instanceof StaffContextError ? err.reason : "STAFF_CONTEXT_INVALID"); }
-    if (source.request_body && !R.validateBody(source, params.body).valid) throw new P("INVALID_REQUEST", "BODY_DOES_NOT_MATCH_SOURCE_CONTRACT");
-    const bound = bindingErrors(params.body, command, now(), source.id);
+    // HQ approval (plan C2): required for R3/R4, verified whenever present.
+    const claim = ctx.delegation.approval;
+    if (cap.requires_independent_approval && (claim === undefined || claim === null)) throw new P("FORBIDDEN", "HQ_APPROVAL_REQUIRED");
+    let approval = null;
+    if (claim !== undefined && claim !== null) {
+      try { approval = verifyHqApproval(claim, { delegation: ctx.delegation, command, source, nowS }); } catch (err) {
+        if (!(err instanceof ApprovalRefusal)) throw err;
+        // A retry of an already recorded command still reports the original.
+        if (err.reason === "HQ_APPROVAL_EXPIRED") {
+          const prior = await operations.get(command.command_id);
+          if (prior && prior.staff_ref === ctx.delegation.sub && prior.request_digest === contracts.digestOf(command) && prior.idempotency_key === command.idempotency_key) {
+            return { body: contracts.okEnvelope({ productId: config.productId, correlationId: ctx.correlationId, result: view(prior, { replay: true }) }, now()) };
+          }
+        }
+        throw new P("FORBIDDEN", err.reason, { retryable: false });
+      }
+    }
+    // The source body's approval_id is HQ's approval ID (or "" without one);
+    // HQ may send "" (the approval ID did not exist when the command was
+    // drafted) or the ID itself. Validated against the source schema after.
+    let body = params.body;
+    if (Object.prototype.hasOwnProperty.call(body, "approval_id")) {
+      if (body.approval_id !== "" && (!approval || body.approval_id !== approval.id)) throw new P("INVALID_REQUEST", "BODY_FIELD_NOT_BOUND");
+      body = { ...body, approval_id: approval ? approval.id : "" };
+    }
+    if (source.request_body && !R.validateBody(source, body).valid) throw new P("INVALID_REQUEST", "BODY_DOES_NOT_MATCH_SOURCE_CONTRACT");
+    const bound = bindingErrors(body, command, now(), source.id);
     if (bound) throw new P("INVALID_REQUEST", bound.split(":")[0]);
     const pathParams = {};
     if (source.path_params.length === 1) pathParams[source.path_params[0].name] = command.target.id;
     else if (source.path_params.length > 1) throw new P("INVALID_REQUEST", "UNSUPPORTED_COMMAND_SHAPE");
-    const approvalRequired = cap.requires_independent_approval;
-    if (approvalRequired && !params.approval_ref) throw new P("FORBIDDEN", "INDEPENDENT_APPROVAL_REQUIRED");
-    let certification;
-    if (HIGH(cap.risk)) {
-      certification = await certificationFor(cap.id);
-      if (!certification) return reject(ctx, cap, command, "HIGH_RISK_CERTIFICATION_REQUIRED");
-      // Unknown or expired runtime availability is never treated as approval.
-      let runtime = { state: "UNKNOWN", reason: "RUNTIME_STORE_NOT_CONFIGURED" };
-      if (governance) { try { runtime = await governance.runtimeAvailability(source.id, staff.role, { contractRevision: revision }); } catch { runtime = { state: "UNKNOWN", reason: "RUNTIME_STORE_UNAVAILABLE" }; } }
-      if (runtime.state !== "AVAILABLE") return reject(ctx, cap, command, runtime.state === "UNKNOWN" ? "RUNTIME_AVAILABILITY_UNKNOWN" : "RUNTIME_CAPABILITY_" + runtime.state, "UNAVAILABLE");
-    }
-    const intentDigest = contracts.digestOf({ capability: cap.id, target: command.target, body: params.body, scope, staff: ctx.delegation.sub });
 
-    // 4. Intent + audit before any source call.
+    const intentDigest = contracts.digestOf({ capability: cap.id, target: command.target, body, scope, staff: ctx.delegation.sub });
+
+    // Intent + audit (and the HQ approval's single consumption) before any source call.
     const intent = await operations.recordIntent({
       id: command.command_id, serviceId: ctx.service.serviceId, idempotencyKey: command.idempotency_key, requestDigest: contracts.digestOf(command), capabilityId: cap.id,
       staffRef: ctx.delegation.sub, risk: cap.risk, bridgeCapabilityId: source.id, intentDigest, scope, requestReasonCode: command.reason_code,
-      caseReference: command.case_reference, expectedVersion: command.target.expected_version, approvalRef: params.approval_ref || null,
-    }, auditBase(ctx, cap, "OPERATION_RECORDED", null, { bridge_capability: source.id }));
-    if (intent.kind === "APPROVAL_REUSED") throw new P("FORBIDDEN", "APPROVAL_ALREADY_CONSUMED", { retryable: false });
+      caseReference: command.case_reference, expectedVersion: command.target.expected_version, approvalRef: approval ? approval.id : null,
+      hqApproval: approval,
+    }, auditBase(ctx, cap, "OPERATION_RECORDED", null, { bridge_capability: source.id, ...(approval ? { hq_approval_id: approval.id, hq_approver: approval.approver, hq_section: approval.section } : {}) }));
+    if (intent.kind === "APPROVAL_REUSED") throw new P("FORBIDDEN", "HQ_APPROVAL_ALREADY_CONSUMED", { retryable: false });
     if (intent.kind === "KEY_CONFLICT") throw new P("CONFLICT", "IDEMPOTENCY_KEY_REUSED");
     if (intent.kind === "COMMAND_CONFLICT") throw new P("CONFLICT", "COMMAND_ID_REUSED");
     if (intent.kind === "REPLAY") {
       // A retried submission never dispatches again; it reports the original.
       return { body: contracts.okEnvelope({ productId: config.productId, correlationId: ctx.correlationId, result: view(intent.operation, { replay: true }) }, now()) };
     }
-    if (params.approval_ref) {
-      try {
-        await approvals.consume({ id: params.approval_ref, operationId: command.command_id, capabilityId: cap.id, intentDigest, scope: command.scope, requestedBy: ctx.delegation.sub,
-          expectedVersion: command.target.expected_version,
-          ...(certification ? { certificationId: certification.certification_id, sourcePolicyRevision: certification.source_policy_revision } : {}) });
-      } catch (err) {
-        const reason = err instanceof ApprovalError ? err.reason : "APPROVAL_STORE_UNAVAILABLE";
-        await operations.transition(command.command_id, "RECORDED", "REJECTED", { reasonCode: reason }, auditBase(ctx, cap, "OPERATION_REJECTED", reason));
-        throw new P(err instanceof ApprovalError ? "FORBIDDEN" : "UNAVAILABLE", reason, { operationId: command.command_id, retryable: false });
-      }
-    }
+    if (approval) staff = { ...staff, hqApproval: approval.claim };
     const dispatching = await operations.transition(command.command_id, "RECORDED", "DISPATCHING", {}, auditBase(ctx, cap, "OPERATION_DISPATCHED", null));
     if (!dispatching) throw new P("CONFLICT", "OPERATION_ALREADY_DISPATCHED", { operationId: command.command_id });
 
-    // 5. Exactly one dispatch.
+    // Exactly one dispatch.
     let next;
     try {
-      const res = await bridgeClient.call(source.id, { staff, query: { market: scope.market, organization: scope.organization, purpose: command.reason_code.toLowerCase(), ...(R.needsZoneTenant(source) ? { zone: scope.zone, tenant: scope.tenant } : {}), ...(R.SHAPE_PARAMS[source.query_shape].includes("start") ? { start: new Date(now() - 3600000).toISOString(), end: new Date(now()).toISOString(), limit: 1 } : {}) }, pathParams, body: params.body });
+      const res = await bridgeClient.call(source.id, { staff, query: { market: scope.market, organization: scope.organization, purpose: command.reason_code.toLowerCase(), ...(R.needsZoneTenant(source) ? { zone: scope.zone, tenant: scope.tenant } : {}), ...(R.SHAPE_PARAMS[source.query_shape].includes("start") ? { start: new Date(now() - 3600000).toISOString(), end: new Date(now()).toISOString(), limit: 1 } : {}) }, pathParams, body });
       const s = settle(res.result);
       next = { status: s.status, fields: { sourceStatus: s.sourceStatus, sourceVersion: evidenceOf(res, s.sourceStatus).source_version, evidence: evidenceOf(res, s.sourceStatus), reasonCode: s.status === "SUCCEEDED" ? "SOURCE_CONFIRMED" : s.status === "FAILED" ? "SOURCE_REJECTED" : "AWAITING_OWNER_EVIDENCE" } };
     } catch (err) {
@@ -336,7 +297,7 @@ function createOperations({ config, catalog, operations, approvals, bridgeClient
     return { operation: settled || await operations.get(current.operation_id), readback: { state: "SETTLED_BY_READBACK", source_status: s.sourceStatus } };
   }
 
-  return { submit, readback, view, localCapabilities };
+  return { submit, readback, view };
 }
 
-module.exports = { createOperations, localCapabilities, withinScope, settle, READBACK, LOCAL };
+module.exports = { createOperations, withinScope, settle, verifyHqApproval, ApprovalRefusal, READBACK, MAX_APPROVAL_LIFETIME_S };

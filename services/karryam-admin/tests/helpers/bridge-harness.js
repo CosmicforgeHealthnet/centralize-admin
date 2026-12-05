@@ -10,10 +10,9 @@ const { generatePki } = require("../../../../packages/service-clients/tests/help
 const { memoryAudit } = require("../../src/audit");
 const { memoryOperations } = require("../../src/db/operations");
 const { memoryAccessLog } = require("../../src/db/access-log");
-const { memoryApprovals } = require("../../src/db/approvals");
 
 const SCOPE = Object.freeze({ market: "NG-LAGOS", organization: "karryam-ng", zone: "lagos-island", tenant: "tenant-a" });
-const READ_ROLE = "karryam.ops.viewer";
+const READ_ROLE = "karryam.ops.viewer"; // HQ product grant role: informational only, never decides permissions
 
 function opensslAvailable() {
   try { generatePki({ serverName: "probe.internal" }).cleanup(); return true; } catch { return false; }
@@ -36,8 +35,7 @@ async function startBridgeHarness(t, { configOverrides = {}, deps = {}, bridgeOp
   const audit = deps.audit || memoryAudit();
   const accessLog = deps.accessLog || memoryAccessLog();
   const operations = deps.operations || memoryOperations(audit);
-  const approvals = deps.approvals || memoryApprovals();
-  const app = await F.startApp(config, { audit, operations, ...deps, accessLog, approvals });
+  const app = await F.startApp(config, { audit, operations, ...deps, accessLog });
   t.after(async () => { await app.close(); await fake.close(); pki.cleanup(); m.cleanup(); });
   const client = F.hqClient(app.target, m.hqKey);
   // Staff delegation for one exact request.
@@ -45,7 +43,7 @@ async function startBridgeHarness(t, { configOverrides = {}, deps = {}, bridgeOp
     method, uri, body, action, role: READ_ROLE,
     scope: scope || { market: [SCOPE.market], organization: [SCOPE.organization], zone: [SCOPE.zone], tenant: [SCOPE.tenant] }, ...claims,
   });
-  return { pki, fake, m, config, app, client, delegate, audit, accessLog, operations, approvals, privateKey, publicKey, hmacSecret };
+  return { pki, fake, m, config, app, client, delegate, audit, accessLog, operations, privateKey, publicKey, hmacSecret };
 }
 
 function queryString(q) {

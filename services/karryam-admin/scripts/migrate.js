@@ -43,11 +43,12 @@ function listMigrations(dir = MIGRATIONS_DIR) {
 // read-only. Nothing gets DDL, TRUNCATE or DELETE except replay nonces
 // (expired rows only, enforced by trigger).
 const GRANT_SETS = Object.freeze([
-  { privileges: "SELECT, INSERT", tables: ["integration_audit", "sensitive_access_log", "projection_lineage", "hq_outbox", "bridge_contract_revisions", "capability_snapshots"] },
+  { privileges: "SELECT, INSERT", tables: ["integration_audit", "sensitive_access_log", "projection_lineage", "hq_outbox", "bridge_contract_revisions", "capability_snapshots", "hq_approval_consumptions"] },
   { privileges: "SELECT, INSERT, DELETE", tables: ["request_nonces"] },
-  { privileges: "SELECT, INSERT, UPDATE", tables: ["operation_requests", "approval_references", "bridge_feed_partitions", "bridge_event_inbox", "entity_projections",
+  { privileges: "SELECT, INSERT, UPDATE", tables: ["operation_requests", "bridge_feed_partitions", "bridge_event_inbox", "entity_projections",
     "entity_version_gaps", "event_quarantine", "source_coverage", "sync_runs", "metric_snapshots", "hq_outbox_heads", "hq_outbox_acks", "legal_holds"] },
-  { privileges: "SELECT", tables: ["schema_migrations", "retention_policies", "high_risk_certifications"] },
+  // Retired local approval and certification records: historical evidence only.
+  { privileges: "SELECT", tables: ["schema_migrations", "retention_policies", "high_risk_certifications", "approval_references"] },
 ]);
 
 /** Exact privileges the runtime role holds after grants: { table: [PRIV...] }. */

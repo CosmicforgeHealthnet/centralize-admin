@@ -9,14 +9,12 @@
 //     pinned Bridge READ capabilities; see modules/catalog.js);
 //   - one READ capability per Section 11 report;
 //   - one COMMAND per pinned Bridge command/retrieval capability (DISABLED
-//     unless operator-enabled; R3/R4 always DISABLED pending certification);
-//   - two local governance approval commands;
+//     unless operator-enabled; R3/R4 need an HQ approval on the delegation);
 //   - Stage B datasets and their metric-observation event families.
 
 const { bridgeCapabilityState } = require("../bridge/capabilities");
 const { manifestCapabilities } = require("../modules/catalog");
 const { reportCapabilities } = require("../modules/reports");
-const { localCapabilities } = require("../operations/service");
 const D = require("../sync/datasets");
 
 const BRIDGE_TRUST = { code: "BRIDGE_TRUST_NOT_ENROLLED", detail: "Bridge mTLS identity, HMAC key and staff signing key are not enrolled for this environment" };
@@ -31,7 +29,6 @@ function buildCatalog(config) {
     ...reads,
     ...reportCapabilities(config),
     ...commands,
-    ...localCapabilities(),
   ];
   const certified = config.certifiedDatasets || [];
   return { capabilities, datasets: D.manifestDatasets(certified), event_families: D.manifestFamilies(certified) };

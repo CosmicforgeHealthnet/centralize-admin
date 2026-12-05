@@ -11,8 +11,10 @@ const assert = require("node:assert/strict");
 const { startBridgeHarness, protocolGet, opensslAvailable, SCOPE } = require("./helpers/bridge-harness");
 const { MODULES, collectionsOf, capabilityMap } = require("../src/modules/catalog");
 const R = require("../src/bridge/contracts/registry");
+const { SECTIONS, MODULE_SECTIONS } = require("../src/security/sections");
+const F = require("./helpers/fixtures");
 
-const skip = !opensslAvailable() && "openssl unavailable";
+const skip = (!opensslAvailable() && "openssl unavailable") || F.HQ_CLAIMS_SKIP;
 const FAMILIES = ["OwnerResourcesSnapshot", "VendorResourcesSnapshot", "SupportResourcesSnapshot", "TaxiSnapshot"];
 const servable = (c) => c.method === "GET" && ["READ_ONLY", "AVAILABLE"].includes(c.matrix_state) && FAMILIES.some((f) => JSON.stringify(c.result_schema).includes("schemas/" + f));
 const scopeQuery = (extra = {}) => ({ market: SCOPE.market, organization: SCOPE.organization, zone: SCOPE.zone, tenant: SCOPE.tenant, purpose: "case_review", ...extra });
@@ -71,12 +73,15 @@ for (const module of MODULES.filter((m) => m.read)) {
         assert.equal(tampered.json.error.reason, "CONTINUATION_INVALID");
       }
 
-      const before = h.fake.state.requests.length;
-      // Unauthorized staff / wrong action / unmapped grant role.
+      let before = h.fake.state.requests.length;
+      // Unauthorized staff / wrong action / no HQ section covering the module.
       assert.equal((await protocolGet(h, base + list.id, scopeQuery(), { noDelegation: true })).json.error.reason, "DELEGATION_REQUIRED");
       assert.equal((await protocolGet(h, base + list.id, scopeQuery(), { action: "product.view" })).json.error.reason, "DELEGATION_ACTION_MISMATCH");
-      assert.equal((await protocolGet(h, base + list.id, scopeQuery(), { role: "karryam.unmapped" })).json.error.reason, "ROLE_NOT_APPROVED");
-      assert.equal((await protocolGet(h, base + list.id, scopeQuery(), { role: "SUPER" })).json.error.reason, "ROLE_NOT_APPROVED", "staff tier never authorizes");
+      assert.equal((await protocolGet(h, base + list.id, scopeQuery(), { sections: [] })).json.error.reason, "SECTION_NOT_GRANTED");
+      const elsewhere = SECTIONS.filter((x) => !MODULE_SECTIONS[module.id].includes(x)).map((x) => ({ s: x, m: "EDIT" }));
+      assert.equal((await protocolGet(h, base + list.id, scopeQuery(), { sections: elsewhere })).json.error.reason, "SECTION_NOT_GRANTED", "EDIT elsewhere never opens this module");
+      assert.equal((await protocolGet(h, base + list.id, scopeQuery({ limit: 1 }), { role: "SUPER", sections: [{ s: MODULE_SECTIONS[module.id][0], m: "VIEW" }] })).status, 200, "VIEW on a covering section is enough; the product role is irrelevant");
+      before = h.fake.state.requests.length;
       assert.equal((await protocolGet(h, base + list.id, scopeQuery(), { mfa_at: null })).json.error.reason, "RECENT_MFA_REQUIRED");
       // Cross-market, cross-organization, cross-zone and cross-tenant.
       assert.equal((await protocolGet(h, base + list.id, scopeQuery({ market: "NG-ABUJA" }))).json.error.reason, "SCOPE_NOT_ENROLLED");
@@ -141,15 +146,20 @@ test("finance report collection is served only as a report; legacy media mapping
   assert.equal((await protocolGet(h, "/resources/karryam.governance.read/hq.media.legacy-mapping", scopeQuery())).json.error.reason, "COLLECTION_REQUIRES_RESOURCE_ID");
 });
 
-test("without Bridge enrollment every module read is an explicit blocked dependency", async (t) => {
-  const F = require("./helpers/fixtures");
+test("without Bridge enrollment every module read is an explicit blocked dependency (and needs an HQ section first)", async (t) => {
   const m = F.material();
   const app = await F.startApp(F.loadConfig(F.enabledEnv(m)));
   t.after(async () => { await app.close(); m.cleanup(); });
   const client = F.hqClient(app.target, m.hqKey);
   const uri = F.contracts.BASE_PATH + "/resources/karryam.taxi.read/taxi.rides.list?market=NG-LAGOS&organization=karryam-ng&zone=z&tenant=t&purpose=p";
   const res = await client.listResources("karryam.taxi.read", "taxi.rides.list", { market: "NG-LAGOS", organization: "karryam-ng", zone: "z", tenant: "t", purpose: "p" }, { delegation: F.delegation(m, { uri, action: "resource.read" }) });
-  assert.equal(res.status, 503);
-  assert.equal(res.json.error.reason, "BRIDGE_TRUST_NOT_ENROLLED");
+  if (F.HQ_CLAIMS) {
+    assert.equal(res.status, 503);
+    assert.equal(res.json.error.reason, "BRIDGE_TRUST_NOT_ENROLLED");
+  } else {
+    // Without the HQ sections claim nobody holds a section.
+    assert.equal(res.status, 403);
+    assert.equal(res.json.error.reason, "SECTION_NOT_GRANTED");
+  }
   assert.equal(res.json.result, null);
 });

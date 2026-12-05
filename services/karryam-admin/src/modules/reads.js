@@ -3,7 +3,8 @@
 // Scoped module reads (Protocol 1.1 resourceList / resourceGet).
 //
 // Order of checks, all before any network call:
-//   1. delegation action resource.read (HQ already checked grant + MFA);
+//   1. delegation action resource.read (HQ already checked grant + MFA), and
+//      an HQ section granting VIEW on the module (security/sections.js);
 //   2. the capability is a module READ capability and the collection is one
 //      of its pinned Bridge READ capabilities, currently exposed READ_ONLY;
 //   3. strict query: only the parameters of that capability's source shape,
@@ -22,6 +23,7 @@ const { bridgeStaffContext, StaffContextError } = require("../bridge/capabilitie
 const { moduleFor, collectionFor, readExposure } = require("./catalog");
 const { ContinuationError } = require("./continuation");
 const { qualityOf } = require("./quality");
+const { requireModuleView, SectionError } = require("../security/sections");
 
 const P = contracts.ProtocolError;
 const SCOPE = new RegExp(contracts.PATTERNS.scopeValue);
@@ -127,6 +129,7 @@ function createReads({ config, bridgeClient, continuation, audit, accessLog, now
     if (!module) throw new P("NOT_FOUND", "UNKNOWN_CAPABILITY");
     const cap = collectionFor(module, ctx.params.collectionId);
     if (!cap) throw new P("NOT_FOUND", "UNKNOWN_COLLECTION");
+    try { requireModuleView(ctx.delegation, module.id); } catch (err) { throw new P("FORBIDDEN", err instanceof SectionError ? err.reason : "SECTION_NOT_GRANTED"); }
     const pathCount = cap.path_params.length;
     const postRead = cap.method === "POST" ? POST_READS[cap.id] : null;
     if (cap.method === "POST" && (!postRead || postRead.servedBy)) throw new P("INVALID_REQUEST", postRead ? postRead.servedBy : "COLLECTION_NOT_READABLE");

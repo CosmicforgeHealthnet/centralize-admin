@@ -12,8 +12,9 @@
 //
 // recordRejection() / recordIntent() return { kind: "CREATED" | "REPLAY" |
 // "KEY_CONFLICT" | "COMMAND_CONFLICT" | "APPROVAL_REUSED", operation }.
-// An approval reference belongs to at most one operation that was not
-// refused (unique index, 003 as corrected by 004).
+// An HQ approval is consumed exactly once: its consumption row
+// (hq_approval_consumptions, migration 005) is written in the same
+// transaction as the operation intent; a second use is APPROVAL_REUSED.
 
 const { sanitize } = require("../audit");
 
@@ -83,6 +84,19 @@ function pgOperations(pool) {
         }
         return { kind: prior && prior.idempotency_key === op.idempotencyKey && prior.request_digest === op.requestDigest && prior.staff_ref === op.staffRef ? "REPLAY" : "COMMAND_CONFLICT", operation: prior };
       }
+      if (op.hqApproval) {
+        const a = op.hqApproval;
+        await client.query("SAVEPOINT hq_approval");
+        try {
+          await client.query(
+            `INSERT INTO karryam_admin.hq_approval_consumptions(approval_id, operation_id, requester_ref, approver_ref, section, command_digest, approved_at, expires_at)
+             VALUES ($1,$2,$3,$4,$5,$6,to_timestamp($7),to_timestamp($8))`,
+            [a.id, op.id, a.requester, a.approver, a.section, a.commandDigest, a.approvedAt, a.expiresAt]);
+        } catch (err) {
+          if (err && err.code === "23505") { await client.query("ROLLBACK"); return { kind: "APPROVAL_REUSED", operation: null }; }
+          throw err;
+        }
+      }
       await auditRow(client, auditRecord, op.id);
       await client.query("COMMIT");
       return { kind: "CREATED", operation: rowToOperation(inserted.rows[0]) };
@@ -139,6 +153,7 @@ const TRANSITIONS = { RECORDED: ["REJECTED", "DISPATCHING"], DISPATCHING: ["SUCC
 
 function memoryOperations(audit) {
   const byId = new Map();
+  const consumed = new Map(); // HQ approval id -> consumption record
   async function insertOnce(op, status, auditRecord) {
     for (const prior of byId.values()) {
       if (prior.service_id === op.serviceId && prior.idempotency_key === op.idempotencyKey) {
@@ -147,18 +162,23 @@ function memoryOperations(audit) {
     }
     if (byId.has(op.id)) return { kind: "COMMAND_CONFLICT", operation: { ...byId.get(op.id) } };
     if (op.approvalRef && [...byId.values()].some((p) => p.approval_ref === op.approvalRef && p.status !== "REJECTED")) return { kind: "APPROVAL_REUSED", operation: null };
+    if (op.hqApproval && consumed.has(op.hqApproval.id)) return { kind: "APPROVAL_REUSED", operation: null };
     const at = new Date().toISOString();
     const operation = rowToOperation({
       id: op.id, capability_id: op.capabilityId, status, reason_code: op.reasonCode || (status === "RECORDED" ? "INTENT_RECORDED" : "REJECTED"), created_at: at, updated_at: at,
       request_digest: op.requestDigest, service_id: op.serviceId, idempotency_key: op.idempotencyKey, staff_ref: op.staffRef, risk: op.risk, bridge_capability_id: op.bridgeCapabilityId,
       intent_digest: op.intentDigest, scope: op.scope, approval_ref: op.approvalRef, dispatch_count: 0,
     });
-    await audit.record({ ...auditRecord, operation_id: op.id });
+    // Claim the ID and the approval before yielding, so concurrent
+    // duplicates cannot both pass the checks above.
     byId.set(op.id, operation);
+    if (op.hqApproval) consumed.set(op.hqApproval.id, { approval_id: op.hqApproval.id, operation_id: op.id, requester_ref: op.hqApproval.requester, approver_ref: op.hqApproval.approver, section: op.hqApproval.section, command_digest: op.hqApproval.commandDigest });
+    await audit.record({ ...auditRecord, operation_id: op.id });
     return { kind: "CREATED", operation: { ...operation } };
   }
   return {
     byId,
+    consumed,
     async get(id) { return byId.has(id) ? { ...byId.get(id) } : null; },
     recordRejection: (op, a) => insertOnce(op, "REJECTED", a),
     recordIntent: (op, a) => insertOnce(op, "RECORDED", a),

@@ -4,16 +4,16 @@
 // Bridge. Uses the only kind of command this delivery allows an operator to
 // enable (R1/R2) and proves: intent + audit before dispatch, exact
 // server-bound fields, one dispatch only, UNKNOWN_OUTCOME on uncertain
-// results, settlement only by authoritative readback, two-person approvals.
+// results, settlement only by authoritative readback; HQ sections and HQ
+// approvals carried on the delegation (no local approvals).
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { startBridgeHarness, opensslAvailable, SCOPE } = require("./helpers/bridge-harness");
-const { memoryApprovals } = require("../src/db/approvals");
 const F = require("./helpers/fixtures");
 
-const skip = !opensslAvailable() && "openssl unavailable";
+const skip = (!opensslAvailable() && "openssl unavailable") || F.HQ_CLAIMS_SKIP;
 const CAP = "karryam.customer.review.submit";
 const scopeArrays = { market: [SCOPE.market], organization: [SCOPE.organization], zone: [SCOPE.zone], tenant: [SCOPE.tenant] };
 
@@ -48,7 +48,8 @@ test("an operator-enabled R2 command executes once, confirmed by the owner, with
   const cap = caps.find((c) => c.id === CAP);
   assert.equal(cap.state, "AVAILABLE");
   assert.equal(cap.request_schema.additionalProperties, false);
-  assert.equal(caps.find((c) => c.id === "karryam.wallet.command.submit").state, "DISABLED", "R3 stays disabled");
+  assert.equal(caps.find((c) => c.id === "karryam.wallet.command.submit").state, "DISABLED", "not enabled in this environment");
+  assert.equal(caps.some((c) => c.id.startsWith("karryam.governance.approval.")), false, "no local approval commands");
 
   h.fake.state.handlers["customer.review.submit"] = ({ body }) => ({ result: reviewOperation({ command_id: body.request_id, idempotency_key: body.idempotency_key, params: { body } }, "CONFIRMED") });
   const cmd = reviewCommand();
@@ -141,41 +142,22 @@ test("definite refusals are FAILED; disabled and high-risk commands are durably 
   assert.equal(h.fake.state.requests.filter((r) => r.capability === "wallet.command.submit").length, 0);
 });
 
-test("two-person approval foundation: independent, MFA-fresh, digest/scope bound, expiring, single use", { skip }, async (t) => {
-  const h = await harness(t);
-  const local = (capability_id, params, claims = {}) => {
-    const cmd = { command_id: randomUUID(), idempotency_key: "idem-" + randomUUID(), capability_id, target: { type: "approval", id: "approval", expected_version: null }, params, reason_code: "HIGH_RISK_CHANGE", case_reference: null, scope: scopeArrays };
-    return submit(h, cmd, claims).then((res) => ({ res, cmd }));
-  };
-  const digest = "sha256:" + "d".repeat(64);
-  // High-risk targets need a certification in force before anyone can even propose.
-  const uncertified = await local("karryam.governance.approval.propose", { capability_id: "karryam.wallet.command.submit", intent_digest: digest, ttl_seconds: 600 });
-  assert.equal(uncertified.res.json.error.reason, "APPROVAL_TARGET_NOT_CERTIFIED");
-  const { res: proposed, cmd: proposal } = await local("karryam.governance.approval.propose", { capability_id: CAP, intent_digest: digest, ttl_seconds: 600 });
-  assert.equal(proposed.json.result.status, "SUCCEEDED", JSON.stringify(proposed.json));
-  assert.equal(proposed.json.result.approval.status, "PROPOSED");
-  const self = await local("karryam.governance.approval.decide", { approval_id: proposal.command_id, decision: "APPROVE" });
-  assert.equal(self.res.json.error.reason, "APPROVER_MUST_BE_INDEPENDENT");
-  const stale = await local("karryam.governance.approval.decide", { approval_id: proposal.command_id, decision: "APPROVE" }, { sub: "staff-99", mfa_at: Math.floor(Date.now() / 1000) - 900 });
-  assert.equal(stale.res.json.error.reason, "RECENT_MFA_REQUIRED");
-  const approved = await local("karryam.governance.approval.decide", { approval_id: proposal.command_id, decision: "APPROVE" }, { sub: "staff-99" });
-  assert.equal(approved.res.json.result.approval.status, "APPROVED");
-  const unknownTarget = await local("karryam.governance.approval.propose", { capability_id: "karryam.taxi.read", intent_digest: digest, ttl_seconds: 600 });
-  assert.equal(unknownTarget.res.json.error.reason, "APPROVAL_TARGET_INVALID");
+test("approvals come only from HQ: local approval commands no longer exist and R3 needs the delegation approval", { skip }, async (t) => {
+  const h = await startBridgeHarness(t, { configOverrides: { enabledCommands: Object.freeze([CAP, "karryam.hq.exports.create"]) } });
+  const local = { command_id: randomUUID(), idempotency_key: "idem-" + randomUUID(), capability_id: "karryam.governance.approval.propose", target: { type: "approval", id: "approval", expected_version: null },
+    params: { capability_id: CAP, intent_digest: "sha256:" + "d".repeat(64), ttl_seconds: 600 }, reason_code: "HIGH_RISK_CHANGE", case_reference: null, scope: scopeArrays };
+  assert.equal((await submit(h, local)).json.error.reason, "UNKNOWN_CAPABILITY");
 
-  // Consumption: binding, requester, single use.
-  const a = h.approvals;
-  const base = { id: proposal.command_id, operationId: randomUUID(), capabilityId: CAP, intentDigest: digest, scope: scopeArrays, requestedBy: "staff-17" };
-  await assert.rejects(a.consume({ ...base, intentDigest: "sha256:" + "e".repeat(64) }), (e) => e.reason === "APPROVAL_BINDING_MISMATCH");
-  await assert.rejects(a.consume({ ...base, scope: { ...scopeArrays, zone: ["z2"] } }), (e) => e.reason === "APPROVAL_BINDING_MISMATCH");
-  await assert.rejects(a.consume({ ...base, requestedBy: "staff-55" }), (e) => e.reason === "APPROVAL_REQUESTER_MISMATCH");
-  assert.equal(await a.consume(base), true);
-  await assert.rejects(a.consume({ ...base, operationId: randomUUID() }), (e) => e.reason === "APPROVAL_ALREADY_CONSUMED");
-  // Expiry.
-  let clock = Date.now();
-  const timed = memoryApprovals({ now: () => clock });
-  await timed.propose({ id: randomUUID(), capabilityId: "c", intentDigest: digest, scope: {}, requestedBy: "a", ttlSeconds: 60 }).then(async (p) => {
-    clock += 120000;
-    await assert.rejects(timed.decide({ id: p.approval_id, decidedBy: "b", approve: true }), (e) => e.reason === "APPROVAL_EXPIRED");
-  });
+  h.fake.state.handlers["hq.exports.create"] = () => ({ result: { export_id: randomUUID(), row_count: 1, download_token: "A".repeat(43), expires_at: new Date(Date.now() + 600000).toISOString(), plaintext_sha256: "b".repeat(64) } });
+  const cmd = { command_id: randomUUID(), idempotency_key: "idem-" + randomUUID(), capability_id: "karryam.hq.exports.create", target: { type: "export", id: "export-request", expected_version: 3 },
+    params: { body: { approval_id: "", row_limit: 10 } }, reason_code: "REGULATOR_REQUEST", case_reference: "case-77", scope: scopeArrays };
+  assert.equal((await submit(h, cmd)).json.error.reason, "HQ_APPROVAL_REQUIRED");
+  const nowS = Math.floor(Date.now() / 1000);
+  const approval = { id: randomUUID(), requester: "staff-17", approver: "staff-99", approved_at: nowS - 30, expires_at: nowS + 3600, command_digest: F.contracts.digestOf(cmd), section: "platform" };
+  const ok = await submit(h, cmd, { approval });
+  assert.equal(ok.json.result && ok.json.result.status, "SUCCEEDED", JSON.stringify(ok.json));
+  const sent = h.fake.state.requests.find((r) => r.capability === "hq.exports.create");
+  assert.equal(sent.claims.hq_approval.approval_id, approval.id);
+  assert.equal(sent.body.approval_id, approval.id);
+  assert.deepEqual(sent.claims.roles, ["hq_staff"]);
 });

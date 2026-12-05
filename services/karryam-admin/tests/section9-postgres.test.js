@@ -14,7 +14,6 @@ const { Client } = require("pg");
 const { migrate, preview, listMigrations, expectedRuntimePrivileges } = require("../scripts/migrate");
 const { createPipelineStore } = require("../src/sync/store");
 const { createGovernanceStore } = require("../src/db/governance");
-const { pgApprovals } = require("../src/db/approvals");
 const R = require("../src/bridge/contracts/registry");
 const { ADMIN_URL, createDisposable } = require("./helpers/pgdb");
 const { outboxEvent, seedRelease002 } = require("./helpers/seed-release-002");
@@ -242,20 +241,11 @@ test("Section 9: Karryam Admin database governance on disposable PostgreSQL", { 
     await rejects(runtime.query(`UPDATE karryam_admin.bridge_contract_revisions SET approved_by = 'self'`), "42501");
   });
 
-  await t.test("9.2.13 approval decisions are recorded once; revocation is explicit", async () => {
-    const approvals = pgApprovals(runtime);
-    const id = randomUUID();
-    await approvals.propose({ id, capabilityId: "karryam.hq.exports.create", intentDigest: sha("e"), scope: { market: ["NG-LAGOS"] }, requestedBy: "staff-1", ttlSeconds: 600 });
-    await approvals.decide({ id, decidedBy: "staff-2", approve: true, mfaAt: Math.floor(Date.now() / 1000) });
-    await rejects(runtime.query(`UPDATE karryam_admin.approval_references SET decided_by = 'staff-3' WHERE id = $1`, [id]), /recorded once/);
-    await rejects(runtime.query(`UPDATE karryam_admin.approval_references SET status = 'PROPOSED', decided_by = NULL WHERE id = $1`, [id]), /recorded once|not allowed/);
-    const noMfa = randomUUID();
-    await approvals.propose({ id: noMfa, capabilityId: "karryam.hq.exports.create", intentDigest: sha("f"), scope: { market: ["NG-LAGOS"] }, requestedBy: "staff-1", ttlSeconds: 600 });
-    await rejects(runtime.query(`UPDATE karryam_admin.approval_references SET status = 'APPROVED', decided_by = 'staff-2', decided_at = now(), decided_mfa_at = NULL WHERE id = $1`, [noMfa]), /approval_mfa_recorded/);
-    await rejects(runtime.query(`UPDATE karryam_admin.approval_references SET status = 'APPROVED', decided_by = 'staff-1', decided_at = now(), decided_mfa_at = now() WHERE id = $1`, [noMfa]), /approval_two_person/);
-    await rejects(runtime.query(`UPDATE karryam_admin.approval_references SET status = 'REVOKED', revoked_at = now(), revoked_by = 'staff-1', revocation_reason = 'WITHDRAWN' WHERE id = $1`, [id]), /requester cannot revoke/);
-    await runtime.query(`UPDATE karryam_admin.approval_references SET status = 'REVOKED', revoked_at = now(), revoked_by = 'staff-9', revocation_reason = 'RISK_REVIEW' WHERE id = $1`, [id]);
-    await rejects(runtime.query(`UPDATE karryam_admin.approval_references SET status = 'CONSUMED', consumed_by = $2, consumed_at = now() WHERE id = $1`, [id, randomUUID()]), /not allowed/);
+  await t.test("9.2.13 retired local approvals are historical evidence: the runtime role can read but never write them", async () => {
+    // Approvals now come from HQ (migration 005); approval_references is read-only for the runtime role.
+    await runtime.query(`SELECT count(*) FROM karryam_admin.approval_references`);
+    await rejects(runtime.query(`INSERT INTO karryam_admin.approval_references (id, capability_id, intent_digest, scope, requested_by, status, expires_at) VALUES ($1,'karryam.x',$2,'{}','staff-1','PROPOSED',now() + interval '1 hour')`, [randomUUID(), sha("e")]), "42501");
+    await rejects(runtime.query(`UPDATE karryam_admin.approval_references SET status = 'APPROVED'`), "42501");
   });
 
   await t.test("9.4.8 legal hold overrides retention and erasure; retention keeps identity and digests", async () => {

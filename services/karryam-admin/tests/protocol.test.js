@@ -76,12 +76,14 @@ test("manifest is signed, verifies for product 'karryam' and advertises honest s
   assert.equal(verified.manifest.display_name, "Karryam");
   const usable = verified.manifest.capabilities.filter((c) => contracts.USABLE_CAPABILITY_STATES.includes(c.state));
   // Without Bridge enrollment only local, source-free capabilities are usable:
-  // the connector-health report and the two local approval records.
-  assert.deepEqual(usable.map((c) => c.id).sort(), ["karryam.governance.approval.decide", "karryam.governance.approval.propose", "karryam.governance.approval.revoke", "karryam.report.connector_health"]);
-  const sourceCommands = verified.manifest.capabilities.filter((c) => c.kind === "COMMAND" && !c.id.startsWith("karryam.governance."));
+  // the connector-health report. There are no local approval commands
+  // (approvals come from HQ).
+  assert.deepEqual(usable.map((c) => c.id).sort(), ["karryam.report.connector_health"]);
+  assert.equal(verified.manifest.capabilities.some((c) => c.id.startsWith("karryam.governance.approval.")), false);
+  const sourceCommands = verified.manifest.capabilities.filter((c) => c.kind === "COMMAND");
   assert.equal(sourceCommands.length, 58);
   assert.ok(sourceCommands.every((c) => c.state === "DISABLED" && c.blockers.length >= 1 && c.request_schema === null));
-  assert.ok(sourceCommands.filter((c) => c.risk === "R3" || c.risk === "R4").every((c) => c.requires_independent_approval && c.blockers.some((b) => ["HIGH_RISK_CERTIFICATION_REQUIRED", "SOURCE_DISABLED", "SOURCE_BLOCKED_DEPENDENCY"].includes(b.code))));
+  assert.ok(sourceCommands.filter((c) => c.risk === "R3" || c.risk === "R4").every((c) => c.requires_independent_approval && c.blockers.some((b) => ["BRIDGE_TRUST_NOT_ENROLLED", "SOURCE_DISABLED", "SOURCE_BLOCKED_DEPENDENCY"].includes(b.code))));
   assert.ok(verified.manifest.capabilities.length <= 256);
   assert.deepEqual(contracts.catalogErrors(verified.manifest), []);
   assert.ok(verified.manifest.datasets.every((d) => d.readiness === "NOT_CERTIFIED" && d.privacy_class !== "RESTRICTED_PII"));

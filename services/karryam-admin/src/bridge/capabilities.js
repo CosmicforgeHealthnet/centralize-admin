@@ -4,13 +4,18 @@
 // Every check happens locally before any network call:
 //  - recent MFA (mfa_at within the configured window, at most 300 s)
 //    becomes the assertion auth_time;
-//  - the HQ *product grant role* must map to an approved Bridge role
-//    (staff tier is never consulted);
+//  - the staff member must hold at least one HQ KarryAm section; the
+//    permissions come only from those sections (security/sections.js), never
+//    from a local role map, and the role sent to the Bridge is "hq_staff";
 //  - the enrolled Bridge market/organization must be inside the delegated
 //    scope;
 //  - for zone/tenant-scoped routes the requested zone and tenant must be
 //    explicitly delegated AND enrolled for this Bridge. A delegation that
 //    does not name zones/tenants never means "every zone".
+// MFA and scope are HQ facts carried by the delegation; checking them here is
+// not a second authorization.
+
+const { HQ_ROLE, grantedPermissions } = require("../security/sections");
 
 const MAX_MFA_AGE_SECONDS = 300;
 
@@ -29,8 +34,8 @@ function bridgeStaffContext(delegation, bridge, nowSeconds = Math.floor(Date.now
   if (!Number.isInteger(mfaAt) || mfaAt <= 0 || mfaAt > nowSeconds + 5 || nowSeconds - mfaAt > maxAge) {
     throw new StaffContextError("RECENT_MFA_REQUIRED");
   }
-  const role = delegation.role && Object.prototype.hasOwnProperty.call(bridge.roleMap, delegation.role) ? bridge.roleMap[delegation.role] : null;
-  if (!role) throw new StaffContextError("ROLE_NOT_APPROVED");
+  const permissions = grantedPermissions(delegation);
+  if (permissions.size === 0) throw new StaffContextError("SECTION_NOT_GRANTED");
   const scope = delegation.scope || {};
   if (!Array.isArray(scope.market) || !scope.market.includes(bridge.market) ||
       !Array.isArray(scope.organization) || !scope.organization.includes(bridge.organization)) {
@@ -41,7 +46,8 @@ function bridgeStaffContext(delegation, bridge, nowSeconds = Math.floor(Date.now
     sessionId: delegation.sid,
     authTime: Math.min(mfaAt, nowSeconds),
     acr: bridge.acr,
-    role,
+    role: HQ_ROLE,
+    permissions: Object.freeze([...permissions].sort()),
     market: bridge.market,
     organization: bridge.organization,
   };
