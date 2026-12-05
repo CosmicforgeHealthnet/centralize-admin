@@ -164,3 +164,51 @@ test("sensitive access log: unsafe fields are dropped or refused; nothing is rec
   assert.equal(mem.rows.length, 1);
   await assert.rejects(memoryAccessLog({ fail: true }).record({ staffRef: "s", capabilityId: "cap", outcome: "OK" }), /access_log_unavailable/);
 });
+
+// ---- Bridge client: local refusals before any network call --------------
+test("bridge client: disabled config, retired approvals, staff context and permission checks refuse before sending", async () => {
+  const { createBridgeClient } = require("../src/bridge/client");
+  assert.throws(() => createBridgeClient(null), (e) => e.category === "BRIDGE_DISABLED" || e.code === "BRIDGE_DISABLED" || /BRIDGE_DISABLED/.test(e.message));
+  assert.throws(() => createBridgeClient({ enabled: false }), /BRIDGE_DISABLED/);
+  // Port 9 on loopback: nothing below may ever reach it.
+  const client = createBridgeClient({ enabled: true, hostname: "127.0.0.1", port: 9, market: "NG", organization: "karryam" });
+  const reason = (want) => (e) => (e.reason === want || (e.detail && e.detail.reason === want) || String(e.message).includes(want));
+  const query = { market: "NG", organization: "karryam", purpose: "case_review" };
+  const staff = { sub: "staff-1", sessionId: "s", authTime: 1, acr: "mfa", role: "hq_staff", market: "NG", organization: "karryam" };
+  // Retired Bridge-local approvals (410 approval_moved_to_hq) are never sent.
+  await assert.rejects(client.call("hq.approvals.propose", { staff: { ...staff, permissions: ["hq.approvals.propose"] }, query, body: {} }), reason("APPROVAL_MOVED_TO_HQ"));
+  await assert.rejects(client.call("wallet.command.approval.decide", { staff: { ...staff, permissions: ["wallet.admin.command.approve"] }, query, body: {} }), reason("APPROVAL_MOVED_TO_HQ"));
+  // A staff context without identity or scope.
+  await assert.rejects(client.call("bridge.health", { staff: { sub: "staff-1" }, query }), reason("STAFF_CONTEXT_REQUIRED"));
+  await assert.rejects(client.call("bridge.health", { query }), reason("STAFF_CONTEXT_REQUIRED"));
+  // HQ staff need the exact capability permission; a non-workload context without permissions is refused.
+  await assert.rejects(client.call("bridge.health", { staff: { ...staff, permissions: ["bridge.capabilities.read"] }, query }), reason("SECTION_NOT_GRANTED"));
+  await assert.rejects(client.call("bridge.health", { staff, query }), reason("STAFF_CONTEXT_REQUIRED"));
+  // Legacy discovery: the discovery permission, or an enrolled workload.
+  await assert.rejects(client.capabilities(null), reason("SECTION_NOT_GRANTED"));
+  await assert.rejects(client.capabilities({ ...staff, permissions: ["wallet.admin.command.read"] }), reason("SECTION_NOT_GRANTED"));
+  await assert.rejects(client.capabilities({ ...staff, workload: false }), reason("SECTION_NOT_GRANTED"));
+});
+
+// ---- HQ sections: fail-closed fallbacks ----------------------------------
+test("sections: unknown modules and capabilities fall back to no section; malformed grant entries are ignored", () => {
+  const X = require("../src/security/sections");
+  const R = require("../src/bridge/contracts/registry");
+  const grant = (...pairs) => ({ sections: pairs.map(([s, m]) => ({ s, m })) });
+  const ghost = { id: "ghost.resources.nothing.list", module: "ghost", kind: "READ" };
+  assert.deepEqual(X.readSections(ghost), []);
+  assert.deepEqual(X.commandSections({ ...ghost, kind: "COMMAND" }), []);
+  const all = grant(...X.SECTIONS.map((s) => [s, "EDIT"]));
+  assert.throws(() => X.requireModuleView(all, "ghost"), (e) => e.reason === "SECTION_NOT_GRANTED");
+  assert.throws(() => X.requireCollectionView(all, "ghost", ghost), (e) => e.reason === "SECTION_NOT_GRANTED");
+  // A capability-level refinement opens a collection of a module the staff member holds no section for.
+  assert.doesNotThrow(() => X.requireCollectionView(grant(["campaigns", "VIEW"]), "notification", R.capability("notification.resources.templates.list")));
+  assert.throws(() => X.requireCollectionView(grant(["campaigns", "VIEW"]), "notification", R.capability("notification.resources.devices.list")), (e) => e.reason === "SECTION_NOT_GRANTED");
+  assert.doesNotThrow(() => X.requireCollectionView(grant(["finance", "VIEW"]), "fleet", R.capability("fleet.resources.payroll-runs.list")));
+  // Non-string section names and unknown modes grant nothing.
+  assert.equal(X.sectionGrants({ sections: [{ s: 7, m: "EDIT" }, { s: "finance", m: "OWNER" }, null, ["finance"]] }).size, 0);
+  assert.equal(X.holdsEdit(grant(["finance", "EDIT"]), "finance"), true);
+  assert.equal(X.holdsEdit(grant(["finance", "VIEW"]), "finance"), false);
+  assert.throws(() => X.requireAnySection(grant(["finance", "VIEW"]), ["support"]), (e) => e.reason === "SECTION_NOT_GRANTED");
+  assert.doesNotThrow(() => X.requireAnySection(grant(["finance", "VIEW"]), ["support", "finance"]));
+});

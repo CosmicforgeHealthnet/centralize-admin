@@ -94,7 +94,7 @@ jobs:
       - name: Read the pinned KarryGo bridge contract commit
         id: karrygo-pin
         run: echo "sha=$(node -p "require('./src/bridge/contracts/karrygo-backoffice-v1.json').source_commit")" >> "$GITHUB_OUTPUT"
-      # KarryGo is public; only the bridge contract artifacts are read (no code is run).
+      # KarryGo is public; only the bridge contract artifacts, event adapters and owner-command dictionaries are read (no code is run).
       - name: Check out KarryGo bridge artifacts at the pinned commit
         uses: actions/checkout@v4
         with:
@@ -105,6 +105,7 @@ jobs:
           sparse-checkout: |
             services/admin-backoffice-service/docs/openapi
             shared/go/adminevents
+            shared/go/admincommand
       - name: PostgreSQL 16 client tools (same major as the postgres:16 service) for backup/restore drills
         # pg_dump/pg_restore 17+ emit settings (e.g. transaction_timeout) that a 16 server rejects.
         run: |
@@ -160,6 +161,7 @@ jobs:
           sparse-checkout: |
             services/admin-backoffice-service/docs/openapi
             shared/go/adminevents
+            shared/go/admincommand
       - name: Report KarryGo bridge contract drift (warning only; re-pin after review)
         env:
           KARRYGO_CHECKOUT: ${{ github.workspace }}/_karrygo-staging
@@ -431,6 +433,7 @@ jobs:
           sparse-checkout: |
             services/admin-backoffice-service/docs/openapi
             shared/go/adminevents
+            shared/go/admincommand
       - name: Resolve the CF Meet bridge contract source (DRAFT -> HQ draft, PINNED -> public cfmeet at source_commit)
         id: cfmeet-pin
         working-directory: ${{ github.workspace }}

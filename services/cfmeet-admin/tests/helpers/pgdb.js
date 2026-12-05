@@ -62,6 +62,9 @@ async function createDisposable(prefix = "ka_t9") {
     async drop() {
       for (const p of pools) await p.end().catch(() => {});
       for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
+      // CFMEET_ADMIN_TEST_KEEP_DATABASES=true leaves the disposable databases
+      // and roles in place (shared local clusters where tests never DROP).
+      if (process.env.CFMEET_ADMIN_TEST_KEEP_DATABASES === "true") return;
       for (const name of [db, ...extraDbs]) await adminQuery(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`).catch(() => {});
       for (const r of [runtime, migrator, ...extraRoles]) await adminQuery(`DROP ROLE IF EXISTS ${r}`).catch(() => {});
     },

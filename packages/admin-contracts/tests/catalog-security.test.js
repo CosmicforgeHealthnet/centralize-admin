@@ -122,3 +122,26 @@ test("per-action approval rule: approval_actions on a COMMAND decides by params.
   assert.equal(C.commandApprovalRequired({ ...cmd, risk: "R2", requires_independent_approval: false }, command("REJECT")), false);
   assert.equal(C.commandApprovalRequired({ ...cmd, risk: "R1", requires_independent_approval: true }, command("REJECT")), true);
 });
+
+test("per-action approval rule: malformed commands and capabilities fail closed", () => {
+  const cmd = manifest().capabilities[1];
+  const perAction = { ...cmd, requires_independent_approval: false, approval_actions: ["APPROVE"] };
+  assert.equal(C.commandApprovalRequired(null, { params: { body: { action: "REJECT" } } }), true, "no capability: fail closed");
+  assert.equal(C.commandApprovalRequired("x", { params: { body: { action: "REJECT" } } }), true);
+  assert.equal(C.commandApprovalRequired(perAction, {}), true, "no params");
+  assert.equal(C.commandApprovalRequired(perAction, { params: "body" }), true, "params not an object");
+  assert.equal(C.commandApprovalRequired(perAction, { params: { body: ["REJECT"] } }), true, "body is an array");
+  assert.equal(C.commandApprovalRequired(perAction, { params: { body: null } }), true, "body is null");
+  assert.equal(C.commandApprovalRequired({ ...perAction, approval_actions: [] }, { params: { body: { action: "REJECT" } } }), false, "an empty list: no action needs one");
+  // approval_actions on a non-COMMAND and alongside the capability-level flag are both refused.
+  const errors = catalogErrors({ ...manifest(), capabilities: [{ ...manifest().capabilities[0], approval_actions: ["APPROVE"], requires_independent_approval: true }] });
+  assert.ok(has(errors, "APPROVAL_ACTIONS_ON_NON_COMMAND:") && has(errors, "APPROVAL_ACTIONS_WITH_CAPABILITY_APPROVAL:"));
+});
+
+test("prohibited fields: datasets without fields and very deep payload schemas are handled", () => {
+  assert.deepEqual(C.prohibitedFieldErrors([{ dataset_id: "d" }], []), []);
+  let deep = { type: "object", properties: { password: { type: "string" } } };
+  for (let i = 0; i < 12; i += 1) deep = { type: "object", properties: { nested: deep } };
+  assert.deepEqual(C.prohibitedFieldErrors([], [{ family: "f", payload_schema: deep }]), [], "nesting beyond the depth bound is not walked");
+  assert.deepEqual(C.prohibitedFieldErrors([], [{ family: "f", payload_schema: { type: "array", items: { type: "object", properties: { pin: { type: "string" } } } } }]), ["PROHIBITED_FIELD:f.pin"]);
+});
