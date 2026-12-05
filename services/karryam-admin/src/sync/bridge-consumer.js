@@ -41,7 +41,7 @@ function createBridgeConsumer({ feed, store, bridgeClient, workerId = "karryam-f
   // Rotate before the staging Bridge's five-minute session limit expires.
   function staffFor(scope) {
     if (now() - session.startedAt * 1000 >= SESSION_ROTATE_MS) session = { id: "feed-" + randomUUID(), startedAt: Math.floor(now() / 1000) };
-    return { sub: feed.subject, sessionId: session.id, authTime: session.startedAt, acr: feed.acr, role: feed.role, market: scope.market, organization: scope.organization, zone: scope.zone, tenant: scope.tenant };
+    return { sub: feed.subject, sessionId: session.id, authTime: session.startedAt, acr: feed.acr, role: feed.role, workload: true, market: scope.market, organization: scope.organization, zone: scope.zone, tenant: scope.tenant };
   }
 
   // The Bridge keeps ONE acknowledged sequence per consumer name, while this

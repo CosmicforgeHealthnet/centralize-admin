@@ -11,6 +11,7 @@ const R = require("../bridge/contracts/registry");
 const { protocolMapping } = require("../bridge/errors");
 const { bridgeStaffContext, StaffContextError } = require("../bridge/capabilities");
 const { qualityOf } = require("./quality");
+const { requireAnySection, SectionError } = require("../security/sections");
 
 const P = contracts.ProtocolError;
 const SCOPE = new RegExp(contracts.PATTERNS.scopeValue);
@@ -21,22 +22,24 @@ const TIMEZONE = /^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/;
 const blocked = (code, detail) => ({ code, detail });
 
 // kind BRIDGE: live source release; kind LOCAL: Karryam Admin projections or
-// pipeline state; kind BLOCKED: no source contract exists.
+// pipeline state; kind BLOCKED: no source contract exists. `sections`: the HQ
+// KarryAm sections whose VIEW grant opens the report (its domain section and
+// analytics).
 const REPORTS = Object.freeze([
-  { id: "operational_activity", title: "Operational activity by market, organization and zone", kind: "BRIDGE", capability: "analytics.scoped.mission-outcomes.read", authorities: ["TAXI", "DISPATCH", "HAULING"], grain: "WINDOW", units: ["count"], definition: "Analytics-released mission outcome cells per authority for the requested scope and window; one row per authority, never summed across authorities" },
-  { id: "taxi_status", title: "Taxi source-confirmed counts and status distribution", kind: "BRIDGE", capability: "analytics.scoped.mission-outcomes.read", authorities: ["TAXI"], grain: "WINDOW", units: ["count"], definition: "Analytics-released TAXI mission outcome cells (committed, assigned, completed, failed, cancelled, recovery, guarantee breaches)" },
-  { id: "dispatch_status", title: "Dispatch source-confirmed counts and status distribution", kind: "BRIDGE", capability: "analytics.scoped.mission-outcomes.read", authorities: ["DISPATCH"], grain: "WINDOW", units: ["count"], definition: "Analytics-released DISPATCH mission outcome cells" },
-  { id: "hauling_status", title: "Hauling source-confirmed counts and status distribution", kind: "BRIDGE", capability: "analytics.scoped.mission-outcomes.read", authorities: ["HAULING"], grain: "WINDOW", units: ["count"], definition: "Analytics-released HAULING mission outcome cells" },
-  { id: "fleet_status", title: "Corporate Fleet source-confirmed counts and status distribution", kind: "BLOCKED", grain: "WINDOW", units: ["count"], definition: "No source-released Fleet aggregate exists", blocker: blocked("NO_SOURCE_AGGREGATE", "The Bridge analytics contract measures TAXI, DISPATCH and HAULING only; Fleet counts would have to be invented from resource pages, which is not allowed") },
-  { id: "vendor_readiness", title: "Vendor readiness and fulfilment", kind: "BRIDGE", capability: "analytics.scoped.readiness-components.read", authorities: ["VENDOR"], grain: "WINDOW", units: ["count"], definition: "Analytics-released VENDOR readiness components; figures are withheld unless the source reports COMPLETE cohort coverage", requireComplete: true },
-  { id: "support_queue", title: "Support and SOS queue status and response timing", kind: "LOCAL", source: { source_service: "support-dispute-service", entity_type: "support_case" }, fields: ["status", "priority"], grain: "SNAPSHOT", units: ["count"], definition: "Current support-case projections by status and priority; response timing is not released by the source (sla_state POLICY_UNAVAILABLE)" },
-  { id: "wallet_by_currency", title: "Wallet reporting by currency", kind: "BRIDGE", capability: "hq.finance.report", grain: "PERIOD", units: ["minor_currency", "count"], definition: "Wallet-owned finance report figures per measure and currency in minor units; currencies are never combined and nothing is relabelled as revenue" },
-  { id: "payment_reconciliation", title: "Payment and reconciliation status", kind: "BRIDGE", capability: "hq.finance.report", grain: "PERIOD", units: ["minor_currency", "count"], definition: "Completeness, source watermark, aggregation version and per-measure definitions of the wallet-owned finance report" },
-  { id: "verification_pipeline", title: "Verification case pipeline", kind: "LOCAL", source: { source_service: "verification-compliance-service", entity_type: "vendor_verification_case" }, fields: ["status", "dimension", "automation_recommendation"], grain: "SNAPSHOT", units: ["count"], definition: "Current vendor verification case projections by status, dimension and automated recommendation (recommendations are not decisions)" },
-  { id: "marketing_evidence", title: "Marketing consent and campaign execution evidence", kind: "LOCAL", source: { source_service: "notification-service", entity_type: "campaign_revision" }, grain: "SNAPSHOT", units: ["count"], definition: "Latest projected revision per campaign; delivered only with provider receipts; LOGGED_ONLY never counted as delivered; consent aggregates are not released by the source" },
-  { id: "connector_health", title: "Source, Bridge and Karryam Admin connector health", kind: "LOCAL", grain: "SNAPSHOT", units: ["count"], definition: "Bridge connector configuration, request outcome counters since start, client certificate expiry and last successful feed per partition" },
-  { id: "sync_lag", title: "Synchronization lag and gap counts", kind: "LOCAL", grain: "SNAPSHOT", units: ["count"], definition: "Per partition: Bridge head, committed cursor, acknowledged sequence, lag, open entity-version gaps and hold state" },
-  { id: "quarantine_reconciliation", title: "Quarantine and reconciliation status", kind: "LOCAL", grain: "SNAPSHOT", units: ["count"], definition: "Unresolved quarantined events by reason and the latest run of each pipeline stage" },
+  { id: "operational_activity", sections: ["operations", "analytics"], title: "Operational activity by market, organization and zone", kind: "BRIDGE", capability: "analytics.scoped.mission-outcomes.read", authorities: ["TAXI", "DISPATCH", "HAULING"], grain: "WINDOW", units: ["count"], definition: "Analytics-released mission outcome cells per authority for the requested scope and window; one row per authority, never summed across authorities" },
+  { id: "taxi_status", sections: ["operations", "analytics"], title: "Taxi source-confirmed counts and status distribution", kind: "BRIDGE", capability: "analytics.scoped.mission-outcomes.read", authorities: ["TAXI"], grain: "WINDOW", units: ["count"], definition: "Analytics-released TAXI mission outcome cells (committed, assigned, completed, failed, cancelled, recovery, guarantee breaches)" },
+  { id: "dispatch_status", sections: ["operations", "analytics"], title: "Dispatch source-confirmed counts and status distribution", kind: "BRIDGE", capability: "analytics.scoped.mission-outcomes.read", authorities: ["DISPATCH"], grain: "WINDOW", units: ["count"], definition: "Analytics-released DISPATCH mission outcome cells" },
+  { id: "hauling_status", sections: ["operations", "analytics"], title: "Hauling source-confirmed counts and status distribution", kind: "BRIDGE", capability: "analytics.scoped.mission-outcomes.read", authorities: ["HAULING"], grain: "WINDOW", units: ["count"], definition: "Analytics-released HAULING mission outcome cells" },
+  { id: "fleet_status", sections: ["operations", "analytics"], title: "Corporate Fleet source-confirmed counts and status distribution", kind: "BLOCKED", grain: "WINDOW", units: ["count"], definition: "No source-released Fleet aggregate exists", blocker: blocked("NO_SOURCE_AGGREGATE", "The Bridge analytics contract measures TAXI, DISPATCH and HAULING only; Fleet counts would have to be invented from resource pages, which is not allowed") },
+  { id: "vendor_readiness", sections: ["vendors", "analytics"], title: "Vendor readiness and fulfilment", kind: "BRIDGE", capability: "analytics.scoped.readiness-components.read", authorities: ["VENDOR"], grain: "WINDOW", units: ["count"], definition: "Analytics-released VENDOR readiness components; figures are withheld unless the source reports COMPLETE cohort coverage", requireComplete: true },
+  { id: "support_queue", sections: ["support", "analytics"], title: "Support and SOS queue status and response timing", kind: "LOCAL", source: { source_service: "support-dispute-service", entity_type: "support_case" }, fields: ["status", "priority"], grain: "SNAPSHOT", units: ["count"], definition: "Current support-case projections by status and priority; response timing is not released by the source (sla_state POLICY_UNAVAILABLE)" },
+  { id: "wallet_by_currency", sections: ["finance", "analytics"], title: "Wallet reporting by currency", kind: "BRIDGE", capability: "hq.finance.report", grain: "PERIOD", units: ["minor_currency", "count"], definition: "Wallet-owned finance report figures per measure and currency in minor units; currencies are never combined and nothing is relabelled as revenue" },
+  { id: "payment_reconciliation", sections: ["finance", "analytics"], title: "Payment and reconciliation status", kind: "BRIDGE", capability: "hq.finance.report", grain: "PERIOD", units: ["minor_currency", "count"], definition: "Completeness, source watermark, aggregation version and per-measure definitions of the wallet-owned finance report" },
+  { id: "verification_pipeline", sections: ["verification", "analytics"], title: "Verification case pipeline", kind: "LOCAL", source: { source_service: "verification-compliance-service", entity_type: "vendor_verification_case" }, fields: ["status", "dimension", "automation_recommendation"], grain: "SNAPSHOT", units: ["count"], definition: "Current vendor verification case projections by status, dimension and automated recommendation (recommendations are not decisions)" },
+  { id: "marketing_evidence", sections: ["campaigns", "analytics"], title: "Marketing consent and campaign execution evidence", kind: "LOCAL", source: { source_service: "notification-service", entity_type: "campaign_revision" }, grain: "SNAPSHOT", units: ["count"], definition: "Latest projected revision per campaign; delivered only with provider receipts; LOGGED_ONLY never counted as delivered; consent aggregates are not released by the source" },
+  { id: "connector_health", sections: ["platform", "analytics"], title: "Source, Bridge and Karryam Admin connector health", kind: "LOCAL", grain: "SNAPSHOT", units: ["count"], definition: "Bridge connector configuration, request outcome counters since start, client certificate expiry and last successful feed per partition" },
+  { id: "sync_lag", sections: ["platform", "analytics"], title: "Synchronization lag and gap counts", kind: "LOCAL", grain: "SNAPSHOT", units: ["count"], definition: "Per partition: Bridge head, committed cursor, acknowledged sequence, lag, open entity-version gaps and hold state" },
+  { id: "quarantine_reconciliation", sections: ["platform", "analytics"], title: "Quarantine and reconciliation status", kind: "LOCAL", grain: "SNAPSHOT", units: ["count"], definition: "Unresolved quarantined events by reason and the latest run of each pipeline stage" },
 ]);
 const BY_ID = new Map(REPORTS.map((r) => [r.id, r]));
 
@@ -112,6 +115,10 @@ function createReports({ config, bridgeClient, store, audit, bridgeMetrics = {},
     const scope = { market: q.market, organization: q.organization, zone: q.zone, tenant: q.tenant };
     const base = { market: q.market, organization: q.organization, purpose: q.purpose, zone: q.zone, tenant: q.tenant, start: q.start, end: q.end };
     const cap = R.capability(report.capability);
+    // A report's VIEW grant (its sections, checked in get()) covers the one
+    // source release it reads, even when that release lives in another
+    // module (e.g. Analytics for an operations report).
+    staff = { ...staff, permissions: Object.freeze([...new Set([...staff.permissions, ...R.permissionsFor(cap)])]) };
     const source = { kind: "BRIDGE", owner: cap.owner, bridge_capability_id: cap.id, contract_version: R.summary().contract_version };
     const call = async (query, body) => {
       try { return await bridgeClient.call(cap.id, { staff, query, body }); }
@@ -197,6 +204,7 @@ function createReports({ config, bridgeClient, store, audit, bridgeMetrics = {},
     const id = String(ctx.params.reportId || "").replace(/^karryam\.report\./, "");
     const report = BY_ID.get(id);
     if (!report) throw new P("NOT_FOUND", "UNKNOWN_REPORT");
+    try { requireAnySection(ctx.delegation, report.sections); } catch (err) { throw new P("FORBIDDEN", err instanceof SectionError ? err.reason : "SECTION_NOT_GRANTED"); }
     const q = parseReportQuery(ctx.query, report, now());
     const d = ctx.delegation.scope || {};
     if (!(d.market || []).includes(q.market) || !(d.organization || []).includes(q.organization)) throw new P("FORBIDDEN", "SCOPE_NOT_GRANTED");

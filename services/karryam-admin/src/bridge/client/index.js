@@ -129,6 +129,15 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
       throw new BridgeError("REQUEST_REFUSED", { reason: err.reason || "REQUEST_OUTSIDE_PINNED_CONTRACT" });
     }
     if (!staff || !staff.sub || !staff.role || !staff.market || !staff.organization) throw new BridgeError("REQUEST_REFUSED", { reason: "STAFF_CONTEXT_REQUIRED" });
+    // HQ staff carry the permissions computed from their HQ sections; only a
+    // workload context (Stage A feed) is authorized by its enrolled role.
+    const permissions = R.permissionsFor(cap);
+    if (Array.isArray(staff.permissions)) {
+      if (!permissions.every((p) => staff.permissions.includes(p))) throw new BridgeError("REQUEST_REFUSED", { reason: "SECTION_NOT_GRANTED" });
+    } else if (staff.workload !== true) {
+      throw new BridgeError("REQUEST_REFUSED", { reason: "STAFF_CONTEXT_REQUIRED" });
+    }
+    if (staff.hqApproval && cap.kind !== "COMMAND") throw new BridgeError("REQUEST_REFUSED", { reason: "HQ_APPROVAL_ONLY_ON_COMMANDS" });
     if (R.needsZoneTenant(cap) && (staff.zone !== query.zone || staff.tenant !== query.tenant || staff.market !== query.market || staff.organization !== query.organization)) {
       throw new BridgeError("REQUEST_REFUSED", { reason: "STAFF_SCOPE_MUST_EQUAL_REQUEST_SCOPE" });
     }
@@ -137,7 +146,7 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
     count("requests_total");
     let res;
     try {
-      res = await send({ method: cap.method, uri, body: bytes, staff, permissions: R.permissionsFor(cap), mutating, binary });
+      res = await send({ method: cap.method, uri, body: bytes, staff, permissions, mutating, binary });
     } catch (err) {
       count(err.category === "UNKNOWN_OUTCOME" ? "unknown_outcomes_total" : "failures_total");
       throw err;
@@ -170,6 +179,9 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
 
   // Legacy metadata discovery (Sections 1-5): one fixed path, minimal checks.
   function capabilities(staff) {
+    if (!staff || (Array.isArray(staff.permissions) ? !staff.permissions.includes(S.PERMISSION) : staff.workload !== true)) {
+      return Promise.reject(new BridgeError("REQUEST_REFUSED", { reason: "SECTION_NOT_GRANTED" }));
+    }
     const uri = S.capabilitiesUri(bridge.market, bridge.organization);
     const headers = S.bridgeHeaders({
       serviceKey: bridge.serviceKey, serviceKid: bridge.serviceKid, privateKey: bridge.staffPrivateKey,

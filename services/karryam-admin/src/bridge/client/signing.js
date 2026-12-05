@@ -11,7 +11,10 @@
 //    METHOD LF request URI LF "karryam" LF hex(sha256(exact body bytes)).
 //  - Staff assertion: Ed25519 JWS, header exactly {alg:EdDSA, typ:JWT, kid},
 //    claims per schemas/StaffAssertion.json, plus zone_scopes/tenant_scopes
-//    (schemas/StaffAssertionZones.json) for zone/tenant-scoped routes.
+//    (schemas/StaffAssertionZones.json) for zone/tenant-scoped routes, plus
+//    hq_approval (build plan C4) when the command carries an HQ approval:
+//    { approval_id, requester_ref, approver_ref, approved_at, expires_at,
+//      command_digest } with RFC 3339 times.
 //
 // Every attempt gets a fresh nonce, timestamp, JTI and assertion; a permitted
 // retry re-signs the identical body bytes.
@@ -37,7 +40,7 @@ function requestDigest(method, uri, body = EMPTY) {
   return sha([method.toUpperCase(), uri, PRODUCT, sha(body)].join("\n"));
 }
 
-// staff: { sub, sessionId, authTime, acr, role, market, organization, zone?, tenant? }
+// staff: { sub, sessionId, authTime, acr, role, market, organization, zone?, tenant?, hqApproval? }
 function staffAssertion({ privateKey, kid, issuer, audience, staff, method, uri, body = EMPTY, permissions = [PERMISSION], now = Math.floor(Date.now() / 1000) }) {
   const header = b64(JSON.stringify({ alg: "EdDSA", typ: "JWT", kid }));
   const claims = {
@@ -51,8 +54,17 @@ function staffAssertion({ privateKey, kid, issuer, audience, staff, method, uri,
     claims.zone_scopes = [staff.zone];
     claims.tenant_scopes = [staff.tenant];
   }
+  if (staff.hqApproval) claims.hq_approval = hqApprovalClaim(staff.hqApproval);
   const data = header + "." + b64(JSON.stringify(claims));
   return data + "." + b64(sign(null, Buffer.from(data), privateKey));
+}
+
+// Exact C4 shape; nothing else from the HQ approval travels to the Bridge.
+function hqApprovalClaim(a) {
+  return {
+    approval_id: a.approval_id, requester_ref: a.requester_ref, approver_ref: a.approver_ref,
+    approved_at: a.approved_at, expires_at: a.expires_at, command_digest: a.command_digest,
+  };
 }
 
 function bridgeHeaders({ serviceKey, serviceKid, privateKey, staffKid, issuer, audience, staff, method, uri, body = EMPTY, permissions, now = Math.floor(Date.now() / 1000) }) {
@@ -78,4 +90,4 @@ function capabilitiesUri(market, organization) {
   return BRIDGE_BASE + "/capabilities?market=" + encodeURIComponent(market) + "&organization=" + encodeURIComponent(organization) + "&purpose=admin_ui_capabilities";
 }
 
-module.exports = { HQ_PRINCIPAL, PRODUCT, PERMISSION, BRIDGE_BASE, ASSERTION_TTL_SECONDS, bridgeSignature, requestDigest, staffAssertion, bridgeHeaders, capabilitiesUri, sha };
+module.exports = { HQ_PRINCIPAL, PRODUCT, PERMISSION, BRIDGE_BASE, ASSERTION_TTL_SECONDS, bridgeSignature, requestDigest, staffAssertion, hqApprovalClaim, bridgeHeaders, capabilitiesUri, sha };

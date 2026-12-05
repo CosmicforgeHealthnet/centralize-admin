@@ -17,7 +17,6 @@ const { createReads } = require("../modules/reads");
 const { createReports } = require("../modules/reports");
 const { createOperations } = require("../operations/service");
 const { memoryAccessLog } = require("../db/access-log");
-const { memoryApprovals } = require("../db/approvals");
 const { createKarryamMetrics } = require("../observability/metrics");
 const { createSyncStatus } = require("../observability/sync-status");
 
@@ -70,7 +69,7 @@ function disabledHandler({ logger = () => {} } = {}) {
 }
 
 /**
- * deps: { nonceStore, audit, operations, approvals, accessLog, pipeline, governance?, dbReady, bridgeClient?, logger, now }
+ * deps: { nonceStore, audit, operations, accessLog, pipeline, governance?, dbReady, bridgeClient?, logger, now }
  */
 function createApp(config, deps) {
   const observability = deps.observability || createKarryamMetrics({ config, pool: deps.pool || null });
@@ -82,10 +81,9 @@ function createApp(config, deps) {
   const bridgeClient = deps.bridgeClient !== undefined ? deps.bridgeClient : (config.bridge.enabled ? createBridgeClient(config.bridge, { metrics: bridgeMetrics, observe: observability.observeBridge }) : null);
   const continuation = config.cursorKey ? createContinuation(config.cursorKey, { now }) : null;
   const accessLog = deps.accessLog || memoryAccessLog();
-  const approvals = deps.approvals || memoryApprovals({ now });
   const reads = createReads({ config, bridgeClient, continuation, audit: deps.audit, accessLog, now, logger: deps.logger });
   const reports = createReports({ config, bridgeClient, store: deps.pipeline || null, audit: deps.audit, bridgeMetrics, now });
-  const operationsService = createOperations({ config, catalog, operations: deps.operations, approvals, bridgeClient, certifications: deps.certifications || null, governance: deps.governance || null, now, logger: deps.logger, signal: observability.signal });
+  const operationsService = createOperations({ config, catalog, operations: deps.operations, bridgeClient, now, logger: deps.logger, signal: observability.signal });
   const syncStatus = createSyncStatus({ config, store: deps.pipeline || null, lastBridgeOutcome: observability.lastBridgeOutcome, now });
   const handlers = createHandlers({ config, catalog, manifest, bridgeClient, operations: deps.operations, operationsService, reads, reports, pipeline: deps.pipeline || null, audit: deps.audit, governance: deps.governance || null, dbReady: deps.dbReady, readinessDetail: syncStatus.readiness, logger: deps.logger, now });
   return withObservability(clients.createProductAdminHandler({

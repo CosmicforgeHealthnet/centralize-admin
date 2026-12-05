@@ -62,7 +62,7 @@ function createKarryamMetrics({ config, pool = null, now = Date.now, startedAt =
   const runFailures = r.gauge("sync_runs_failed_1h", "Sync runs FAILED/LEASE_LOST/HELD/BLOCKED in the last hour", ["stage", "status"]);
   const opsOpen = r.gauge("operations_unsettled", "Operations not yet settled", ["status"]);
   const opsUnknownAge = r.gauge("operations_unknown_outcome_oldest_age_seconds", "Age of the oldest UNKNOWN_OUTCOME operation");
-  const approvalsExpired = r.gauge("approvals_expired_unused", "Approvals that expired before use in the last 24 hours");
+  const hqApprovalsConsumed = r.gauge("hq_approvals_consumed_24h", "HQ approvals consumed by commands in the last 24 hours");
   const migApplied = r.gauge("schema_migrations_applied", "Migrations recorded in the ledger");
   const migExpected = r.gauge("schema_migrations_expected", "Migrations shipped in this image");
   const migMismatch = r.gauge("schema_migrations_checksum_mismatch", "Ledger rows whose checksum differs from the shipped file");
@@ -161,8 +161,8 @@ function createKarryamMetrics({ config, pool = null, now = Date.now, startedAt =
         if (s.status === "UNKNOWN_OUTCOME") opsUnknownAge.set({}, Number(s.oldest));
       }
       const { rows: [a] } = await pool.query(
-        `SELECT count(*)::int AS n FROM karryam_admin.approval_references WHERE status IN ('PROPOSED','APPROVED') AND expires_at <= now() AND expires_at > now() - interval '24 hours'`);
-      approvalsExpired.set({}, a.n);
+        `SELECT count(*)::int AS n FROM karryam_admin.hq_approval_consumptions WHERE consumed_at > now() - interval '24 hours'`);
+      hqApprovalsConsumed.set({}, a.n);
     });
     r.addCollector("migrations", async () => {
       if (!shipped) shipped = (listMigrations || require("../../scripts/migrate").listMigrations)();

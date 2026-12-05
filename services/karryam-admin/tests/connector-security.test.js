@@ -22,7 +22,11 @@ const skip = !pkiOk && "openssl unavailable";
 
 const SCOPE = { market: "NG-LAGOS", organization: "karryam-ng", zone: "lagos-island", tenant: "tenant-a" };
 const nowS = () => Math.floor(Date.now() / 1000);
-const staff = (over = {}) => ({ sub: "staff-17", sessionId: "session-17", authTime: nowS() - 10, acr: "mfa", role: "hq.karryam.read", ...SCOPE, ...over });
+// An HQ staff context as bridgeStaffContext builds it: role hq_staff and the
+// permissions computed from HQ sections (here: every section with EDIT).
+const ALL_PERMISSIONS = Object.freeze([...require("../src/security/sections").grantedPermissions({ sections: F.ALL_EDIT })].sort());
+const staff = (over = {}) => ({ sub: "staff-17", sessionId: "session-17", authTime: nowS() - 10, acr: "mfa", role: "hq_staff", permissions: ALL_PERMISSIONS, ...SCOPE, ...over });
+const hqa = (over = {}) => ({ approval_id: "5f0a1c2e-3d4b-4a5c-8d6e-7f8091a2b3c4", requester_ref: "staff-17", approver_ref: "staff-99", approved_at: new Date(Date.now() - 60000).toISOString().replace(/\.\d{3}Z$/, "Z"), expires_at: new Date(Date.now() + 3600000).toISOString().replace(/\.\d{3}Z$/, "Z"), command_digest: "sha256:" + "a".repeat(64), ...over });
 const listQuery = () => ({ ...SCOPE, purpose: "case_review", start: new Date(Date.now() - 3600000).toISOString(), end: new Date().toISOString(), limit: 10 });
 
 async function setup(t, bridgeOptions = {}) {
@@ -68,6 +72,12 @@ test("valid TLS 1.3 mTLS + HMAC v2 + Ed25519 read with exact request binding and
   await assert.rejects(env.client.call("customer.resources.customers.detail", { staff: staff(), query: listQuery(), pathParams: { id: "../admin" } }), (e) => e.category === "REQUEST_REFUSED");
   await assert.rejects(env.client.call("customer.resources.customers.list", { staff: staff({ zone: "other" }), query: listQuery() }), (e) => e.reason === "STAFF_SCOPE_MUST_EQUAL_REQUEST_SCOPE");
   await assert.rejects(env.client.call("no.such.capability", { staff: staff(), query: listQuery() }), (e) => e.category === "REQUEST_REFUSED");
+  // A staff context must carry HQ-section permissions covering the call (only a workload context may omit them).
+  const sent = env.fake.state.requests.length;
+  await assert.rejects(env.client.call("customer.resources.customers.list", { staff: staff({ permissions: ["wallet.admin.command.execute"] }), query: listQuery() }), (e) => e.reason === "SECTION_NOT_GRANTED");
+  await assert.rejects(env.client.call("customer.resources.customers.list", { staff: staff({ permissions: undefined }), query: listQuery() }), (e) => e.reason === "STAFF_CONTEXT_REQUIRED");
+  await assert.rejects(env.client.call("customer.resources.customers.list", { staff: staff({ hqApproval: { approval_id: "x" } }), query: listQuery() }), (e) => e.reason === "HQ_APPROVAL_ONLY_ON_COMMANDS");
+  assert.equal(env.fake.state.requests.length, sent, "refused before any network call");
   assert.equal(env.fake.state.requests.length, before);
 });
 
@@ -123,6 +133,9 @@ test("HMAC v2 and staff assertion negatives are rejected by the Bridge", { skip 
     ["wrong staff zone scope", { staffOver: { zone: "abuja-central" } }, "ZONE_SCOPE"],
     ["missing permission", { sign: { permissions: ["customer.other.read"] } }, "PERMISSION"],
     ["unapproved role", { staffOver: { role: "SUPER" } }, "ROLE"],
+    ["self-approved HQ approval", { staffOver: { hqApproval: hqa({ approver_ref: "staff-17" }) } }, "HQ_APPROVAL_PARTIES"],
+    ["someone else's HQ approval", { staffOver: { hqApproval: hqa({ requester_ref: "staff-55" }) } }, "HQ_APPROVAL_PARTIES"],
+    ["expired HQ approval", { staffOver: { hqApproval: hqa({ expires_at: "2020-01-01T00:00:00Z" }) } }, "HQ_APPROVAL_EXPIRED"],
   ];
   for (const [name, opts, why] of cases) {
     const res = await raw(env, { uri, ...opts });
@@ -202,7 +215,7 @@ test("configuration: client certificate URI/expiry/revocation, command allowlist
   const env = F.enabledEnv(m, {
     KARRYAM_BRIDGE_ENABLED: "true", KARRYAM_BRIDGE_ORIGIN: "https://bridge.karryam.internal:8443", KARRYAM_BRIDGE_ADDRESS: "10.20.0.9",
     KARRYAM_ADMIN_MARKET: "NG-LAGOS", KARRYAM_ADMIN_ORGANIZATION: "karryam-ng", KARRYAM_ADMIN_ACR: "mfa", KARRYAM_BRIDGE_SERVICE_KID: "svc-1", KARRYAM_BRIDGE_STAFF_KID: "staff-1",
-    KARRYAM_BRIDGE_ISSUER: "hq", KARRYAM_BRIDGE_AUDIENCE: "karryam-bridge", KARRYAM_ADMIN_ROLE_MAP: JSON.stringify({ "karryam.ops.viewer": "hq.karryam.read" }),
+    KARRYAM_BRIDGE_ISSUER: "hq", KARRYAM_BRIDGE_AUDIENCE: "karryam-bridge",
     KARRYAM_BRIDGE_CA_FILE: m.write("ca.pem", pki.ca), KARRYAM_BRIDGE_CLIENT_CERT_FILE: m.write("client.pem", pki.clientCert), KARRYAM_BRIDGE_CLIENT_KEY_FILE: m.write("client.key", pki.clientKey),
     KARRYAM_BRIDGE_HMAC_KEY_FILE: m.write("hmac", randomBytes(32).toString("base64url")), KARRYAM_BRIDGE_STAFF_PRIVATE_KEY_FILE: m.write("staff.pem", generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" })),
     KARRYAM_BRIDGE_CLIENT_URI: "cf://test/hq/product-integration-core", KARRYAM_ADMIN_CURSOR_KEY_FILE: m.write("cursor", randomBytes(32).toString("base64url")),
@@ -224,19 +237,32 @@ test("configuration: client certificate URI/expiry/revocation, command allowlist
   assert.equal(typeof require("../src/config").describeConfig(ok).bridge_client_cert_expires_in_days, "number");
   assert.throws(() => F.loadConfig({ ...env, KARRYAM_ADMIN_CURSOR_KEY_FILE: "" }), reason("KARRYAM_ADMIN_CURSOR_KEY_FILE_REQUIRED"));
   assert.throws(() => F.loadConfig({ ...env, KARRYAM_ADMIN_ZONES: "*" }), reason("KARRYAM_ADMIN_ZONES_INVALID"));
-  // Commands: only exact pinned commands. R3/R4 may be listed, but listing
-  // alone never exposes them: without a high-risk certification in force
-  // they stay DISABLED (Section 11.3).
+  // Commands: exact pinned commands, "*" or "none". Listing is not
+  // authorization (HQ sections decide; R3/R4 need an HQ approval), so R3/R4
+  // are exposed like any other listed command.
   assert.deepEqual(F.loadConfig({ ...env, KARRYAM_ADMIN_ENABLED_COMMANDS: "karryam.customer.review.submit" }).enabledCommands, ["karryam.customer.review.submit"]);
   const { commandExposure } = require("../src/modules/catalog");
   const R = require("../src/bridge/contracts/registry");
   for (const id of ["karryam.wallet.command.submit", "karryam.pricing.policy.activate"]) {
     const listed = F.loadConfig({ ...env, KARRYAM_ADMIN_ENABLED_COMMANDS: id });
-    const exposure = commandExposure(R.capability(id.slice(8)), listed);
-    assert.equal(exposure.state, "DISABLED", id);
-    assert.deepEqual(exposure.blockers.map((b) => b.code), ["HIGH_RISK_CERTIFICATION_REQUIRED"], id);
-    assert.equal(commandExposure(R.capability(id.slice(8)), { ...listed, highRiskCertified: [id] }).state, "AVAILABLE", "only listing + certification exposes " + id);
+    assert.equal(commandExposure(R.capability(id.slice(8)), listed).state, "AVAILABLE", id);
   }
+  const all = F.loadConfig({ ...env, KARRYAM_ADMIN_ENABLED_COMMANDS: "*" }).enabledCommands;
+  const expected = R.CAPABILITIES.filter((c) => ["COMMAND", "RETRIEVAL"].includes(c.kind) && ["AVAILABLE", "BLOCKED_POLICY"].includes(c.matrix_state)).map((c) => "karryam." + c.id);
+  assert.deepEqual([...all], expected);
+  assert.ok(all.includes("karryam.pricing.policy.activate") && all.includes("karryam.wallet.command.submit"), "R3/R4 included");
+  assert.equal(all.includes("karryam.bridge.operations.submit"), false, "source-disabled never included");
+  assert.equal(all.includes("karryam.media.case.grant.issue"), false, "READ_ONLY matrix commands are listed explicitly only");
+  assert.deepEqual([...F.loadConfig({ ...env, KARRYAM_ADMIN_ENABLED_COMMANDS: "none" }).enabledCommands], []);
+  assert.deepEqual([...F.loadConfig({ ...env }).enabledCommands], [], "unset outside staging: nothing");
+  assert.deepEqual([...F.loadConfig({ ...env, KARRYAM_ADMIN_ENVIRONMENT: "staging" }).enabledCommands], expected, "staging defaults to *");
+  assert.deepEqual([...F.loadConfig({ ...env, KARRYAM_ADMIN_ENVIRONMENT: "staging", KARRYAM_ADMIN_ENABLED_COMMANDS: "none" }).enabledCommands], []);
+  assert.deepEqual([...F.loadConfig({ ...F.enabledEnv(m), KARRYAM_ADMIN_ENABLED_COMMANDS: "*" }).enabledCommands], [], "* without a Bridge carries nothing");
+  assert.throws(() => F.loadConfig({ ...env, KARRYAM_ADMIN_ENABLED_COMMANDS: "*,karryam.customer.review.submit" }), reason("KARRYAM_ADMIN_ENABLED_COMMANDS_INVALID"));
+  // The retired role map is never read; it is only reported.
+  const legacy = F.loadConfig({ ...env, KARRYAM_ADMIN_ROLE_MAP: JSON.stringify({ "karryam.ops.viewer": "hq.karryam.read" }) });
+  assert.equal(legacy.bridge.roleMap, undefined);
+  assert.equal(require("../src/config").describeConfig(legacy).role_map, "IGNORED_RETIRED");
   assert.throws(() => F.loadConfig({ ...env, KARRYAM_ADMIN_ENABLED_COMMANDS: "karryam.customer.resources.customers.list" }), reason("KARRYAM_ADMIN_ENABLED_COMMANDS_INVALID"));
   assert.throws(() => F.loadConfig({ ...env, KARRYAM_ADMIN_ENABLED_COMMANDS: "karryam.bridge.operations.submit" }), reason("KARRYAM_ADMIN_ENABLED_COMMANDS_INVALID"), "source-disabled commands cannot be enabled");
   assert.throws(() => F.loadConfig({ ...F.enabledEnv(m), KARRYAM_ADMIN_ENABLED_COMMANDS: "karryam.customer.review.submit" }), reason("KARRYAM_ADMIN_ENABLED_COMMANDS_REQUIRE_BRIDGE"));

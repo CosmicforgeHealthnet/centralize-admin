@@ -9,7 +9,9 @@ const { startBridgeHarness, protocolGet, opensslAvailable, SCOPE } = require("./
 const { REPORTS } = require("../src/modules/reports");
 const X = require("./helpers/bridge-fixtures");
 
-const skip = !opensslAvailable() && "openssl unavailable";
+const F = require("./helpers/fixtures");
+
+const skip = (!opensslAvailable() && "openssl unavailable") || F.HQ_CLAIMS_SKIP;
 const q = (extra = {}) => ({ market: SCOPE.market, organization: SCOPE.organization, zone: SCOPE.zone, tenant: SCOPE.tenant, purpose: "ops_review", ...extra });
 const report = (h, id, query, claims = {}) => protocolGet(h, "/reports/karryam.report." + id, query, { action: "report.read", ...claims });
 
@@ -17,6 +19,7 @@ test("all 14 first-wave reports are cataloged with source, grain, units and defi
   assert.equal(REPORTS.length, 14);
   for (const r of REPORTS) {
     assert.ok(r.definition && r.grain && r.units.length && ["BRIDGE", "LOCAL", "BLOCKED"].includes(r.kind), r.id);
+    assert.ok(r.sections.length === 2 && r.sections.includes("analytics"), r.id + " opens with its domain section or analytics");
   }
 });
 
@@ -36,6 +39,14 @@ test("operational activity: one row per authority, never summed across services"
   assert.equal((await report(h, "taxi_status", q({ product_code: "k", zone: "elsewhere" }))).json.error.reason, "ZONE_NOT_GRANTED");
   assert.equal((await report(h, "taxi_status", q({ product_code: "k" }), { action: "resource.read" })).json.error.reason, "DELEGATION_ACTION_MISMATCH");
   assert.equal((await report(h, "made_up", q())).json.error.reason, "UNKNOWN_REPORT");
+  // HQ sections: the domain section or analytics opens the report; anything else does not.
+  const sent = h.fake.state.requests.length;
+  assert.equal((await report(h, "operational_activity", q({ product_code: "karryam-core" }), { sections: [{ s: "vendors", m: "EDIT" }] })).json.error.reason, "SECTION_NOT_GRANTED");
+  assert.equal(h.fake.state.requests.length, sent, "refused before the Bridge");
+  for (const s of ["operations", "analytics"]) {
+    const ok = await report(h, "operational_activity", q({ product_code: "karryam-core" }), { sections: [{ s, m: "VIEW" }] });
+    assert.equal(ok.status, 200, s + " " + JSON.stringify(ok.json));
+  }
 });
 
 test("small cells stay suppressed; vendor readiness is withheld without complete cohort coverage", { skip }, async (t) => {

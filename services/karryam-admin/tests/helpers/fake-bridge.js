@@ -14,7 +14,9 @@
 //     iat <= nbf <= now < exp, short lifetime, auth_time <= iat, request
 //     digest over method/URI/body, unique JTI, non-revoked session, the
 //     capability permission, exact scope claims (zone/tenant on scoped
-//     routes), an approved role;
+//     routes), an approved role, and (plan C5) an hq_approval claim that is
+//     the requester's, from a different approver, unexpired, and whose
+//     approval_id equals the submission body's approval_id;
 //   - route matching only from the pinned registry; policy and feature
 //     gates; JSON responses validated against the pinned result schema
 //     before they are sent.
@@ -40,7 +42,7 @@ function matchRoute(method, path) {
   return null;
 }
 
-async function startFakeBridge({ pki, workloadUri, staffPublicKey, hmacKeys, issuer = "cosmicforge-hq", audience = "karryam-bridge", roles = ["hq.karryam.read"], now = Date.now } = {}) {
+async function startFakeBridge({ pki, workloadUri, staffPublicKey, hmacKeys, issuer = "cosmicforge-hq", audience = "karryam-bridge", roles = ["hq_staff", "hq.karryam.read"], now = Date.now } = {}) {
   const state = {
     requests: [], denials: [], contractViolations: [], nonces: new Set(), jtis: new Set(), revokedSessions: new Set(), revokedFingerprints: new Set(),
     enrolledFingerprints: null, enabled: null, blockedPolicy: new Set(), handlers: {}, outbox: [], consumers: {}, projectionCoverage: "COMPLETE",
@@ -96,6 +98,16 @@ async function startFakeBridge({ pki, workloadUri, staffPublicKey, hmacKeys, iss
     state.nonces.add(h["x-service-nonce"]);
     state.jtis.add(claims.jti);
     if (!claims.permissions.includes(cap.permission)) return "PERMISSION";
+    if (claims.hq_approval !== undefined) {
+      const a = claims.hq_approval;
+      const keys = ["approval_id", "requester_ref", "approver_ref", "approved_at", "expires_at", "command_digest"];
+      if (!a || Object.keys(a).sort().join(",") !== [...keys].sort().join(",")) return "HQ_APPROVAL_SHAPE";
+      if (a.requester_ref !== claims.sub || a.approver_ref === claims.sub) return "HQ_APPROVAL_PARTIES";
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(a.approved_at) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(a.expires_at) || Date.parse(a.expires_at) <= now()) return "HQ_APPROVAL_EXPIRED";
+      let parsed = null;
+      try { parsed = body.length ? JSON.parse(body.toString("utf8")) : null; } catch { parsed = null; }
+      if (parsed && Object.prototype.hasOwnProperty.call(parsed, "approval_id") && parsed.approval_id !== a.approval_id) return "HQ_APPROVAL_ID_MISMATCH";
+    }
     if (!claims.roles.some((r) => roles.includes(r))) return "ROLE";
     if (!claims.market_scopes.includes(query.get("market")) || !claims.organization_scopes.includes(query.get("organization"))) return "SCOPE";
     if (R.needsZoneTenant(cap) && (!Array.isArray(claims.zone_scopes) || !claims.zone_scopes.includes(query.get("zone")) || !Array.isArray(claims.tenant_scopes) || !claims.tenant_scopes.includes(query.get("tenant")))) return "ZONE_SCOPE";
@@ -211,7 +223,7 @@ function bridgeConfigFor(pki, port, { staffPrivateKey, hmacSecret, zones = ["lag
   return {
     enabled: true, hostname: pki.serverName, port, address: "127.0.0.1",
     market: "NG-LAGOS", organization: "karryam-ng", acr: "mfa", serviceKid: "svc-1", staffKid: "staff-1",
-    issuer: "cosmicforge-hq", audience: "karryam-bridge", roleMap: { "karryam.ops.viewer": "hq.karryam.read" },
+    issuer: "cosmicforge-hq", audience: "karryam-bridge",
     zones, tenants, mfaMaxAgeSeconds: 300, serverFingerprints: [], revokedServerFingerprints: [], clientIdentity: { uri: workloadUri, fingerprint: "0".repeat(64), notAfter: new Date(Date.now() + 86400000).toISOString() },
     serverCa: pki.ca, clientCert: pki.clientCert, clientKey: pki.clientKey, serviceKey: hmacSecret, staffPrivateKey,
   };

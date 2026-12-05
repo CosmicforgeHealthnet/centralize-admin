@@ -20,7 +20,7 @@ const MODULES = Object.freeze([
   { id: "fleet", title: "Corporate Fleet Administration", read: "karryam.fleet.read", rules: ["Strict organization/employer boundaries", "Rider pricing visibility follows Fleet rules"] },
   { id: "vendor", title: "Vendor Administration", read: "karryam.vendor.read", rules: ["Partial cohorts are reported as partial coverage"] },
   { id: "wallet", title: "Wallet and Payments Administration", read: "karryam.wallet.read", rules: ["Minor units per currency; never combined", "Wallet flows are never recognized revenue", "Refunds follow the native request, approval, confirmation chain"] },
-  { id: "pricing", title: "Pricing Administration", read: "karryam.pricing.read", rules: ["Pricing mutations are high risk and disabled", "No quote bind, issue or reconcile"] },
+  { id: "pricing", title: "Pricing Administration", read: "karryam.pricing.read", rules: ["Pricing mutations are high risk: each needs an HQ approval, and pricing runs its own process", "No quote bind, issue or reconcile"] },
   { id: "referral", title: "Referral Administration", read: "karryam.referral.read", rules: ["No synthesized rewards, appeals, campaigns or rankings"] },
   { id: "verification", title: "Verification Administration", read: "karryam.verification.read", rules: ["Automated recommendations are not approvals", "Independent reviewer required", "No fabricated KYC or address evidence"] },
   { id: "support", title: "Support and Safety Administration", read: "karryam.support.read", related: ["hq.support.queue"], rules: ["Consent restrictions and SLA policy preserved", "No message bodies or private locations in HQ feeds"] },
@@ -37,7 +37,6 @@ const MODULE_BY_READ = new Map(MODULES.filter((m) => m.read).map((m) => [m.read,
 
 const blocker = (code, detail) => ({ code, detail: String(detail).slice(0, 240) });
 const BRIDGE_TRUST = blocker("BRIDGE_TRUST_NOT_ENROLLED", "Bridge mTLS identity, HMAC key and staff signing key are not enrolled for this environment");
-const HIGH_RISK = blocker("HIGH_RISK_CERTIFICATION_REQUIRED", "R3/R4 execution requires a two-reviewer certification for the pinned contract, runtime Bridge availability, recent MFA and an independent approval of the exact intent");
 
 function sourceBlocker(cap) {
   return blocker("SOURCE_" + cap.matrix_state, cap.blocker || "Source capability is " + cap.matrix_state);
@@ -60,25 +59,31 @@ function readExposure(cap, config) {
   return { state: "READ_ONLY", blockers: [] };
 }
 
+// Exposure only says whether this service will carry the command at all.
+// Who may run it is HQ's decision (sections, security/sections.js); whether a
+// command needs an approval is answered by requires_independent_approval and
+// the approval itself comes from HQ on the delegation (operations/service.js).
+// The Bridge and the owner service still give their own answer.
 function commandExposure(cap, config) {
   const id = "karryam." + cap.id;
   if (cap.matrix_state === "BLOCKED_DEPENDENCY" || cap.matrix_state === "DISABLED") return { state: "DISABLED", blockers: [sourceBlocker(cap)] };
-  const high = cap.risk === "R3" || cap.risk === "R4";
-  if (!config.bridge.enabled) return { state: "DISABLED", blockers: [BRIDGE_TRUST, ...(high ? [HIGH_RISK] : [])] };
-  if (!config.enabledCommands.includes(id)) return { state: "DISABLED", blockers: [blocker("COMMAND_NOT_ENABLED", "Not enabled by the operator for this environment; source policy must also approve it"), ...(high ? [HIGH_RISK] : [])] };
-  // R3/R4 (Section 11.3): an operator listing alone is never enough; a
-  // two-reviewer certification for the pinned contract must be in force.
-  // Execution still needs runtime Bridge availability, recent MFA, an
-  // independent approval of the exact intent and the Bridge's own decision.
-  if (high && !(config.highRiskCertified || []).includes(id)) return { state: "DISABLED", blockers: [HIGH_RISK] };
+  if (!config.bridge.enabled) return { state: "DISABLED", blockers: [BRIDGE_TRUST] };
+  if (!config.enabledCommands.includes(id)) return { state: "DISABLED", blockers: [blocker("COMMAND_NOT_ENABLED", "Not enabled by the operator for this environment (KARRYAM_ADMIN_ENABLED_COMMANDS)")] };
   return { state: "AVAILABLE", blockers: [] };
 }
 
+// R3/R4 or an owner-declared independent approval: the delegation must
+// carry an HQ approval bound to the exact command.
+function requiresApproval(cap) {
+  return cap.risk === "R3" || cap.risk === "R4";
+}
+
 // Closed request schema: the exact Bridge body travels in params.body and is
-// validated against the pinned source schema before signing.
+// validated against the pinned source schema before signing. Approvals are
+// never a parameter: they come from HQ on the delegation.
 const COMMAND_REQUEST_SCHEMA = Object.freeze({
   type: "object", additionalProperties: false, required: ["body"],
-  properties: { body: { type: "object" }, approval_ref: { type: "string", format: "uuid" } },
+  properties: { body: { type: "object" } },
 });
 
 function moduleReadCapability(module, config) {
@@ -100,7 +105,7 @@ function commandCapability(cap, config) {
     id: "karryam." + cap.id, version: "1.0.0", kind: "COMMAND", state: exposure.state, risk: cap.risk,
     description: (cap.method + " " + cap.path + " (" + cap.owner + ")").slice(0, 240),
     datasets: [], blockers: exposure.blockers, requires_recent_mfa: true,
-    requires_independent_approval: cap.risk === "R3" || cap.risk === "R4",
+    requires_independent_approval: requiresApproval(cap),
     request_schema: exposure.state === "AVAILABLE" ? COMMAND_REQUEST_SCHEMA : null,
   };
 }
@@ -146,4 +151,4 @@ function collectionFor(module, collectionId) {
   return collectionsOf(module).find((c) => c.id === collectionId) || null;
 }
 
-module.exports = { MODULES, MODULE_BY_ID, COMMAND_REQUEST_SCHEMA, collectionsOf, readExposure, commandExposure, manifestCapabilities, capabilityMap, moduleFor, collectionFor };
+module.exports = { MODULES, MODULE_BY_ID, COMMAND_REQUEST_SCHEMA, collectionsOf, readExposure, commandExposure, requiresApproval, manifestCapabilities, capabilityMap, moduleFor, collectionFor };

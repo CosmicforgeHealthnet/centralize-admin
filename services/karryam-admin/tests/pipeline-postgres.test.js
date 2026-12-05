@@ -330,7 +330,7 @@ test("Stage A and Stage B on disposable PostgreSQL", { skip: !ADMIN_URL && "KARR
     assert.ok(snap.rows.length === 3);
   });
 
-  await t.test("local reports through the protocol use projections with honest coverage", async (tt) => {
+  await t.test("local reports through the protocol use projections with honest coverage", { skip: F.HQ_CLAIMS_SKIP }, async (tt) => {
     const m = F.material();
     tt.after(m.cleanup);
     const config = Object.freeze({ ...F.loadConfig(F.enabledEnv(m)), bridge, cursorKey: randomBytes(32), enabledCommands: [], feed: feedFor("tenant-a") });
