@@ -56,17 +56,22 @@ const FAMILIES = [
     notes: "Stage A Bridge feed/ACK (worker) and Stage B derived HQ outbox, ACKs, snapshots and partition/quarantine/gap status." },
   { family: "10.1.6 Finance reports", endpoints: ["reportGet", "resourceList"], reports: ["karryam.report.wallet_by_currency", "karryam.report.payment_reconciliation"], bridge: ["hq.finance.report"],
     notes: "Read-oriented HQ interface; the Bridge adapter uses the source's real POST method. Per-currency minor units, never summed across currencies, wallet movement never revenue." },
-  { family: "10.1.7 Support", endpoints: ["resourceList", "resourceGet", "operationSubmit", "reportGet"], reports: ["karryam.report.support_queue"], bridge: byPattern(/^support\./).concat(["hq.support.queue"]),
-    notes: "Cases, SOS queue, case events/evidence (classified), controlled native actions through governed operations with owner readback." },
+  { family: "10.1.7 Support", endpoints: ["resourceList", "resourceGet", "operationSubmit", "reportGet"], reports: ["karryam.report.support_queue"], bridge: byPattern(/^support\./).concat(["hq.support.queue"], byPattern(/^hq\.chats\./)),
+    notes: "Cases, SOS queue, case events/evidence (classified), controlled native actions through governed operations with owner readback. HQ support chats (case-bound lookup, transcript, single-use file link: RETRIEVAL; join, leave, legal hold: COMMAND) are granted by the support section." },
   { family: "10.1.8 Verification", endpoints: ["resourceList", "resourceGet", "operationSubmit", "reportGet"], reports: ["karryam.report.verification_pipeline"], bridge: byPattern(/^verification\./),
-    notes: "Cases, stages, findings; decisions only through the source's independent decision workflow; automated recommendations are never approvals." },
+    notes: "One inbox for every subject type: verification-cases (case index with origin fields), provider cases, documents and history, vendor cases, organization submissions, asset cases and the verification-outcomes collection, all Protocol 1.1 snapshot reads (the Bridge feed exports no verification-outcome events). Decisions (APPROVE, REJECT, REQUEST_MORE_INFO, SUSPEND) go through verification.command.submit (R3: every decision carries an HQ approval). Automated recommendations are never approvals." },
   { family: "10.1.9 Campaigns", endpoints: ["operationSubmit", "operationGet", "resourceGet", "reportGet"], reports: ["karryam.report.marketing_evidence"], bridge: ["hq.campaigns.submit", "hq.campaigns.readback", "hq.campaigns.cancel"],
     notes: "Campaign intents, readback and cancellation; consent rechecked by the source; LOGGED_ONLY never reported as delivered. The HQ Marketing module remains the group-wide marketing application." },
+  { family: "10.1.9a Referral programme and campaigns", endpoints: ["resourceList", "resourceGet", "operationSubmit", "operationGet"], bridge: byPattern(/^referral\./),
+    notes: "Programmes, campaigns, campaign leaderboards and the referral ledger as Protocol 1.1 snapshot reads (no referral campaign events on the Bridge feed). Campaign drafts, terms, schedule, activation, pause, resume, end, cancel and budget increases are owner actions submitted through referral.command.submit on subject programmes/karryam; HQ Marketing (referral section, EDIT) runs them; referral.command.submit is R3, so every submission carries an HQ approval." },
   { family: "10.1.10 Privacy requests", endpoints: ["operationSubmit", "operationGet", "resourceGet"], bridge: ["hq.privacy.register", "hq.privacy.read", "hq.privacy.fulfilment"],
     notes: "Register, read, record fulfilment; fulfilled only on source-native confirmation; local erasure only after an owner-confirmed fulfilment and never under legal hold." },
   { family: "10.1.11 Exports", endpoints: ["operationSubmit", "operationGet"], bridge: ["hq.exports.create", "hq.exports.download", "hq.media.legacy-mapping"],
     notes: "Scoped export creation (R3: HQ approval); single-use, short-lived download through the source; download tokens never stored or returned in receipts." },
 ];
+
+FAMILIES.push({ family: "Retired Bridge-local approvals", endpoints: [], bridgeKinds: ["RETIRED"],
+  notes: "<domain>.command.approval.propose|decide and hq.approvals.propose|decide answer 410 approval_moved_to_hq at the Bridge. Approvals are decided in HQ and travel on the delegation as the approval claim (staff assertion hq_approval); these routes are never carried. The matching .read routes stay readable." });
 
 // Section 10.2: the 17 pinned HQ Bridge contracts (method + suffix verbatim).
 const SECTION_10_2 = [

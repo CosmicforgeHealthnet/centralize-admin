@@ -15,7 +15,7 @@ HQ never calls the bridge or any Karryam operational database. Karryam Admin nev
 - Private-only listener: Unix socket (default `/run/cosmicforge/karryam-admin.sock`, mode 0660), loopback TCP, or a private-IP TCP listener that **requires** TLS 1.3 mutual TLS with an allowlist of client certificate SHA-256 fingerprints. Wildcard and public addresses are refused.
 - All 12 Protocol v1 endpoints under `/internal/product-admin/v1`, mounted through the shared `createProductAdminHandler` kit (`packages/service-clients`): service authentication (cf-svc-v1 HMAC, durable nonce replay protection), delegated staff identity (`cf-product-delegation+jwt`, bound to method/path/body, ≤60 s, durable JTI replay protection), audit-before-execute (no audit, no access), envelope validation.
 - Signed product manifest (`product_id` exactly `karryam`) when an operator provisions an Ed25519 signer; otherwise `503 UNAVAILABLE MANIFEST_SIGNER_NOT_PROVISIONED`.
-- Pinned KarryGo bridge contract metadata (`src/bridge/contracts/karrygo-backoffice-v1.json`, KarryGo staging `a4adee68…`, 435 capabilities: 370 READ_ONLY / 52 AVAILABLE / 7 BLOCKED_DEPENDENCY / 6 DISABLED). Source-matrix `AVAILABLE` is artifact state, never runtime authorization.
+- Pinned KarryGo bridge contract metadata (`src/bridge/contracts/karrygo-backoffice-v1.json`, KarryGo staging `c6184fca…`, re-pinned 2026-12-05 after KG1 to KG3: 457 capabilities, 389 READ_ONLY / 55 AVAILABLE / 7 BLOCKED_DEPENDENCY / 6 DISABLED; 454 OpenAPI paths; 116/116 SHA256SUMS entries verified). Source-matrix `AVAILABLE` is artifact state, never runtime authorization. The pinned `StaffAssertion`/`StaffAssertionZones` schemas carry the optional `hq_approval` claim, and the claim this service emits validates against them (tests). The event adapters (`karrygo-event-adapters.v1.json`) are unchanged at this commit.
 - Read-only bridge capability discovery (ported from validated PR #36 code): pinned private IP, TLS 1.3 mTLS, HMAC v2, Ed25519 staff assertion with `request_digest`, one fixed path, 256 KiB cap, no redirects. Staff context requires recent MFA (≤300 s), at least one HQ KarryAm section and the bridge market/organization inside the delegated scope — all checked before any network call.
 - Dedicated database schema `karryam_admin`: append-only `integration_audit` (triggers + runtime role without UPDATE/DELETE/TRUNCATE), `request_nonces`, `operation_requests`, and the append-only `hq_approval_consumptions` (migration 005).
 
@@ -30,10 +30,10 @@ The product delegation from Product Integration Core carries two HQ claims (plan
 
 | HQ section | Karryam Admin modules |
 |---|---|
-| `verification` | verification, media |
-| `referral` | referral |
+| `verification` | verification, media (the verification inbox: case index, provider cases, documents, history, vendor cases, organization submissions, asset cases, outcomes; decisions through `verification.command.submit`) |
+| `referral` | referral (programmes, campaigns, campaign leaderboards and the referral ledger; campaign owner actions through `referral.command.submit`) |
 | `campaigns` | marketing (plus the HQ campaign submit/cancel commands) |
-| `support` | support, media |
+| `support` | support, media (plus the HQ support chat retrievals and commands `hq.chats.*`) |
 | `customers` | customer |
 | `finance` | wallet, finance |
 | `pricing` | pricing |
@@ -54,6 +54,8 @@ The Bridge staff assertion carries role `hq_staff` and the permissions of the ex
 
 and a source body's `approval_id` (sent by HQ as `""` or as the approval ID) is set to the HQ approval ID. There are no local approval commands and no high-risk certification gate; the Bridge and the owning service still give their own answer.
 
+**Retired Bridge-local approvals.** The Bridge answers `410 approval_moved_to_hq` for `<domain>.command.approval.propose|decide` (every owner domain) and `hq.approvals.propose|decide`. They stay in the pinned inventory as kind `RETIRED` (22 capabilities, exposure state `RETIRED`, blocker `APPROVAL_MOVED_TO_HQ`): no section grants them, `KARRYAM_ADMIN_ENABLED_COMMANDS` refuses them (and `*` never lists them), the manifest does not advertise them and the connector refuses to send them. The matching `.read` routes stay readable, so existing approvals remain visible.
+
 ## Endpoint behaviour
 
 | Endpoint | Behaviour today |
@@ -61,7 +63,7 @@ and a source body's `approval_id` (sent by HQ as `""` or as the approval ID) is 
 | `GET /health/live` (also `/internal/product-admin/v1/health/live`) | 200 process liveness only |
 | `GET /health/ready` | 200 `CONFIGURED` when the database answers, else 503; always `upstream_certified: false`; 503 `DISABLED` when disabled |
 | `GET /manifest` | Signed manifest, or 503 `MANIFEST_SIGNER_NOT_PROVISIONED` |
-| `GET /capabilities` | Catalog, pinned Bridge contract and registry summary, `modules`, `reports`, the 435-entry `capability_map`; `bridge_live` discovery with a `product.capabilities.read` delegation |
+| `GET /capabilities` | Catalog, pinned Bridge contract and registry summary, `modules`, `reports`, the 457-entry `capability_map`; `bridge_live` discovery with a `product.capabilities.read` delegation |
 | `GET /datasets` | `karryam.support_operations`, `karryam.verification_pipeline`, `karryam.marketing_campaigns`, `karryam.sync_health` (`NOT_CERTIFIED` unless listed in `KARRYAM_ADMIN_CERTIFIED_DATASETS`) |
 | `GET /datasets/{id}/snapshots` | 404 unknown; 503 `DATASET_NOT_CERTIFIED` / `EVENT_SOURCE_NOT_CERTIFIED`; else a consistent snapshot of the latest observations with `through_sequence` |
 | `GET /events`, `POST /events/ack` | Derived outbox pages (contiguous sequences) and monotonic HQ ACKs; 503 while the dataset is uncertified or the pipeline is off (never an empty success) |
@@ -72,7 +74,7 @@ and a source body's `approval_id` (sent by HQ as `""` or as the approval ID) is 
 
 ### Sections 6–8 (this service)
 
-- **Modules (Section 6).** 17 modules cover all 435 pinned Bridge capabilities
+- **Modules (Section 6).** 17 modules cover all 457 pinned Bridge capabilities
   (`src/modules/catalog.js`). Reads: Protocol 1.1 `GET /resources/{module read
   capability}/{Bridge collection}[/{id}]` — scoped, bounded (≤100, ≤31 days),
   purpose-bound, sealed continuation tokens, audited, sensitive-access logged.
@@ -91,6 +93,19 @@ and a source body's `approval_id` (sent by HQ as `""` or as the approval ID) is 
   served by `/events`, `/events/ack`, `/sync/status`, `/datasets/{id}/snapshots`
   from the derived outbox. Operator tools: `node scripts/pipeline-ops.js
   status | reconcile [--full-backfill] | release-hold --partition .. --resolution .. --operator ..`.
+
+### HQ verification inbox and referral campaigns (snapshot reads)
+
+HQ syncs both through Protocol 1.1 resource reads, not through a dataset:
+
+| HQ view | Read (`GET /resources/{module read}/{collection}[/{id}]`) |
+|---|---|
+| Verification inbox (one inbox, every subject type) | `karryam.verification.read` / `verification.resources.verification-cases` (case index with origin fields), `verification.resources.verification-outcomes`, plus `provider-cases`, `provider-case-documents`, `provider-case-history`, `vendor-cases`, `vendor-case-findings`, `organization-submissions`, `asset-capability-cases` (`.list` and `.detail`) |
+| Referral campaigns | `karryam.referral.read` / `referral.resources.programmes`, `referral.resources.campaigns`, `referral.resources.campaign-leaderboards` (`.list` and `.detail`) |
+
+Each list is scoped (market, organization, zone, tenant), windowed (`start`/`end` at most 31 days, by update time), bounded (`limit` at most 100) and paged with sealed continuation tokens. Decisions go through `POST /operations` with `karryam.verification.command.submit` (APPROVE, REJECT, REQUEST_MORE_INFO, SUSPEND on vendor cases, organization submissions and provider cases) and `karryam.referral.command.submit` (CREATE_CAMPAIGN_DRAFT, UPDATE_CAMPAIGN_DRAFT, PUBLISH_CAMPAIGN_TERMS, SCHEDULE/ACTIVATE/PAUSE/RESUME/END/CANCEL_CAMPAIGN, INCREASE_CAMPAIGN_BUDGET on subject `programmes/karryam`). Both submit capabilities are R3, so every submission carries an HQ approval (plan C2); the Bridge and the owner still apply their own per-action rules.
+
+There is deliberately no `karryam.verification_inbox` or `karryam.referral_campaigns` dataset yet. The Stage A pipeline only projects Bridge feed events, and KarryGo `shared/go/adminevents` (pinned in `karrygo-event-adapters.v1.json`) exports exactly three types: support cases, vendor verification cases and notification campaigns. Owner-resource snapshots always report coverage `CONTEXT_SCOPED_PARTIAL` and are limited to a 31-day update window, so gauges derived from them could never be `OBSERVED` under this service's truthfulness rule (missing data is never zero). A dataset becomes possible once KarryGo exports verification-case (all subjects) and referral-campaign events through `adminevents`; then add an adapter, a dataset definition in `src/sync/datasets.js` and a snapshot backfill in `src/sync/bridge-consumer.js`, following the support-case pattern.
 
 Evidence and blockers: [docs/product-admin/sections-6-8-implementation-report.md](../../docs/product-admin/sections-6-8-implementation-report.md).
 

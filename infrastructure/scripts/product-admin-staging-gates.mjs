@@ -112,9 +112,9 @@ export function evaluate(inp) {
   stagingGate(5, "Private Bridge", ["S3"], ok(inp.boundaryStatic), ["rehearsal:bridge-network-probe", "ci:connector-security (TLS 1.3 mTLS, pinned fingerprints)"], "Karryam Backoffice enrollment and attachment to cf-staging-karryam-bridge (S3); CF Meet Admin Bridge enrollment from cf-staging-cfmeet-bridge: same-host (default), CF Meet attaches its relay cfmeet-admin-bridge-hq-relay at 10.231.14.2:8460 on the internal network; tunnel (separate hosts), the operator-managed private tunnel to CF Meet's host (PA_CM_BRIDGE_ADDRESS:8460, RFC 1918; S1/S2 privileged step) (S3)");
   // 6. Capability discovery
   const audit = art.contract_audit;
-  // Every product audit that was produced must pass (Karryam: 435 capabilities; CF Meet: its pinned or DRAFT total).
+  // Every product audit that was produced must pass (Karryam: 457 capabilities; CF Meet: its pinned or DRAFT total).
   const audits = [audit, art.cfmeet_contract_audit].filter((a) => a !== undefined);
-  stagingGate(6, "Capability discovery", ["S3"], audit === undefined ? null : audits.every((a) => (a?.status ?? a?.result) === "PASS"), ["ci:product-admin-contract-audit (435 capabilities)", ...(art.cfmeet_contract_audit !== undefined ? ["ci:cfmeet-admin-contract-audit"] : [])], "Live discovery against the enrolled Bridge (S3)");
+  stagingGate(6, "Capability discovery", ["S3"], audit === undefined ? null : audits.every((a) => (a?.status ?? a?.result) === "PASS"), ["ci:product-admin-contract-audit (457 capabilities)", ...(art.cfmeet_contract_audit !== undefined ? ["ci:cfmeet-admin-contract-audit"] : [])], "Live discovery against the enrolled Bridge (S3)");
   // 7. Database migrations
   const drills = art.restore_drills;
   stagingGate(7, "Database migrations", ["S1"], drills === undefined && dbDisposable === null ? null : dbDisposable !== false && (drills === undefined || drills), ["ci:migrations + restore drills (disposable PostgreSQL)", "rehearsal:backup+migrate-apply"], "Staging backup, preview and approved migration (S1)");
