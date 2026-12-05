@@ -640,9 +640,9 @@ services_deploy() {
   status="$(docker inspect -f '{{.State.Status}}' "${MAIL_PROJECT}-mail-worker")"
   code="$(docker inspect -f '{{.State.ExitCode}}' "${MAIL_PROJECT}-mail-worker")"
   if [[ "$restart" == on-failure:5 ]]; then
-    if [[ "$status" == exited && "$code" == 0 ]] && docker logs "${MAIL_PROJECT}-mail-worker" 2>&1 | grep -q 'exiting without processing'; then
+    if [[ "$status" == exited && "$code" == 0 ]] && grep -q 'exiting without processing' < <(docker logs "${MAIL_PROJECT}-mail-worker" 2>&1); then
       pass "Mail worker deployed (image = $target app image); Mail is OFF so it exits 0 by design (restart: on-failure, no loop)"
-    elif [[ "$status" == running ]] && docker logs "${MAIL_PROJECT}-mail-worker" 2>&1 | grep -q '\[MailWorker\] idle:'; then
+    elif [[ "$status" == running ]] && grep -q '\[MailWorker\] idle:' < <(docker logs "${MAIL_PROJECT}-mail-worker" 2>&1); then
       pass "Mail worker deployed (image = $target app image); idle by configuration, processing nothing (restart: on-failure)"
     else
       fail "Mail worker: status $status exit $code (expected an idle or cleanly disabled worker)"; return 1
@@ -764,7 +764,7 @@ NODE
     fail "Karryam provisioning dry run failed (exit $rc): $(tail -2 "$run_dir/provision-dry-run.err" | tr '\n' ' ')"; bad=1
   fi
   # 5. Self-hosted storage and keys (canary object written and removed).
-  if docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' "$APP" | grep -q "$STORE_DIR"; then
+  if grep -q "$STORE_DIR" < <(docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' "$APP"); then
     storage_check || bad=1
   else
     info "self-hosted storage not set up on $target yet (run storage-setup)"

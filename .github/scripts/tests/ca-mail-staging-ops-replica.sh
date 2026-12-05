@@ -42,7 +42,7 @@ teardown() {
 setup() {
   teardown
   mkdir -p "$work/app/src/shared/config" "$work/app/prisma" /var/www/admin-server-staging
-  cp -r "$api/prisma/manual-migrations" "$work/app/prisma/"
+  cp -R "$api/prisma/manual-migrations" "$work/app/prisma/"
   cat > "$work/app/Dockerfile" <<'EOF'
 FROM node:22-alpine
 WORKDIR /app

@@ -74,7 +74,12 @@ deploy_can_read() { # file -> yes|no|no-user
   fi
 }
 
-has_acl() { command -v getfacl >/dev/null && getfacl -cp "$1" 2>/dev/null | grep -qvE '^(user|group|other)::|^$' && echo yes || echo no; }
+has_acl() {
+  # Capture first, then test: grep -q on a pipe races with pipefail (SC2337).
+  local acl
+  command -v getfacl >/dev/null && acl="$(getfacl -cp "$1" 2>/dev/null)" \
+    && grep -qvE '^(user|group|other)::|^$' <<<"$acl" && echo yes || echo no
+}
 
 env_files() { # dir -> env-like files directly in it (never recursing)
   find "$1" -maxdepth 1 -type f \( -name '.env' -o -name '.env.*' -o -name '*.env' \) ! -name '.env.example' 2>/dev/null | sort
@@ -116,7 +121,7 @@ host_audit() {
     [[ "$(deploy_can_read "$STAGING_DIR/.env")" == yes ]] && pass 'the staging deploy account can read the staging .env (needed by staging deploys)' \
       || fail 'the staging deploy account cannot read the staging .env: staging deploys fail (run staging-env-access)'
   fi
-  if id -nG "$DEPLOY_USER" 2>/dev/null | tr ' ' '\n' | grep -qx docker; then
+  if grep -qx docker < <(id -nG "$DEPLOY_USER" 2>/dev/null | tr ' ' '\n'); then
     info "RESIDUAL: $DEPLOY_USER is in the docker group, which can inspect any container's environment (root-equivalent). Removing it requires replacing the staging deploy with a root-owned, command-restricted deploy entry point."
   fi
 }
