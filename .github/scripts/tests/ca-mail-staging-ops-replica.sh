@@ -125,11 +125,12 @@ EOF
     --env-file /var/www/admin-server-staging/.env ghcr.io/cosmicforgehealthnet/admin-backend:staging-mail-replica >/dev/null
   docker run -d --name cosmicforge-db --label ca.replica=1 -e POSTGRES_PASSWORD=rtc postgres:16-alpine >/dev/null
   mkdir -p "$work/bundle"
-  cp "$ops" "$work/bundle/"; cp "$repo/infrastructure/mail/clamav/clamd.conf" "$repo/infrastructure/mail/clamav/freshclam.conf" "$work/bundle/"
+  cp "$ops" "$repo/.github/scripts/ca-manual-migration-window.py" "$api/prisma/manual-migrations/manifest.json" "$work/bundle/"; cp "$repo/infrastructure/mail/clamav/clamd.conf" "$repo/infrastructure/mail/clamav/freshclam.conf" "$work/bundle/"
   sleep 3
 }
 
-run_ops() { bash "$work/bundle/ca-mail-staging-ops.sh" "$@" < /dev/null 2>&1 | tee "$work/last.log" | sed 's/^/    | /'; return "${PIPESTATUS[0]}"; }
+# The replica schema is the one just before order 27; it exercises the 27-37 window.
+run_ops() { CA_MIGRATE_THROUGH=37 bash "$work/bundle/ca-mail-staging-ops.sh" "$@" < /dev/null 2>&1 | tee "$work/last.log" | sed 's/^/    | /'; return "${PIPESTATUS[0]}"; }
 ledger() { psqlc cosmicforge_admin -c "SELECT count(*) FROM social_manual_migrations"; }
 started() { docker inspect -f '{{.State.StartedAt}}' "$1"; }
 
@@ -140,7 +141,7 @@ run() {
   log 'M1 read-only preflight'
   run_ops --migrate-preflight
   check 'preflight: files present with pinned checksums' grep -q 'all 11 migration files (27-37) present' "$work/last.log"
-  check 'preflight: no collisions on the pre-Mail schema' grep -q 'none of the .* tables/types created by 27-37 exist yet' "$work/last.log"
+  check 'preflight: no collisions on the pre-Mail schema' grep -q 'none of the .* tables/types created by pending orders 27+ exist yet' "$work/last.log"
   check 'preflight changed nothing' test "$(ledger)" = 0
 
   log 'M2 a tampered migration file in the image is refused before any change'
@@ -161,7 +162,7 @@ run() {
   local app0; app0="$(docker inspect -f '{{.Id}}' admin-server-staging-app-1)"
   run_ops --migrate-apply
   check 'backup restore check passed' grep -q 'fresh backup .* restored and row counts matched' "$work/last.log"
-  check 'rehearsal passed before the real apply' grep -q 'rehearsal: 27-37 applied to the restored copy' "$work/last.log"
+  check 'rehearsal passed before the real apply' grep -q 'rehearsal: orders 27-37 applied to the restored copy' "$work/last.log"
   check 'ledger has 11 rows with manifest checksums' test "$(psqlc cosmicforge_admin -c "SELECT count(*) FROM social_manual_migrations WHERE sha256 ~ '^[0-9a-f]{64}$'")" = 11
   check 'Mail tables exist' test "$(psqlc cosmicforge_admin -c "SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'mail\_%'")" -gt 30
   check 'existing admin users kept' test "$(psqlc cosmicforge_admin -c 'SELECT count(*) FROM admin_users')" = "$users0"

@@ -4,7 +4,11 @@ name: CA Mail staging operations (manual)
 # on the Contabo VPS, for CA staging (default) or production (target input):
 #   migrate-preflight / services-preflight / storage-check / staging-checks   read-only
 #   migrate-apply      backup + restore check, rehearsal on the restored copy,
-#                      then Mail migrations 27-37 on cosmicforge_admin
+#                      then the pending manual migrations of the window on
+#                      cosmicforge_admin. Window = manifest orders 27..N of
+#                      this commit's manifest.json (27-37 pinned); N =
+#                      migrate_through, default the last order on staging and
+#                      37 on production. migrate-preflight previews it.
 #   services-deploy    ClamAV (private, no ports) + one Mail worker
 #   storage-setup      self-hosted Mail storage + keys (no AWS): store volume,
 #                      server-generated keyring file (read-only mount), recovery
@@ -35,6 +39,10 @@ on:
     branches: [staging]
     paths:
       - .github/workflows/ca-mail-staging-ops.yml
+      - .github/scripts/ca-mail-staging-ops.sh
+      - .github/scripts/ca-manual-migration-window.py
+      - .github/scripts/tests/ca-manual-migration-window-test.sh
+      - services/central-admin-api/prisma/manual-migrations/manifest.json
   workflow_dispatch:
     inputs:
       operation:
@@ -47,6 +55,10 @@ on:
         type: choice
         options: [staging, production]
         default: staging
+      migrate_through:
+        description: "migrate-preflight/apply: last manifest order to include (blank = last on staging, 37 on production)"
+        required: false
+        default: ''
       confirm:
         description: "Mutating: APPLY_STAGING_MAIL_CHANGES; production services/storage: APPLY_PRODUCTION_MAIL_CHANGES; production migrate-apply: APPLY_PRODUCTION_MAIL_MIGRATIONS; secure-production-env: SECURE_PRODUCTION_ENV; production nginx-upload-apply/rollback: APPLY_PRODUCTION_NGINX_UPLOAD_LIMITS; one-time staging capability: INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY"
         required: false
@@ -71,6 +83,8 @@ jobs:
           persist-credentials: false
       - run: |
           bash -n .github/scripts/ca-mail-staging-ops.sh
+          python3 -I .github/scripts/ca-manual-migration-window.py services/central-admin-api/prisma/manual-migrations/manifest.json staging
+          bash .github/scripts/tests/ca-manual-migration-window-test.sh
           bash -n infrastructure/product-admin/release/install-staging-capability.sh
           sha256sum .github/scripts/ca-mail-staging-ops.sh infrastructure/product-admin/release/install-staging-capability.sh
 
@@ -90,8 +104,12 @@ jobs:
           OP: ${{ inputs.operation }}
           TARGET: ${{ inputs.target }}
           CONFIRM: ${{ inputs.confirm }}
+          THROUGH: ${{ inputs.migrate_through }}
         run: |
           set -euo pipefail
+          if [[ -n "$THROUGH" ]]; then
+            [[ "$THROUGH" =~ ^[0-9]{1,4}$ && ( "$OP" == migrate-preflight || "$OP" == migrate-apply ) ]] || { echo 'migrate_through must be a manifest order and applies to migrate-preflight/migrate-apply only. Nothing was started.'; exit 1; }
+          fi
           if [[ "$OP" == install-product-admin-staging-capability ]]; then
             [[ "$TARGET" == staging && "$GITHUB_REF" == refs/heads/staging && "$CONFIRM" == INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY ]] || { echo "One-time capability install requires staging and confirm=INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY. Nothing changed."; exit 1; }
             exit 0
@@ -169,7 +187,7 @@ jobs:
             f="infrastructure/mail/recovery/$t.pub"
             if [[ -f "$f" ]]; then cp "$f" "$staged/recovery-$t.pub"; fi
           done
-          tar -czf "$bundle" -C .github/scripts ca-mail-staging-ops.sh ca-host-ops.sh ca-mail-env-install.sh ca-mail-diagnose.js ca-marketing-access-diagnose.js -C "$GITHUB_WORKSPACE/infrastructure/mail/nginx" ca-mail-upload-limits.conf.tpl -C "$GITHUB_WORKSPACE/infrastructure/mail/clamav" clamd.conf freshclam.conf -C "$staged" .
+          tar -czf "$bundle" -C .github/scripts ca-mail-staging-ops.sh ca-manual-migration-window.py ca-host-ops.sh ca-mail-env-install.sh ca-mail-diagnose.js ca-marketing-access-diagnose.js -C "$GITHUB_WORKSPACE/services/central-admin-api/prisma/manual-migrations" manifest.json -C "$GITHUB_WORKSPACE/infrastructure/mail/nginx" ca-mail-upload-limits.conf.tpl -C "$GITHUB_WORKSPACE/infrastructure/mail/clamav" clamd.conf freshclam.conf -C "$staged" .
           sha="$(sha256sum "$bundle" | cut -d' ' -f1)"
           echo "BUNDLE_SHA256=$sha" >> "$GITHUB_ENV"
           d="\$HOME/.ca-mail-staging/$sha"
@@ -205,9 +223,11 @@ jobs:
         env:
           OP: ${{ inputs.operation }}
           TARGET: ${{ inputs.target }}
+          THROUGH: ${{ inputs.migrate_through }}
           SSHPASS: ${{ secrets.PROD_PASSWORD }}
         run: |
           set -euo pipefail
+          [[ -z "$THROUGH" || "$THROUGH" =~ ^[0-9]{1,4}$ ]]
           ssh="$RUNNER_TEMP/ssh"
           d="\$HOME/.ca-mail-staging/$BUNDLE_SHA256"
           run="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -217,7 +237,7 @@ jobs:
             *) cmd="bash $d/ca-mail-staging-ops.sh --$OP"
                if [[ "$TARGET" == production ]]; then cmd="$cmd --target=production"; fi ;;
           esac
-          "$ssh" "cd $d && setsid nohup bash -c 'CA_MAIL_BUNDLE_DIR=$d $cmd > $d/run-$run.out 2>&1; echo \$? > $d/run-$run.rc' < /dev/null > /dev/null 2>&1 & echo started"
+          "$ssh" "cd $d && setsid nohup bash -c 'CA_MAIL_BUNDLE_DIR=$d CA_MIGRATE_THROUGH=$THROUGH $cmd > $d/run-$run.out 2>&1; echo \$? > $d/run-$run.rc' < /dev/null > /dev/null 2>&1 & echo started"
           shown=0; : > run.out
           for _ in $(seq 1 250); do
             sleep 10
