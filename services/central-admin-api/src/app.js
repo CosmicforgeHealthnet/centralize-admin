@@ -90,6 +90,7 @@ function loadRoutes() {
     hrmRoutes: require("./modules/hrm").router,
     productGateway: require("./modules/product-gateway"),
     productActionRequests: require("./modules/product-action-requests"),
+    karryamReferralCampaigns: require("./modules/marketing/karryam-referral"),
   };
 }
 
@@ -248,6 +249,12 @@ app.use(
   app.use("/api/analytics", routes.analyticsRouter);
   app.use("/api/admin-settings", routes.adminSettingsRoutes);
   app.use("/api/healthnet", routes.healthnetRoutes);
+  // HQ product action requests (approvals for governed product commands) and
+  // Marketing's Karryam referral campaigns, which push through them. The
+  // campaigns router is mounted before /api/marketing so its own section
+  // checks (karryam/referral) decide access.
+  const productActionRequests = routes.productActionRequests.createProductActionRequests({ picClient: productGateway.picClient });
+  app.use("/api/marketing/karryam/referral-campaigns", routes.karryamReferralCampaigns.createKarryamReferralCampaigns({ picClient: productGateway.picClient, actionRequests: productActionRequests.service, env }).router);
   app.use("/api/marketing", routes.marketingRoutes);
   app.use("/api/v1/marketing/social", routes.socialOperationsRoutes);
   app.use(
@@ -260,9 +267,9 @@ app.use(
     routes.advertisingExecutionRoutes,
   );
   app.use("/api/hrm", routes.hrmRoutes);
-  // HQ product action requests (approvals for governed product commands);
-  // mounted before /api/products so the gateway allowlist stays untouched.
-  app.use("/api/product-action-requests", routes.productActionRequests.createProductActionRequests({ picClient: productGateway.picClient }).router);
+  // HQ product action requests: mounted before /api/products so the gateway
+  // allowlist stays untouched.
+  app.use("/api/product-action-requests", productActionRequests.router);
   app.use("/api/products", productGateway.productsRouter);
   app.use("/api/admin/product-integrations", productGateway.adminRouter);
   app.use("/api/admin/product-integration-grants", productGateway.adminRouter);
