@@ -91,6 +91,7 @@ working variable was renamed.
 | `PRODUCT_ADMIN_SYNC_WORKER_ENABLED` | `PIC_SYNC_ENABLED` (+ `PIC_SYNC_INTERVAL_SECONDS` 5–3600, `PIC_SYNC_LEASE_SECONDS` 5–600, `PIC_WORKER_ID`) | PIC | default false |
 | `PRODUCT_ADMIN_DEFAULT_TIMEOUT_MS` | fixed constants (PIC→Product Admin 4 s; API→PIC gateway timeout) | code | deliberately not configurable: no unsafe value possible |
 | — | `PIC_ENDPOINTS_FILE`, `PIC_HQ_DELEGATION_KEYS_FILE` | PIC | endpoints bound to product + environment |
+| — | `PIC_HQ_GOVERNED_PRODUCTS` | PIC | staging `karryam`: Karryam commands need the HQ sections claim (and an HQ approval for R3/R4) |
 
 **Karryam Admin** — every spec variable exists with the same name:
 `KARRYAM_ADMIN_ENABLED`, `KARRYAM_ADMIN_DATABASE_URL`, `KARRYAM_BRIDGE_ORIGIN`,
