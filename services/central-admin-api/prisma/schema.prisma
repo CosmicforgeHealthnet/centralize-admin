@@ -140,6 +140,11 @@ enum AuditAction {
   PRODUCT_ACTION_REQUEST_EXECUTED
   PRODUCT_ACTION_REQUEST_EXECUTION_FAILED
   PRODUCT_OPERATION_SUBMITTED
+  VERIFICATION_INBOX_SYNCED
+  VERIFICATION_CASE_DECISION_REQUESTED
+  VERIFICATION_CASE_DECISION_SUBMITTED
+  VERIFICATION_CASE_DECISION_FAILED
+  VERIFICATION_CASE_DECISION_READBACK
 }
 
 enum ProjectStatus {
@@ -5956,4 +5961,73 @@ model ProductActionRequest {
   @@index([productId, status, createdAt], map: "IDX_product_action_requests_product_status")
   @@index([requesterId, createdAt], map: "IDX_product_action_requests_requester")
   @@map("product_action_requests")
+}
+
+// HQ verification inbox (Karryam admin-bridge build plan C6, Wave 2 HQ3;
+// manual migration 20261206_hq_verification_inbox.sql). Product cases are an
+// observed mirror written only from product reads; decisions record the
+// command HQ sent and are confirmed only by a later observation.
+model HqVerificationCase {
+  id                String                   @id @default(uuid()) @db.Uuid
+  productId         String                   @map("product_id") @db.VarChar(32)
+  caseKind          String                   @map("case_kind") @db.VarChar(64)
+  caseReference     String                   @map("case_reference") @db.VarChar(128)
+  sourceService     String                   @map("source_service") @db.VarChar(128)
+  subjectType       String                   @map("subject_type") @db.VarChar(64)
+  subjectId         String?                  @map("subject_id") @db.VarChar(128)
+  organizationId    String?                  @map("organization_id") @db.VarChar(128)
+  status            String                   @db.VarChar(64)
+  sourceVersion     Int?                     @map("source_version")
+  reasonCode        String?                  @map("reason_code") @db.VarChar(128)
+  scopeMarket       String                   @map("scope_market") @db.VarChar(64)
+  scopeOrganization String                   @map("scope_organization") @db.VarChar(64)
+  scopeZone         String?                  @map("scope_zone") @db.VarChar(64)
+  scopeTenant       String?                  @map("scope_tenant") @db.VarChar(64)
+  documentRefs      Json                     @default("[]") @map("document_refs")
+  snapshotEtag      String?                  @map("snapshot_etag") @db.VarChar(64)
+  observedVia       String                   @map("observed_via") @db.VarChar(160)
+  sourceCreatedAt   DateTime?                @map("source_created_at") @db.Timestamptz(6)
+  sourceUpdatedAt   DateTime?                @map("source_updated_at") @db.Timestamptz(6)
+  firstObservedAt   DateTime                 @map("first_observed_at") @db.Timestamptz(6)
+  lastObservedAt    DateTime                 @map("last_observed_at") @db.Timestamptz(6)
+  rowVersion        Int                      @default(1) @map("row_version")
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  decisions         HqVerificationDecision[]
+
+  @@unique([productId, caseKind, caseReference], map: "UQ_hq_verification_cases_source")
+  @@index([productId, status, lastObservedAt], map: "IDX_hq_verification_cases_queue")
+  @@index([sourceService, subjectType], map: "IDX_hq_verification_cases_origin")
+  @@map("hq_verification_cases")
+}
+
+model HqVerificationDecision {
+  id                String             @id @default(uuid()) @db.Uuid
+  caseId            String             @map("case_id") @db.Uuid
+  productId         String             @map("product_id") @db.VarChar(32)
+  action            String             @db.VarChar(32)
+  reasonCode        String             @map("reason_code") @db.VarChar(64)
+  note              String             @db.VarChar(1000)
+  mode              String             @db.VarChar(16)
+  status            String             @db.VarChar(24)
+  expectedVersion   Int                @map("expected_version")
+  capabilityId      String             @map("capability_id") @db.VarChar(128)
+  commandId         String             @unique(map: "UQ_hq_verification_decisions_command") @map("command_id") @db.Uuid
+  commandDigest     String             @map("command_digest") @db.VarChar(71)
+  actionRequestId   String?            @map("action_request_id") @db.Uuid
+  requesterId       String             @map("requester_id") @db.VarChar(64)
+  operationId       String?            @map("operation_id") @db.VarChar(128)
+  productHttpStatus Int?               @map("product_http_status")
+  productStatus     String?            @map("product_status") @db.VarChar(64)
+  failureReason     String?            @map("failure_reason") @db.VarChar(128)
+  submittedAt       DateTime?          @map("submitted_at") @db.Timestamptz(6)
+  confirmedStatus   String?            @map("confirmed_status") @db.VarChar(64)
+  confirmedVersion  Int?               @map("confirmed_version")
+  confirmedAt       DateTime?          @map("confirmed_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  verificationCase  HqVerificationCase @relation(fields: [caseId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "FK_hq_verification_decisions_case")
+
+  @@index([caseId, createdAt], map: "IDX_hq_verification_decisions_case")
+  @@map("hq_verification_decisions")
 }

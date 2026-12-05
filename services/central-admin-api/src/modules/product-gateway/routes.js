@@ -279,6 +279,22 @@ function createProductGateway(deps = {}) {
     governanceFor,
     commandRequirement: async (req, productId, capabilityId) => invoke(req, { method: "GET", target: `${PIC_BASE}/products/${productId}/command-requirements/${encodeURIComponent(capabilityId)}`, extraClaims: await governanceFor(req, productId) }),
     submitOperation: (req, productId, command, extraClaims) => invoke(req, { method: "POST", target: `${PIC_BASE}/products/${productId}/operations`, body: Buffer.from(JSON.stringify(command)), extraClaims }),
+    // Scoped resource list read (same allowlisted query keys and value
+    // patterns as the browser route) for HQ modules that mirror product
+    // records, such as the verification inbox.
+    // resourceId given: the detail read of one record.
+    readResource: async (req, productId, capabilityId, collectionId, query = {}, resourceId = null) => {
+      const opaque = new RegExp(`^${OPAQUE}$`);
+      if (!new RegExp(`^${PRODUCT}$`).test(String(productId)) || !opaque.test(String(capabilityId)) || !opaque.test(String(collectionId)) || (resourceId !== null && !opaque.test(String(resourceId)))) throw fail(400, "INVALID_QUERY", "Invalid product query");
+      const qs = checkedQuery(Object.entries(query).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, Number.isInteger(v) ? String(v) : v]), RESOURCE_QUERY_KEYS);
+      const path = `${PIC_BASE}/products/${productId}/resources/${capabilityId}/${collectionId}${resourceId === null ? "" : "/" + resourceId}${qs}`;
+      return invoke(req, { method: "GET", target: path, extraClaims: await governanceFor(req, productId) });
+    },
+    // Authoritative readback of one submitted operation.
+    readOperation: async (req, productId, operationId) => {
+      if (!new RegExp(`^${PRODUCT}$`).test(String(productId)) || !new RegExp(`^${OPAQUE}$`).test(String(operationId))) throw fail(400, "INVALID_QUERY", "Invalid product query");
+      return invoke(req, { method: "GET", target: `${PIC_BASE}/products/${productId}/operations/${operationId}`, extraClaims: await governanceFor(req, productId) });
+    },
   };
 
   return { productsRouter, adminRouter, config, picClient };
