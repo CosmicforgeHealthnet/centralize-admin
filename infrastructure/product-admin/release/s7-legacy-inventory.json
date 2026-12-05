@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "description": "Section 12.4 S7: inventory of the legacy Central Admin karrygo/dispatch router (direct Karryam operational database access through dispatchPrisma) mapped to the approved path HQ -> PIC -> Karryam Admin -> Bridge. Verified by infrastructure/scripts/tests/product-admin-s7-legacy.test.mjs against the router source and the pinned 435-capability registry.",
+  "description": "Section 12.4 S7: inventory of the legacy Central Admin karrygo/dispatch router (direct Karryam operational database access through dispatchPrisma) mapped to the approved path HQ -> PIC -> Karryam Admin -> Bridge. The router was never mounted and was removed in HQ3 (2026-12-06) together with dispatchPrisma, the dispatch Prisma schema/client and DISPATCH_DATABASE_URL; this inventory is kept as the record of what replaced each route. Verified by infrastructure/scripts/tests/product-admin-s7-legacy.test.mjs against the pinned capability registry.",
   "legacy_module": "services/central-admin-api/src/modules/karrygo/dispatch",
-  "legacy_mount": "NOT_MOUNTED",
-  "legacy_mount_note": "src/app.js does not mount this router (verified by tests/product-gateway.test.js), so it serves no traffic. Cutover therefore means: never re-mount it, prove parity of the replacement reads/commands in staging, then remove the module, the dispatch Prisma client and DISPATCH_DATABASE_URL after owner approval.",
+  "legacy_mount": "REMOVED",
+  "legacy_mount_note": "Removed (Karryam admin-bridge build plan HQ3): the module never served traffic (src/app.js never mounted it). Karryam verification is decided in the HQ verification inbox (/api/verification/inbox) through Product Integration Core, the Karryam Admin and the Bridge; HQ holds no Karryam database credential.",
   "legacy_permissions": "authenticate + requireTier(ADMIN) + requireSection(operations, dispatch, VIEW|EDIT)",
   "replacement_permissions": "HQ product grant for product_id=karryam (resource.read / command.submit), dataset/scope containment, recent MFA; writes are R3 two-person (Section 11) - stricter than legacy by design",
   "routes": [
