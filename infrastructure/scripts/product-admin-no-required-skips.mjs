@@ -12,13 +12,15 @@
 //
 // Default required patterns (file basename): -postgres\.test\.js$,
 // ^section11, ^connector-security, ^api-security-postgres,
-// ^high-risk-operations, ^identity-gate.
+// ^high-risk-operations, ^hq-approval, ^identity-gate. (^hq-approval keeps
+// Karryam's HQ-approval command suite required now that it replaced the local
+// high-risk-operations suite.)
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const DEFAULT_REQUIRED = ["-postgres\\.test\\.js$", "^section11", "^connector-security", "^api-security-postgres", "^high-risk-operations", "^identity-gate"];
+export const DEFAULT_REQUIRED = ["-postgres\\.test\\.js$", "^section11", "^connector-security", "^api-security-postgres", "^high-risk-operations", "^hq-approval", "^identity-gate"];
 
 function basenameOf(file) {
   if (!file) return null;

@@ -89,6 +89,8 @@ test("required suites: skips, todos, failures, cancellations and missing files f
   assert.ok(r.problems.some((p) => p.includes("is TODO")));
   assert.ok(r.problems.some((p) => p.includes("CANCELLED")));
   assert.ok(r.problems.some((p) => p.startsWith("high-risk-operations.test.js: required suite DID NOT RUN")));
+  const hq = evaluateJsonl([ev("test:pass", "hq-approval-operations.test.js", "skipped", { skip: "openssl unavailable" })], { requiredFiles: ["hq-approval-operations.test.js"] });
+  assert.ok(hq.problems.some((p) => p.includes("hq-approval-operations.test.js") && p.includes("SKIPPED")), "Karryam HQ approval suite is required");
   assert.ok(r.problems.some((p) => p.startsWith("section11.test.js: required suite executed no tests")));
   assert.equal(r.problems.some((p) => p.includes("unit.test.js")), false, "non-required suites may skip");
   assert.equal(evaluateJsonl(parseJsonl(JSON.stringify(ev("test:pass", "b-postgres.test.js", "fine")) + "\n"), { requiredFiles: ["b-postgres.test.js"] }).status, "PASS");

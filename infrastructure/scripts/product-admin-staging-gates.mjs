@@ -129,7 +129,7 @@ export function evaluate(inp) {
   // 10. Authorized resource reads
   stagingGate(10, "Authorized resource reads", ["S5"], j([1, 2]), ["ci:journeys J1-J2", "ci:api-security-postgres"], "Dataset certification and scoped staff grants on staging (S5)");
   // 11. Governed commands
-  stagingGate(11, "Governed commands", ["S6"], j([9, 10]), ["ci:journeys J9-J10", "ci:high-risk-operations", "ci:section11-postgres"], "Source owner approval per command family (S6); none enabled today");
+  stagingGate(11, "Governed commands", ["S6"], j([9, 10]), ["ci:journeys J9-J10", "ci:hq-approval-operations (Karryam, HQ approvals)", "ci:hq-approvals-postgres (Karryam)", "ci:high-risk-operations (CF Meet)", "ci:section11-postgres (CF Meet)"], "Source owner approval per command family (S6); none enabled today");
   // 12. Observability and emergency recovery
   stagingGate(12, "Observability and emergency recovery", ["S2"], ok(inp.rehearsal === undefined ? null : inp.rehearsal), ["rehearsal:deploy/rollback/disable/backup", "ci:promtool alert rules", "ci:journey J11 (revocation)"], "Deployed services with monitoring scrape and a staging restore drill");
   // 13. Existing platform compatibility
