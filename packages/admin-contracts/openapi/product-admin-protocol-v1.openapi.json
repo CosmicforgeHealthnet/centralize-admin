@@ -1834,6 +1834,15 @@
               "object",
               "null"
             ]
+          },
+          "approval_actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+            },
+            "maxItems": 256,
+            "uniqueItems": true
           }
         },
         "required": [
@@ -2385,6 +2394,15 @@
                     "object",
                     "null"
                   ]
+                },
+                "approval_actions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+                  },
+                  "maxItems": 256,
+                  "uniqueItems": true
                 }
               },
               "required": [
@@ -2969,6 +2987,15 @@
                         "object",
                         "null"
                       ]
+                    },
+                    "approval_actions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+                      },
+                      "maxItems": 256,
+                      "uniqueItems": true
                     }
                   },
                   "required": [

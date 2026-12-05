@@ -112,6 +112,16 @@ test("a known breaking change plus an unknown change reports both", () => {
   assert.deepEqual(unclassified(result), ["datasets.synthetic.daily_activity.unreviewed_extension"]);
 });
 
+test("adding, changing or removing per-action approval_actions is a breaking authorization change", () => {
+  const withActions = (actions) => { const m = base(); m.capabilities[1].requires_independent_approval = false; if (actions) m.capabilities[1].approval_actions = actions; return m; };
+  for (const [from, to] of [[null, ["APPROVE"]], [["APPROVE"], ["APPROVE", "SUSPEND"]], [["APPROVE"], null]]) {
+    const result = C.compareCatalogs(withActions(from), withActions(to));
+    assert.ok(kinds(result).includes("CAPABILITY_AUTHORIZATION_CHANGED"), JSON.stringify([from, to]));
+    assertRefused(result, "approval_actions " + JSON.stringify([from, to]));
+  }
+  assert.equal(C.compareCatalogs(withActions(["APPROVE"]), withActions(["APPROVE"])).changes.length, 0);
+});
+
 test("capability MFA and independent-approval changes are breaking in either direction, alone or mixed", () => {
   for (const flag of ["requires_recent_mfa", "requires_independent_approval"]) {
     for (const index of [0, 1]) {

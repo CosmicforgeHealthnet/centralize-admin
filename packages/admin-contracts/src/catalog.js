@@ -65,6 +65,10 @@ function catalogErrors(manifest) {
       } catch { errors.push("COMMAND_SCHEMA_INVALID:" + cap.id); }
     }
     for (const ds of cap.datasets) if (!datasetIds.has(ds)) errors.push("CAPABILITY_UNKNOWN_DATASET:" + cap.id);
+    if (cap.approval_actions !== undefined) {
+      if (cap.kind !== "COMMAND") errors.push("APPROVAL_ACTIONS_ON_NON_COMMAND:" + cap.id);
+      if (cap.requires_independent_approval !== false) errors.push("APPROVAL_ACTIONS_WITH_CAPABILITY_APPROVAL:" + cap.id);
+    }
   }
   for (const ds of datasets) {
     if (ds.schema_digest !== datasetSchemaDigest(ds)) errors.push("DATASET_SCHEMA_DIGEST_MISMATCH:" + ds.dataset_id);
@@ -144,4 +148,20 @@ function standardMetricObservationFamily({ family, datasetId, classification = "
   };
 }
 
-module.exports = { PROHIBITED_FIELD, prohibitedFieldErrors, standardMetricObservationFamily, datasetSchemaDigest, withSchemaDigest, catalogDigest, catalogErrors, findDataset, findMetric };
+// Whether one command needs an independent (HQ) approval under its
+// capability's declared rule (build plan C2):
+//  - approval_actions present: exactly when params.body.action is listed, or
+//    is missing / not a string (fails closed);
+//  - otherwise: requires_independent_approval, or risk R3/R4.
+const APPROVAL_RISKS = Object.freeze(["R3", "R4"]);
+function commandApprovalRequired(capability, command) {
+  if (!capability || typeof capability !== "object") return true;
+  if (Array.isArray(capability.approval_actions)) {
+    const body = command && command.params && typeof command.params === "object" ? command.params.body : undefined;
+    const action = body && typeof body === "object" && !Array.isArray(body) ? body.action : undefined;
+    return typeof action !== "string" || capability.approval_actions.includes(action);
+  }
+  return capability.requires_independent_approval === true || APPROVAL_RISKS.includes(capability.risk);
+}
+
+module.exports = { commandApprovalRequired, PROHIBITED_FIELD, prohibitedFieldErrors, standardMetricObservationFamily, datasetSchemaDigest, withSchemaDigest, catalogDigest, catalogErrors, findDataset, findMetric };

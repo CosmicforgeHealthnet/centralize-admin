@@ -25,6 +25,8 @@ const PATTERNS = Object.freeze({
   currency: "^[A-Z]{3}$",
   department: "^[a-z][a-z0-9-]{1,47}$",
   code: "^[A-Z][A-Z0-9_]{2,63}$",
+  // A product-native command action name (params.body.action).
+  actionName: "^[A-Z][A-Z0-9_]{0,63}$",
   unit: "^[a-z][a-z0-9_]{0,31}$",
   fieldName: "^[a-z][a-z0-9_]{0,63}$",
   partitionKey: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
