@@ -279,6 +279,15 @@ function createProductGateway(deps = {}) {
     governanceFor,
     commandRequirement: async (req, productId, capabilityId) => invoke(req, { method: "GET", target: `${PIC_BASE}/products/${productId}/command-requirements/${encodeURIComponent(capabilityId)}`, extraClaims: await governanceFor(req, productId) }),
     submitOperation: (req, productId, command, extraClaims) => invoke(req, { method: "POST", target: `${PIC_BASE}/products/${productId}/operations`, body: Buffer.from(JSON.stringify(command)), extraClaims }),
+    // One scoped resource read (list, or detail with id) as the signed-in
+    // staff member: same route shapes and query allowlist as /api/products.
+    readResource: async (req, productId, capabilityId, collectionId, id, query = {}) => {
+      const opaque = re(OPAQUE);
+      if (!re(PRODUCT).test(productId) || !opaque.test(capabilityId) || !opaque.test(collectionId) || (id !== null && id !== undefined && !opaque.test(id))) throw fail(400, "INVALID_QUERY", "Invalid product query");
+      const qs = checkedQuery(Object.entries(query), RESOURCE_QUERY_KEYS);
+      const target = `${PIC_BASE}/products/${productId}/resources/${capabilityId}/${collectionId}${id === null || id === undefined ? "" : "/" + id}${qs}`;
+      return invoke(req, { method: "GET", target, extraClaims: await governanceFor(req, productId) });
+    },
   };
 
   return { productsRouter, adminRouter, config, picClient };
