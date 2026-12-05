@@ -31,7 +31,7 @@ const MODES = Object.freeze({ VIEW: 1, EDIT: 2 });
 // The twelve HQ KarryAm sections (plan C1).
 const SECTIONS = Object.freeze(["verification", "referral", "campaigns", "support", "customers", "finance", "pricing", "operations", "providers", "vendors", "platform", "analytics"]);
 
-// Section -> modules. Every one of the 17 modules is covered by at least one
+// Section -> modules. Every one of the 19 modules is covered by at least one
 // section (tests enforce it); a module covered by several sections is
 // granted by any of them.
 const SECTION_MODULES = Object.freeze({
@@ -42,19 +42,36 @@ const SECTION_MODULES = Object.freeze({
   customers: Object.freeze(["customer"]),
   finance: Object.freeze(["wallet", "finance"]),
   pricing: Object.freeze(["pricing"]),
-  operations: Object.freeze(["taxi", "dispatch", "hauling", "fleet"]),
+  operations: Object.freeze(["taxi", "dispatch", "hauling", "fleet", "partner"]),
   providers: Object.freeze(["taxi", "dispatch", "hauling"]),
   vendors: Object.freeze(["vendor"]),
-  platform: Object.freeze(["platform", "governance"]),
+  platform: Object.freeze(["platform", "governance", "notification"]),
   analytics: Object.freeze(["analytics"]),
 });
 
-// Capability-level refinements inside the HQ-operations (governance) module:
-// HQ notification campaigns are Marketing's, so campaign submit/cancel are
-// also granted by the campaigns section; HQ support chats (lookup,
-// transcript, file link, join, leave, legal hold) are Customer Care's, so
-// they are also granted by the support section. Additive only.
+// Capability-level refinements (additive only; a capability is also granted
+// by every section of its module):
+//  - HQ notification campaigns are Marketing's (campaigns submit/cancel);
+//  - HQ support chats are Customer Care's (support);
+//  - notification templates, template catalogues and messages, and the
+//    notification owner commands (UPSERT/DISABLE/ENABLE_TEMPLATE,
+//    RESEND_MESSAGE) are also Marketing's (campaigns);
+//  - Fleet payroll runs and entries are Finance's (finance);
+//  - Fleet provider memberships and the Fleet owner commands (which carry
+//    SUSPEND/REINSTATE_MEMBERSHIP) are also Operations' providers section.
+// Read refinements apply to the collection read as well (requireCollectionView).
 const CAPABILITY_SECTIONS = Object.freeze({
+  ...Object.fromEntries([
+    "notification.resources.templates.list", "notification.resources.templates.detail",
+    "notification.resources.template-catalogues.list", "notification.resources.template-catalogues.detail",
+    "notification.resources.messages.list", "notification.resources.messages.detail",
+    "notification.command.submit", "notification.command.readback", "notification.command.history", "notification.command.approval.read",
+  ].map((id) => [id, Object.freeze(["campaigns"])])),
+  ...Object.fromEntries(["fleet.resources.payroll-runs.list", "fleet.resources.payroll-runs.detail", "fleet.resources.payroll-entries.list", "fleet.resources.payroll-entries.detail"].map((id) => [id, Object.freeze(["finance"])])),
+  ...Object.fromEntries([
+    "fleet.resources.provider-memberships.list", "fleet.resources.provider-memberships.detail",
+    "fleet.command.submit", "fleet.command.readback", "fleet.command.history", "fleet.command.approval.read",
+  ].map((id) => [id, Object.freeze(["providers"])])),
   "hq.campaigns.submit": Object.freeze(["campaigns"]),
   "hq.campaigns.cancel": Object.freeze(["campaigns"]),
   "hq.chats.find": Object.freeze(["support"]),
@@ -123,7 +140,7 @@ const READ_SECTIONS = (() => {
 })();
 
 function readSections(cap) {
-  return READ_SECTIONS.get(cap.id) || MODULE_SECTIONS[cap.module] || [];
+  return [...new Set([...(READ_SECTIONS.get(cap.id) || MODULE_SECTIONS[cap.module] || []), ...(CAPABILITY_SECTIONS[cap.id] || [])])];
 }
 
 // The complete set of Bridge permissions the staff member holds.
@@ -143,6 +160,13 @@ function requireModuleView(delegation, moduleId) {
   if (!holds(sectionGrants(delegation), MODULE_SECTIONS[moduleId] || [], "VIEW")) throw new SectionError("SECTION_NOT_GRANTED");
 }
 
+// A collection read through a module: the module's sections or a
+// capability-level refinement of that collection.
+function requireCollectionView(delegation, moduleId, cap) {
+  const sections = [...new Set([...(MODULE_SECTIONS[moduleId] || []), ...(CAPABILITY_SECTIONS[cap.id] || [])])];
+  if (!holds(sectionGrants(delegation), sections, "VIEW")) throw new SectionError("SECTION_NOT_GRANTED");
+}
+
 function requireCommand(delegation, cap) {
   if (!holds(sectionGrants(delegation), commandSections(cap), "EDIT")) throw new SectionError("SECTION_NOT_GRANTED");
 }
@@ -158,5 +182,5 @@ function holdsEdit(delegation, section) {
 
 module.exports = {
   HQ_ROLE, SECTIONS, SECTION_MODULES, MODULE_SECTIONS, CAPABILITY_SECTIONS, BASELINE_PERMISSIONS, SectionError,
-  sectionGrants, grantedPermissions, commandSections, readSections, requireModuleView, requireCommand, requireAnySection, holdsEdit,
+  sectionGrants, grantedPermissions, commandSections, readSections, requireModuleView, requireCollectionView, requireCommand, requireAnySection, holdsEdit,
 };

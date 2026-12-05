@@ -3,7 +3,7 @@
 //
 // Checks, without network access:
 //   1. Pinned Karryam Backoffice Bridge contract: source commit, artifact
-//      digests, exactly 457 unique capabilities, each with method, path, kind,
+//      digests, exactly 545 unique capabilities, each with method, path, kind,
 //      risk and module; totals agree with the pinned metadata; every schema
 //      compiles.
 //   2. With KARRYGO_CHECKOUT: artifact digests recomputed from the checkout,
@@ -41,7 +41,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const require = createRequire(import.meta.url);
-const EXPECTED_CAPABILITIES = 457;
+const EXPECTED_CAPABILITIES = 545;
 
 // Per-product Bridge contract profiles. Karryam stays exactly as before.
 export const PRODUCTS = Object.freeze({

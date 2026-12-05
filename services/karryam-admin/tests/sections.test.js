@@ -16,7 +16,7 @@ const { contracts } = require("../src/packages");
 const grant = (...pairs) => ({ sections: pairs.map(([s, m]) => ({ s, m })) });
 
 test("every module and every source capability is covered by at least one HQ section", () => {
-  assert.equal(MODULES.length, 17);
+  assert.equal(MODULES.length, 19);
   assert.equal(X.SECTIONS.length, 12);
   for (const m of MODULES) assert.ok(X.MODULE_SECTIONS[m.id].length >= 1, m.id);
   for (const s of X.SECTIONS) assert.ok(X.SECTION_MODULES[s].length >= 1, s);
@@ -176,4 +176,33 @@ test("the emitted staff assertion (with and without hq_approval, with and withou
   const jwt = S.staffAssertion({ privateKey, kid: "k", issuer: "i", audience: "a", staff: { ...base, hqApproval: a.claim }, method: "POST", uri: "/x", body: Buffer.from("{}"), permissions: ["p"], now: nowS });
   const claims = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url"));
   assert.equal(validate.StaffAssertion({ ...claims, hq_approval: { ...claims.hq_approval, section: "finance" } }).valid, false);
+});
+
+test("KarryGo 2612918d families belong to their HQ sections (plan C1)", () => {
+  const ids = (re) => R.CAPABILITIES.filter((c) => re.test(c.id) && c.kind !== "RETIRED" && c.kind !== "SYNC");
+  const sectionsOf = (cap) => (cap.kind === "READ" ? X.readSections(cap) : X.commandSections(cap));
+  const expect = (re, mustInclude, count) => {
+    const caps = ids(re);
+    if (count !== undefined) assert.equal(caps.length, count, String(re));
+    assert.ok(caps.length > 0, String(re));
+    for (const cap of caps) for (const s of mustInclude) assert.ok(sectionsOf(cap).includes(s), cap.id + " -> " + s);
+  };
+  expect(/^wallet\.resources\.(?:wallet-holders|wallet-entries|wallet-adjustments|transaction-pins|commerce-allocation-settlements)\./, ["finance"], 10);
+  expect(/^support\.resources\.help-/, ["support"], 6);
+  expect(/^notification\./, ["platform"]);
+  expect(/^notification\.resources\.(?:templates|template-catalogues|messages)\.|^notification\.command\.(?:submit|readback|history)$/, ["campaigns"]);
+  assert.equal(X.readSections(R.capability("notification.resources.devices.list")).includes("campaigns"), false, "devices stay with Development");
+  expect(/^dispatch\.resources\.rider-/, ["providers", "operations"], 6);
+  expect(/^(?:dispatch|taxi|hauling)\.resources\.booking-cancellations\./, ["operations"], 6);
+  expect(/^fleet\.resources\.payroll-/, ["finance", "operations"], 4);
+  expect(/^fleet\.resources\.provider-memberships\.|^fleet\.command\.submit$/, ["providers"]);
+  expect(/^vendor\.resources\.(?:staff-members|staff-role-assignments|staff-roles|onboarding-profiles)\./, ["vendors"], 8);
+  expect(/^partner\./, ["operations"]);
+  expect(/^pricing\.(?:geography|quotes?|shadow)\./, ["pricing"], 18);
+  expect(/^referral\.resources\.campaign-(?:performance|leaderboard-pages)\./, ["referral"], 4);
+  // Finance VIEW reads Fleet payroll (through the fleet module) without any fleet module section.
+  assert.doesNotThrow(() => X.requireCollectionView(grant(["finance", "VIEW"]), "fleet", R.capability("fleet.resources.payroll-runs.list")));
+  assert.throws(() => X.requireCollectionView(grant(["finance", "VIEW"]), "fleet", R.capability("fleet.resources.shipments.list") || R.capability("fleet.resources.provider-memberships.list")), (e) => e.reason === "SECTION_NOT_GRANTED");
+  // Marketing (campaigns EDIT) may run notification template/resend actions.
+  assert.ok(X.grantedPermissions(grant(["campaigns", "EDIT"])).has(R.capability("notification.command.submit").permission));
 });

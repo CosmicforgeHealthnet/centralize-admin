@@ -15,7 +15,7 @@ HQ never calls the bridge or any Karryam operational database. Karryam Admin nev
 - Private-only listener: Unix socket (default `/run/cosmicforge/karryam-admin.sock`, mode 0660), loopback TCP, or a private-IP TCP listener that **requires** TLS 1.3 mutual TLS with an allowlist of client certificate SHA-256 fingerprints. Wildcard and public addresses are refused.
 - All 12 Protocol v1 endpoints under `/internal/product-admin/v1`, mounted through the shared `createProductAdminHandler` kit (`packages/service-clients`): service authentication (cf-svc-v1 HMAC, durable nonce replay protection), delegated staff identity (`cf-product-delegation+jwt`, bound to method/path/body, ≤60 s, durable JTI replay protection), audit-before-execute (no audit, no access), envelope validation.
 - Signed product manifest (`product_id` exactly `karryam`) when an operator provisions an Ed25519 signer; otherwise `503 UNAVAILABLE MANIFEST_SIGNER_NOT_PROVISIONED`.
-- Pinned KarryGo bridge contract metadata (`src/bridge/contracts/karrygo-backoffice-v1.json`, KarryGo staging `c6184fca…`, re-pinned 2026-12-05 after KG1 to KG3: 457 capabilities, 389 READ_ONLY / 55 AVAILABLE / 7 BLOCKED_DEPENDENCY / 6 DISABLED; 454 OpenAPI paths; 116/116 SHA256SUMS entries verified). Source-matrix `AVAILABLE` is artifact state, never runtime authorization. The pinned `StaffAssertion`/`StaffAssertionZones` schemas carry the optional `hq_approval` claim, and the claim this service emits validates against them (tests). The event adapters (`karrygo-event-adapters.v1.json`) are unchanged at this commit.
+- Pinned KarryGo bridge contract metadata (`src/bridge/contracts/karrygo-backoffice-v1.json`, KarryGo staging `2612918d…`, re-pinned 2026-12-05 after KG1 to KG5: 545 capabilities, 466 READ_ONLY / 66 AVAILABLE / 7 BLOCKED_DEPENDENCY / 6 DISABLED; 541 OpenAPI paths; 131/131 SHA256SUMS entries verified; 12 owner-command families in `karrygo-owner-commands.v1.json`). Source-matrix `AVAILABLE` is artifact state, never runtime authorization. The pinned `StaffAssertion`/`StaffAssertionZones` schemas carry the optional `hq_approval` claim, and the claim this service emits validates against them (tests). The event adapters (`karrygo-event-adapters.v1.json`) are unchanged at this commit.
 - Read-only bridge capability discovery (ported from validated PR #36 code): pinned private IP, TLS 1.3 mTLS, HMAC v2, Ed25519 staff assertion with `request_digest`, one fixed path, 256 KiB cap, no redirects. Staff context requires recent MFA (≤300 s), at least one HQ KarryAm section and the bridge market/organization inside the delegated scope — all checked before any network call.
 - Dedicated database schema `karryam_admin`: append-only `integration_audit` (triggers + runtime role without UPDATE/DELETE/TRUNCATE), `request_nonces`, `operation_requests`, and the append-only `hq_approval_consumptions` (migration 005).
 
@@ -32,20 +32,20 @@ The product delegation from Product Integration Core carries two HQ claims (plan
 |---|---|
 | `verification` | verification, media (the verification inbox: case index, provider cases, documents, history, vendor cases, organization submissions, asset cases, outcomes; decisions through `verification.command.submit`) |
 | `referral` | referral (programmes, campaigns, campaign leaderboards and the referral ledger; campaign owner actions through `referral.command.submit`) |
-| `campaigns` | marketing (plus the HQ campaign submit/cancel commands) |
+| `campaigns` | marketing (plus the HQ campaign submit/cancel commands, notification templates, template catalogues and messages, and the notification owner commands) |
 | `support` | support, media (plus the HQ support chat retrievals and commands `hq.chats.*`) |
 | `customers` | customer |
-| `finance` | wallet, finance |
+| `finance` | wallet, finance (plus Fleet payroll runs and entries) |
 | `pricing` | pricing |
-| `operations` | taxi, dispatch, hauling, fleet |
-| `providers` | taxi, dispatch, hauling |
-| `vendors` | vendor |
-| `platform` | platform, governance |
+| `operations` | taxi, dispatch, hauling, fleet, partner (booking cancellations live in the taxi/dispatch/hauling modules) |
+| `providers` | taxi, dispatch, hauling (riders included; plus Fleet provider memberships and the Fleet owner commands) |
+| `vendors` | vendor (staff, staff roles and assignments, onboarding/KYB profiles) |
+| `platform` | platform, governance, notification |
 | `analytics` | analytics |
 
 The Bridge staff assertion carries role `hq_staff` and the permissions of the exact capability being called (always a subset of the HQ grant; the full grant can exceed the Bridge's 128-entry claim). Recent MFA and scope are HQ facts re-checked from the delegation, not a second authorization.
 
-**Approvals.** Owner-command submits (`<domain>.command.submit`, ten owner domains) decide per action: the manifest declares `approval_actions` (with `requires_independent_approval: false`), the exact actions of the pinned owner dictionary (`karrygo-owner-commands.v1.json`, extracted from KarryGo `shared/go/admincommand` `ActionSpec.RequiresApproval` by the pin script and kept in sync by the drift test) that need an approval, and an approval is required exactly when `params.body.action` is one of them. An action outside the dictionary is refused `OWNER_ACTION_UNKNOWN`. Every other command with `requires_independent_approval` (R3/R4) must carry the HQ `approval` claim. Karryam Admin checks that the requester is the submitting staff member, the approver is someone else, `command_digest` equals `digestOf(command)`, the approval is unexpired and at most 24 hours long, and its section is one the requester holds `EDIT` on and that covers the command. It is consumed exactly once in the same transaction as the operation intent (`hq_approval_consumptions`). The approval travels to the Bridge as the staff-assertion claim
+**Approvals.** Owner-command submits (`<domain>.command.submit`, twelve owner domains including notification and partner) decide per action: the manifest declares `approval_actions` (with `requires_independent_approval: false`), the exact actions of the pinned owner dictionary (`karrygo-owner-commands.v1.json`, extracted from KarryGo `shared/go/admincommand` `ActionSpec.RequiresApproval` by the pin script and kept in sync by the drift test) that need an approval, and an approval is required exactly when `params.body.action` is one of them. An action outside the dictionary is refused `OWNER_ACTION_UNKNOWN`. Every other command with `requires_independent_approval` (R3/R4) must carry the HQ `approval` claim. Karryam Admin checks that the requester is the submitting staff member, the approver is someone else, `command_digest` equals `digestOf(command)`, the approval is unexpired and at most 24 hours long, and its section is one the requester holds `EDIT` on and that covers the command. It is consumed exactly once in the same transaction as the operation intent (`hq_approval_consumptions`). The approval travels to the Bridge as the staff-assertion claim
 
 ```json
 { "hq_approval": { "approval_id": "<uuid>", "requester_ref": "<staff id>", "approver_ref": "<staff id>",
@@ -63,7 +63,7 @@ and a source body's `approval_id` (sent by HQ as `""` or as the approval ID) is 
 | `GET /health/live` (also `/internal/product-admin/v1/health/live`) | 200 process liveness only |
 | `GET /health/ready` | 200 `CONFIGURED` when the database answers, else 503; always `upstream_certified: false`; 503 `DISABLED` when disabled |
 | `GET /manifest` | Signed manifest, or 503 `MANIFEST_SIGNER_NOT_PROVISIONED` |
-| `GET /capabilities` | Catalog, pinned Bridge contract and registry summary, `modules`, `reports`, the 457-entry `capability_map`; `bridge_live` discovery with a `product.capabilities.read` delegation |
+| `GET /capabilities` | Catalog, pinned Bridge contract and registry summary, `modules`, `reports`, the 545-entry `capability_map`; `bridge_live` discovery with a `product.capabilities.read` delegation |
 | `GET /datasets` | `karryam.support_operations`, `karryam.verification_pipeline`, `karryam.marketing_campaigns`, `karryam.sync_health` (`NOT_CERTIFIED` unless listed in `KARRYAM_ADMIN_CERTIFIED_DATASETS`) |
 | `GET /datasets/{id}/snapshots` | 404 unknown; 503 `DATASET_NOT_CERTIFIED` / `EVENT_SOURCE_NOT_CERTIFIED`; else a consistent snapshot of the latest observations with `through_sequence` |
 | `GET /events`, `POST /events/ack` | Derived outbox pages (contiguous sequences) and monotonic HQ ACKs; 503 while the dataset is uncertified or the pipeline is off (never an empty success) |
@@ -74,7 +74,7 @@ and a source body's `approval_id` (sent by HQ as `""` or as the approval ID) is 
 
 ### Sections 6–8 (this service)
 
-- **Modules (Section 6).** 17 modules cover all 457 pinned Bridge capabilities
+- **Modules (Section 6).** 19 modules cover all 545 pinned Bridge capabilities
   (`src/modules/catalog.js`). Reads: Protocol 1.1 `GET /resources/{module read
   capability}/{Bridge collection}[/{id}]` — scoped, bounded (≤100, ≤31 days),
   purpose-bound, sealed continuation tokens, audited, sensitive-access logged.

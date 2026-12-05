@@ -81,8 +81,8 @@ test("manifest is signed, verifies for product 'karryam' and advertises honest s
   assert.deepEqual(usable.map((c) => c.id).sort(), ["karryam.report.connector_health"]);
   assert.equal(verified.manifest.capabilities.some((c) => c.id.startsWith("karryam.governance.approval.")), false);
   const sourceCommands = verified.manifest.capabilities.filter((c) => c.kind === "COMMAND");
-  // 37 COMMAND + 5 RETRIEVAL; the 22 retired Bridge-local approvals are never advertised.
-  assert.equal(sourceCommands.length, 42);
+  // 44 COMMAND + 5 RETRIEVAL; the 26 retired Bridge-local approvals are never advertised.
+  assert.equal(sourceCommands.length, 49);
   assert.equal(sourceCommands.some((c) => /\.approval\.(?:propose|decide)$|^karryam\.hq\.approvals\.(?:propose|decide)$/.test(c.id)), false);
   assert.ok(sourceCommands.every((c) => c.state === "DISABLED" && c.blockers.length >= 1 && c.request_schema === null));
   // R3/R4 commands need an HQ approval; owner-command submits declare it per
@@ -90,7 +90,7 @@ test("manifest is signed, verifies for product 'karryam' and advertises honest s
   const R = require("../src/bridge/contracts/registry");
   assert.ok(sourceCommands.filter((c) => c.risk === "R3" || c.risk === "R4").every((c) => (c.requires_independent_approval || Array.isArray(c.approval_actions)) && c.blockers.some((b) => ["BRIDGE_TRUST_NOT_ENROLLED", "SOURCE_DISABLED", "SOURCE_BLOCKED_DEPENDENCY"].includes(b.code))));
   const perAction = sourceCommands.filter((c) => Array.isArray(c.approval_actions));
-  assert.deepEqual(perAction.map((c) => c.id).sort(), ["customer", "dispatch", "fleet", "hauling", "referral", "support", "taxi", "vendor", "verification", "wallet"].map((d) => "karryam." + d + ".command.submit"));
+  assert.deepEqual(perAction.map((c) => c.id).sort(), ["customer", "dispatch", "fleet", "hauling", "notification", "partner", "referral", "support", "taxi", "vendor", "verification", "wallet"].map((d) => "karryam." + d + ".command.submit"));
   for (const c of perAction) {
     assert.equal(c.requires_independent_approval, false, c.id);
     assert.deepEqual(c.approval_actions, R.approvalActions(c.id.slice("karryam.".length)), c.id);
@@ -122,8 +122,8 @@ test("capabilities include the pinned bridge contract; bridge is a blocked depen
   const res = await client.getCapabilities();
   assert.equal(res.status, 200);
   const r = res.json.result;
-  assert.equal(r.bridge_contract.capability_matrix.total, 457);
-  assert.deepEqual(r.bridge_contract.capability_matrix.by_state, { READ_ONLY: 389, AVAILABLE: 55, BLOCKED_DEPENDENCY: 7, DISABLED: 6 });
+  assert.equal(r.bridge_contract.capability_matrix.total, 545);
+  assert.deepEqual(r.bridge_contract.capability_matrix.by_state, { READ_ONLY: 466, AVAILABLE: 66, BLOCKED_DEPENDENCY: 7, DISABLED: 6 });
   assert.match(r.bridge_contract.authorization_rule, /never runtime authorization/);
   assert.deepEqual(r.bridge_live, { state: "BLOCKED_DEPENDENCY", reason: "BRIDGE_TRUST_NOT_ENROLLED" });
   assert.equal(r.capabilities.find((c) => c.id === "karryam.bridge.capabilities.read").state, "BLOCKED_DEPENDENCY");

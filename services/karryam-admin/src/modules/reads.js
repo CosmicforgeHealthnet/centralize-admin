@@ -23,7 +23,7 @@ const { bridgeStaffContext, StaffContextError } = require("../bridge/capabilitie
 const { moduleFor, collectionFor, readExposure } = require("./catalog");
 const { ContinuationError } = require("./continuation");
 const { qualityOf } = require("./quality");
-const { requireModuleView, SectionError } = require("../security/sections");
+const { requireCollectionView, SectionError } = require("../security/sections");
 
 const P = contracts.ProtocolError;
 const SCOPE = new RegExp(contracts.PATTERNS.scopeValue);
@@ -129,7 +129,7 @@ function createReads({ config, bridgeClient, continuation, audit, accessLog, now
     if (!module) throw new P("NOT_FOUND", "UNKNOWN_CAPABILITY");
     const cap = collectionFor(module, ctx.params.collectionId);
     if (!cap) throw new P("NOT_FOUND", "UNKNOWN_COLLECTION");
-    try { requireModuleView(ctx.delegation, module.id); } catch (err) { throw new P("FORBIDDEN", err instanceof SectionError ? err.reason : "SECTION_NOT_GRANTED"); }
+    try { requireCollectionView(ctx.delegation, module.id, cap); } catch (err) { throw new P("FORBIDDEN", err instanceof SectionError ? err.reason : "SECTION_NOT_GRANTED"); }
     const pathCount = cap.path_params.length;
     const postRead = cap.method === "POST" ? POST_READS[cap.id] : null;
     if (cap.method === "POST" && (!postRead || postRead.servedBy)) throw new P("INVALID_REQUEST", postRead ? postRead.servedBy : "COLLECTION_NOT_READABLE");

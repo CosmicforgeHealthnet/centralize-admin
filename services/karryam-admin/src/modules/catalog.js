@@ -29,6 +29,8 @@ const MODULES = Object.freeze([
   { id: "marketing", title: "Notifications and Marketing Administration", read: "karryam.marketing.read", related: ["hq.campaigns.readback"], rules: ["Consent is rechecked by the source at send time", "LOGGED_ONLY is never delivered", "No invented provider delivery confirmations"] },
   { id: "finance", title: "Finance and Reporting", read: "karryam.finance.read", related: ["hq.finance.report"], rules: ["Exact units, currency, period and accounting meaning", "Wallet movement is never recognized revenue"] },
   { id: "governance", title: "Governance and HQ Operations", read: "karryam.governance.read", rules: ["Signed source policy, staff permissions, feature flags and kill switches all apply", "AVAILABLE in the source matrix never authorizes execution"] },
+  { id: "notification", title: "Notification Delivery Administration", read: "karryam.notification.read", rules: ["Template changes and resends run through the notification owner's own process", "Consent is rechecked by the source at send time", "No message bodies or device tokens leave the source"] },
+  { id: "partner", title: "Partner API Administration", read: "karryam.partner.read", rules: ["Key material never leaves the source; only key metadata is read", "Suspension and key revocation run through the partner owner's own process"] },
   { id: "platform", title: "Bridge platform metadata", read: "karryam.operations.overview.read", rules: ["Metadata only; overview/search/entity reads remain blocked at the source"] },
 ]);
 

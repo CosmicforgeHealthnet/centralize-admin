@@ -11,7 +11,7 @@ const assert = require("node:assert/strict");
 const { startBridgeHarness, protocolGet, opensslAvailable, SCOPE } = require("./helpers/bridge-harness");
 const { MODULES, collectionsOf, capabilityMap } = require("../src/modules/catalog");
 const R = require("../src/bridge/contracts/registry");
-const { SECTIONS, MODULE_SECTIONS } = require("../src/security/sections");
+const { SECTIONS, MODULE_SECTIONS, readSections } = require("../src/security/sections");
 const F = require("./helpers/fixtures");
 
 const skip = (!opensslAvailable() && "openssl unavailable") || F.HQ_CLAIMS_SKIP;
@@ -22,14 +22,14 @@ const scopeQuery = (extra = {}) => ({ market: SCOPE.market, organization: SCOPE.
 test("module catalog: every inventory capability belongs to exactly one module and counts match the source", () => {
   const counts = {};
   for (const c of R.CAPABILITIES) counts[c.module] = (counts[c.module] || 0) + 1;
-  assert.deepEqual(counts, { platform: 10, support: 17, finance: 1, verification: 25, analytics: 14, marketing: 2, taxi: 22, customer: 20, dispatch: 34, hauling: 26, fleet: 64, media: 3, pricing: 16, vendor: 80, wallet: 70, referral: 30, governance: 23 });
-  assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), 457);
+  assert.deepEqual(counts, { platform: 10, support: 23, finance: 1, verification: 25, analytics: 14, marketing: 2, taxi: 24, customer: 20, dispatch: 42, hauling: 28, fleet: 68, media: 3, pricing: 34, vendor: 88, wallet: 80, referral: 34, governance: 23, notification: 16, partner: 10 });
+  assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), 545);
   const map = capabilityMap({ bridge: { enabled: false }, enabledCommands: [] });
-  assert.equal(map.length, 457);
-  assert.equal(new Set(map.map((e) => e.bridge_capability_id)).size, 457);
+  assert.equal(map.length, 545);
+  assert.equal(new Set(map.map((e) => e.bridge_capability_id)).size, 545);
   // Retired Bridge-local approvals: inventoried, never carried, never a Karryam capability.
   const retired = map.filter((e) => e.kind === "RETIRED");
-  assert.equal(retired.length, 22);
+  assert.equal(retired.length, 26);
   assert.ok(retired.every((e) => e.exposure_state === "RETIRED" && e.karryam_capability_id === null && e.blocker_codes.includes("APPROVAL_MOVED_TO_HQ")));
   assert.ok(retired.every((e) => /^(?:[a-z]+\.command\.approval|hq\.approvals)\.(?:propose|decide)$/.test(e.bridge_capability_id)));
   // Even an enrolled Bridge with every command enabled never carries them.
@@ -90,7 +90,8 @@ for (const module of MODULES.filter((m) => m.read)) {
       assert.equal((await protocolGet(h, base + list.id, scopeQuery(), { noDelegation: true })).json.error.reason, "DELEGATION_REQUIRED");
       assert.equal((await protocolGet(h, base + list.id, scopeQuery(), { action: "product.view" })).json.error.reason, "DELEGATION_ACTION_MISMATCH");
       assert.equal((await protocolGet(h, base + list.id, scopeQuery(), { sections: [] })).json.error.reason, "SECTION_NOT_GRANTED");
-      const elsewhere = SECTIONS.filter((x) => !MODULE_SECTIONS[module.id].includes(x)).map((x) => ({ s: x, m: "EDIT" }));
+      // A capability-level refinement (e.g. notification messages for campaigns) also opens that collection.
+      const elsewhere = SECTIONS.filter((x) => !MODULE_SECTIONS[module.id].includes(x) && !readSections(list).includes(x)).map((x) => ({ s: x, m: "EDIT" }));
       assert.equal((await protocolGet(h, base + list.id, scopeQuery(), { sections: elsewhere })).json.error.reason, "SECTION_NOT_GRANTED", "EDIT elsewhere never opens this module");
       assert.equal((await protocolGet(h, base + list.id, scopeQuery({ limit: 1 }), { role: "SUPER", sections: [{ s: MODULE_SECTIONS[module.id][0], m: "VIEW" }] })).status, 200, "VIEW on a covering section is enough; the product role is irrelevant");
       before = h.fake.state.requests.length;

@@ -116,8 +116,8 @@ test("contract audit passes without a KarryGo checkout, and fails closed when on
   const report = await runAudit({ checkout: path.join(ROOT, "no-such-karrygo-checkout"), requireCheckout: false });
   assert.equal(report.status, "PASS", JSON.stringify(report.checks.filter((c) => c.status === "FAIL")));
   const registry = report.checks.find((c) => c.id === "bridge.capability_registry");
-  assert.equal(registry.detail.capabilities, 457);
-  assert.equal(registry.detail.unique_ids, 457);
+  assert.equal(registry.detail.capabilities, 545);
+  assert.equal(registry.detail.unique_ids, 545);
   assert.equal(report.checks.find((c) => c.id === "protocol.version").detail.version, "1.1");
   assert.equal(report.checks.find((c) => c.id === "hq_gateway.routes_map_to_pic").status, "PASS");
   assert.equal(report.checks.find((c) => c.id === "bridge.source_methods_and_paths").status, "SKIP");

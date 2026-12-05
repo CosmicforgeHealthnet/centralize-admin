@@ -9,9 +9,9 @@
   "bridge_contract": {
     "contract": "karryam-backoffice-bridge",
     "version": "1.0.0",
-    "source_commit": "c6184fca7f51e0bc9f65ec81503999307e182af3",
+    "source_commit": "2612918d583762fa7dd5f3898d32e9ca0f0ad7a1",
     "base_path": "/internal/karryam-admin/v1",
-    "capabilities": 457
+    "capabilities": 545
   },
   "exposure_environment": "unenrolled default (no Bridge enrollment, no enabled commands)",
   "http_status_policy": {
@@ -401,11 +401,13 @@
         "karryam.marketing.read",
         "karryam.finance.read",
         "karryam.governance.read",
+        "karryam.notification.read",
+        "karryam.partner.read",
         "karryam.operations.overview.read"
       ],
-      "bridge_capability_count": 391,
+      "bridge_capability_count": 468,
       "exposure_states_unenrolled": {
-        "BLOCKED_DEPENDENCY": 389,
+        "BLOCKED_DEPENDENCY": 466,
         "DISABLED": 2
       }
     },
@@ -438,9 +440,9 @@
           "pic": "GET /internal/pic/v1/products/{product}/operations/{operationId}/audit"
         }
       ],
-      "bridge_capability_count": 42,
+      "bridge_capability_count": 49,
       "exposure_states_unenrolled": {
-        "DISABLED": 42
+        "DISABLED": 49
       }
     },
     {
@@ -616,9 +618,9 @@
       "reports": [
         "karryam.report.support_queue"
       ],
-      "bridge_capability_count": 24,
+      "bridge_capability_count": 30,
       "exposure_states_unenrolled": {
-        "BLOCKED_DEPENDENCY": 15,
+        "BLOCKED_DEPENDENCY": 21,
         "DISABLED": 7,
         "RETIRED": 2
       },
@@ -781,6 +783,96 @@
           "module": "support",
           "karryam_capability_id": "karryam.support.read",
           "risk": "R3",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "support.resources.help-centres.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/support/resources/help-centres",
+          "kind": "READ",
+          "module": "support",
+          "karryam_capability_id": "karryam.support.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "support.resources.help-centres.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/support/resources/help-centres/{id}",
+          "kind": "READ",
+          "module": "support",
+          "karryam_capability_id": "karryam.support.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "support.resources.help-articles.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/support/resources/help-articles",
+          "kind": "READ",
+          "module": "support",
+          "karryam_capability_id": "karryam.support.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "support.resources.help-articles.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/support/resources/help-articles/{id}",
+          "kind": "READ",
+          "module": "support",
+          "karryam_capability_id": "karryam.support.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "support.resources.help-categories.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/support/resources/help-categories",
+          "kind": "READ",
+          "module": "support",
+          "karryam_capability_id": "karryam.support.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "support.resources.help-categories.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/support/resources/help-categories/{id}",
+          "kind": "READ",
+          "module": "support",
+          "karryam_capability_id": "karryam.support.read",
+          "risk": "R1",
           "privacy": "MINIMIZED_OPERATIONAL_METADATA",
           "source_state": "READ_ONLY",
           "exposure_state": "BLOCKED_DEPENDENCY",
@@ -1539,9 +1631,9 @@
           "pic": "GET /internal/pic/v1/products/{product}/operations/{operationId}"
         }
       ],
-      "bridge_capability_count": 30,
+      "bridge_capability_count": 34,
       "exposure_states_unenrolled": {
-        "BLOCKED_DEPENDENCY": 27,
+        "BLOCKED_DEPENDENCY": 31,
         "DISABLED": 1,
         "RETIRED": 2
       },
@@ -1907,6 +1999,66 @@
           ]
         },
         {
+          "bridge_capability_id": "referral.resources.campaign-performance.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/referral/resources/campaign-performance",
+          "kind": "READ",
+          "module": "referral",
+          "karryam_capability_id": "karryam.referral.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "referral.resources.campaign-performance.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/referral/resources/campaign-performance/{id}",
+          "kind": "READ",
+          "module": "referral",
+          "karryam_capability_id": "karryam.referral.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "referral.resources.campaign-leaderboard-pages.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/referral/resources/campaign-leaderboard-pages",
+          "kind": "READ",
+          "module": "referral",
+          "karryam_capability_id": "karryam.referral.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "referral.resources.campaign-leaderboard-pages.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/referral/resources/campaign-leaderboard-pages/{id}",
+          "kind": "READ",
+          "module": "referral",
+          "karryam_capability_id": "karryam.referral.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
           "bridge_capability_id": "referral.command.submit",
           "method": "POST",
           "bridge_path": "/internal/karryam-admin/v1/referral/commands",
@@ -1987,6 +2139,488 @@
           "bridge_path": "/internal/karryam-admin/v1/referral/command-approvals/{approval_id}/decisions",
           "kind": "RETIRED",
           "module": "referral",
+          "karryam_capability_id": null,
+          "risk": "R3",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "AVAILABLE",
+          "exposure_state": "RETIRED",
+          "blocker_codes": [
+            "APPROVAL_MOVED_TO_HQ"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "10.1.9b Notifications",
+      "notes": "Messages, deliveries, templates, template catalogues and devices as Protocol 1.1 reads; UPSERT/DISABLE/ENABLE_TEMPLATE and RESEND_MESSAGE through notification.command.submit (approval_actions decide which need an HQ approval). Platform (Development) owns the module; Marketing also reads templates and messages and runs the notification owner commands.",
+      "endpoints": [
+        {
+          "protocol_endpoint": "resourceList",
+          "method": "GET",
+          "product_admin_path": "/internal/product-admin/v1/resources/{capabilityId}/{collectionId}",
+          "auth": "service+delegation",
+          "hq_gateway": "GET /api/products/{product}/resources/{capabilityId}/{collectionId}",
+          "pic": "GET /internal/pic/v1/products/{product}/resources/{capabilityId}/{collectionId}"
+        },
+        {
+          "protocol_endpoint": "resourceGet",
+          "method": "GET",
+          "product_admin_path": "/internal/product-admin/v1/resources/{capabilityId}/{collectionId}/{resourceId}",
+          "auth": "service+delegation",
+          "hq_gateway": "GET /api/products/{product}/resources/{capabilityId}/{collectionId}/{resourceId}",
+          "pic": "GET /internal/pic/v1/products/{product}/resources/{capabilityId}/{collectionId}/{resourceId}"
+        },
+        {
+          "protocol_endpoint": "operationSubmit",
+          "method": "POST",
+          "product_admin_path": "/internal/product-admin/v1/operations",
+          "auth": "service+delegation",
+          "hq_gateway": "POST /api/products/{product}/operations",
+          "pic": "POST /internal/pic/v1/products/{product}/operations"
+        },
+        {
+          "protocol_endpoint": "operationGet",
+          "method": "GET",
+          "product_admin_path": "/internal/product-admin/v1/operations/{operationId}",
+          "auth": "service+delegation",
+          "hq_gateway": "GET /api/products/{product}/operations/{operationId}",
+          "pic": "GET /internal/pic/v1/products/{product}/operations/{operationId}"
+        }
+      ],
+      "bridge_capability_count": 16,
+      "exposure_states_unenrolled": {
+        "BLOCKED_DEPENDENCY": 13,
+        "DISABLED": 1,
+        "RETIRED": 2
+      },
+      "bridge_capabilities": [
+        {
+          "bridge_capability_id": "notification.resources.messages.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/resources/messages",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.resources.messages.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/resources/messages/{id}",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.resources.deliveries.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/resources/deliveries",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.resources.deliveries.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/resources/deliveries/{id}",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.resources.template-catalogues.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/resources/template-catalogues",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.resources.template-catalogues.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/resources/template-catalogues/{id}",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.resources.templates.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/resources/templates",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.resources.templates.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/resources/templates/{id}",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.resources.devices.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/resources/devices",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.resources.devices.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/resources/devices/{id}",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.command.submit",
+          "method": "POST",
+          "bridge_path": "/internal/karryam-admin/v1/notification/commands",
+          "kind": "COMMAND",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.command.submit",
+          "risk": "R3",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "AVAILABLE",
+          "exposure_state": "DISABLED",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.command.readback",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/commands/{operation_id}",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.command.history",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/command-history/{subject_kind}/{subject_id}",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.command.approval.propose",
+          "method": "POST",
+          "bridge_path": "/internal/karryam-admin/v1/notification/command-approvals",
+          "kind": "RETIRED",
+          "module": "notification",
+          "karryam_capability_id": null,
+          "risk": "R2",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "AVAILABLE",
+          "exposure_state": "RETIRED",
+          "blocker_codes": [
+            "APPROVAL_MOVED_TO_HQ"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.command.approval.read",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/notification/command-approvals/{approval_id}",
+          "kind": "READ",
+          "module": "notification",
+          "karryam_capability_id": "karryam.notification.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "notification.command.approval.decide",
+          "method": "POST",
+          "bridge_path": "/internal/karryam-admin/v1/notification/command-approvals/{approval_id}/decisions",
+          "kind": "RETIRED",
+          "module": "notification",
+          "karryam_capability_id": null,
+          "risk": "R3",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "AVAILABLE",
+          "exposure_state": "RETIRED",
+          "blocker_codes": [
+            "APPROVAL_MOVED_TO_HQ"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "10.1.9c Partners",
+      "notes": "Partner accounts and API-key metadata (never key material) as reads; SUSPEND/REINSTATE_PARTNER and REVOKE_PARTNER_KEY through partner.command.submit (approval_actions decide which need an HQ approval). Operations section.",
+      "endpoints": [
+        {
+          "protocol_endpoint": "resourceList",
+          "method": "GET",
+          "product_admin_path": "/internal/product-admin/v1/resources/{capabilityId}/{collectionId}",
+          "auth": "service+delegation",
+          "hq_gateway": "GET /api/products/{product}/resources/{capabilityId}/{collectionId}",
+          "pic": "GET /internal/pic/v1/products/{product}/resources/{capabilityId}/{collectionId}"
+        },
+        {
+          "protocol_endpoint": "resourceGet",
+          "method": "GET",
+          "product_admin_path": "/internal/product-admin/v1/resources/{capabilityId}/{collectionId}/{resourceId}",
+          "auth": "service+delegation",
+          "hq_gateway": "GET /api/products/{product}/resources/{capabilityId}/{collectionId}/{resourceId}",
+          "pic": "GET /internal/pic/v1/products/{product}/resources/{capabilityId}/{collectionId}/{resourceId}"
+        },
+        {
+          "protocol_endpoint": "operationSubmit",
+          "method": "POST",
+          "product_admin_path": "/internal/product-admin/v1/operations",
+          "auth": "service+delegation",
+          "hq_gateway": "POST /api/products/{product}/operations",
+          "pic": "POST /internal/pic/v1/products/{product}/operations"
+        },
+        {
+          "protocol_endpoint": "operationGet",
+          "method": "GET",
+          "product_admin_path": "/internal/product-admin/v1/operations/{operationId}",
+          "auth": "service+delegation",
+          "hq_gateway": "GET /api/products/{product}/operations/{operationId}",
+          "pic": "GET /internal/pic/v1/products/{product}/operations/{operationId}"
+        }
+      ],
+      "bridge_capability_count": 10,
+      "exposure_states_unenrolled": {
+        "BLOCKED_DEPENDENCY": 7,
+        "DISABLED": 1,
+        "RETIRED": 2
+      },
+      "bridge_capabilities": [
+        {
+          "bridge_capability_id": "partner.resources.accounts.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/partner/resources/accounts",
+          "kind": "READ",
+          "module": "partner",
+          "karryam_capability_id": "karryam.partner.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "partner.resources.accounts.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/partner/resources/accounts/{id}",
+          "kind": "READ",
+          "module": "partner",
+          "karryam_capability_id": "karryam.partner.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "partner.resources.api-keys.list",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/partner/resources/api-keys",
+          "kind": "READ",
+          "module": "partner",
+          "karryam_capability_id": "karryam.partner.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "partner.resources.api-keys.detail",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/partner/resources/api-keys/{id}",
+          "kind": "READ",
+          "module": "partner",
+          "karryam_capability_id": "karryam.partner.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "partner.command.submit",
+          "method": "POST",
+          "bridge_path": "/internal/karryam-admin/v1/partner/commands",
+          "kind": "COMMAND",
+          "module": "partner",
+          "karryam_capability_id": "karryam.partner.command.submit",
+          "risk": "R3",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "AVAILABLE",
+          "exposure_state": "DISABLED",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "partner.command.readback",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/partner/commands/{operation_id}",
+          "kind": "READ",
+          "module": "partner",
+          "karryam_capability_id": "karryam.partner.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "partner.command.history",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/partner/command-history/{subject_kind}/{subject_id}",
+          "kind": "READ",
+          "module": "partner",
+          "karryam_capability_id": "karryam.partner.read",
+          "risk": "R2",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "partner.command.approval.propose",
+          "method": "POST",
+          "bridge_path": "/internal/karryam-admin/v1/partner/command-approvals",
+          "kind": "RETIRED",
+          "module": "partner",
+          "karryam_capability_id": null,
+          "risk": "R2",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "AVAILABLE",
+          "exposure_state": "RETIRED",
+          "blocker_codes": [
+            "APPROVAL_MOVED_TO_HQ"
+          ]
+        },
+        {
+          "bridge_capability_id": "partner.command.approval.read",
+          "method": "GET",
+          "bridge_path": "/internal/karryam-admin/v1/partner/command-approvals/{approval_id}",
+          "kind": "READ",
+          "module": "partner",
+          "karryam_capability_id": "karryam.partner.read",
+          "risk": "R1",
+          "privacy": "MINIMIZED_DECISION_RECORD",
+          "source_state": "READ_ONLY",
+          "exposure_state": "BLOCKED_DEPENDENCY",
+          "blocker_codes": [
+            "BRIDGE_TRUST_NOT_ENROLLED"
+          ]
+        },
+        {
+          "bridge_capability_id": "partner.command.approval.decide",
+          "method": "POST",
+          "bridge_path": "/internal/karryam-admin/v1/partner/command-approvals/{approval_id}/decisions",
+          "kind": "RETIRED",
+          "module": "partner",
           "karryam_capability_id": null,
           "risk": "R3",
           "privacy": "MINIMIZED_DECISION_RECORD",
@@ -2158,9 +2792,9 @@
       "family": "Retired Bridge-local approvals",
       "notes": "<domain>.command.approval.propose|decide and hq.approvals.propose|decide answer 410 approval_moved_to_hq at the Bridge. Approvals are decided in HQ and travel on the delegation as the approval claim (staff assertion hq_approval); these routes are never carried. The matching .read routes stay readable.",
       "endpoints": [],
-      "bridge_capability_count": 22,
+      "bridge_capability_count": 26,
       "exposure_states_unenrolled": {
-        "RETIRED": 22
+        "RETIRED": 26
       }
     }
   ],

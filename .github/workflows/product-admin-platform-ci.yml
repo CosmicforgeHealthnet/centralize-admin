@@ -130,7 +130,7 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/_evidence"
           node ../../infrastructure/scripts/product-admin-no-required-skips.mjs --results "$RUNNER_TEMP/karryam-admin.jsonl" --tests-dir tests --report "$GITHUB_WORKSPACE/_evidence/karryam-admin-required-suites.json"
-      - name: Contract audit (pinned Bridge contract, 457 capabilities, protocol v1.1, schemas, API catalog, HQ gateway routes)
+      - name: Contract audit (pinned Bridge contract, 545 capabilities, protocol v1.1, schemas, API catalog, HQ gateway routes)
         env:
           KARRYGO_CHECKOUT: ${{ github.workspace }}/_karrygo-pinned
         run: |
