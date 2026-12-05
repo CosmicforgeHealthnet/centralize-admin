@@ -96,13 +96,13 @@ function datasetSeries(datasetId, q, { coverage = "COMPLETE", metrics, days, nex
   return { dataset_id: datasetId, coverage, window: { start: q.start, end: q.end }, series: rows, next_cursor: nextCursor };
 }
 
-function projectionStatus({ now = Date.now(), head = 0, consumer = null, lag = 0, coverage = "COMPLETE" } = {}) {
-  const src = (source_service, entity_type) => ({ source_service, entity_type, projections: 1, last_received_at: iso(now), lag_seconds: 1, open_gaps: 0, freshness: "LIVE", coverage, last_backfill_status: coverage === "COMPLETE" ? "COMPLETE" : "NONE" });
-  return {
-    as_of: iso(now), freshness_threshold_seconds: 900, quarantined: 0, head_sequence: head, consumer_lag: consumer ? { [consumer]: lag } : {},
-    // One source per pinned adapter (owner service + entity type).
-    sources: [...new Map(require("../../src/bridge/contracts/cfmeet-event-adapters.v1.json").adapters.map((a) => [a.source_service + "|" + a.entity_type, src(a.source_service, a.entity_type)])).values()],
-  };
+// ProjectionStatus as the CF Meet Bridge answers it: one row per dataset
+// projection plus the owner-event inbox ("events.inbox") that feeds
+// hq.events.feed. Under partial coverage the inbox reports an open gap.
+function projectionStatus({ now = Date.now(), coverage = "COMPLETE", inbox = true } = {}) {
+  const complete = coverage === "COMPLETE";
+  const row = (name) => ({ name, freshness: "LIVE", coverage: complete ? "COMPLETE" : "PARTIAL", last_event_at: isoSeconds(now - 1000), lag_seconds: 1, open_gaps: complete ? 0 : 1, quarantined: 0 });
+  return { projections: [row("cfmeet.trust_safety_queue"), ...(inbox ? [row("events.inbox")] : [])] };
 }
 
 function commandResult(operationId, { status = "CONFIRMED", version = 4, now = Date.now() } = {}) {
@@ -118,38 +118,61 @@ function operationRecord(operationId, { status = "CONFIRMED", version = 4, now =
   return { operation_id: operationId, status, source_version: version, reason_code: null, updated_at: iso(now) };
 }
 
-// Synthetic owner events in the exact Bridge export shape.
-function ownerEvent({ sequence, type, source, entityType, ref, version = 1, scope, tombstone = false, payload, classification = "OPERATIONS_MINIMIZED", now = Date.now(), eventId = randomUUID() }) {
-  return {
-    schema: "cosmicforge.product-admin-event.v1", event_id: eventId, sequence, event_type: type, source_service: source,
-    product: "cfmeet", entity_type: entityType, entity_ref: ref, entity_version: version, tombstone, occurred_at: iso(now - 1000), emitted_at: iso(now),
-    market: scope.market, scope: { zone: scope.zone, organization: scope.organization, tenant: scope.tenant }, classification, correlation_id: "corr-" + sequence,
-    payload: tombstone ? {} : payload,
-  };
+// Owner events exactly as hq.events.feed serves them (HqEvent): ids, states,
+// versions and times only, second-precision UTC times like the Bridge.
+const ADAPTERS = require("../../src/bridge/contracts/cfmeet-event-adapters.v1.json").adapters;
+const isoSeconds = (ms) => new Date(Math.floor(ms / 1000) * 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+// The fake Bridge's per-tenant visibility, for test isolation only: the real
+// feed is product-wide (an HqEvent carries no scope). Non-enumerable, so it
+// is never serialized onto the wire.
+function visibleTo(item, tenant) {
+  Object.defineProperty(item, "visibleTo", { value: tenant, enumerable: false, configurable: true, writable: true });
+  return item;
 }
 
-function abuseEvent({ sequence, source = "messaging", ref = "report-1", version = 1, status = "OPEN", severity = "MEDIUM", scope, tombstone = false, now = Date.now(), eventId, extra = {} }) {
-  return ownerEvent({ sequence, type: "abuse.report.changed.v1", source, entityType: "abuse_report", ref, version, scope, tombstone, now, eventId, classification: "SAFETY_EVIDENCE",
-    payload: { status, severity, assignee: null, created_at: iso(now - 3600000), ...extra } });
+function hqEvent({ sequence, type, producer, kind, id, state = "OPEN", version = 1, scope, now = Date.now(), eventId = randomUUID(), occurredAt, appendedAt }) {
+  const appended = appendedAt || isoSeconds(now - 1000);
+  const item = { sequence, event_id: eventId, type, producer, subject: { kind, id }, state, version, occurred_at: occurredAt || isoSeconds(Date.parse(appended) - 1000), appended_at: appended };
+  return scope ? visibleTo(item, scope.tenant) : item;
 }
 
-function verificationEvent({ sequence, ref = "vcase-1", version = 1, state = "OPEN", kind = "PARTNER_GO_LIVE", scope, now = Date.now() }) {
-  return ownerEvent({ sequence, type: "verification.case.changed.v1", source: "developer-platform", entityType: "verification_case", ref, version, scope, now,
-    payload: { kind, state, assignee: null, submitted_at: iso(now - 7200000) } });
+// One item for a pinned adapter; the subject id follows the adapter's id
+// field (a UUID where it declares format uuid).
+function adapterEvent(adapter, { sequence, ref, ...rest }) {
+  const idField = Object.values(adapter.fields).find((f) => f.source === "subject.id");
+  const id = ref || (idField && idField.format === "uuid" ? randomUUID() : adapter.entity_type + "-" + sequence);
+  return hqEvent({ sequence, type: adapter.export_type, producer: adapter.source_service, kind: adapter.entity_type, id, ...rest });
 }
 
-function partnerEvent({ sequence, ref = "ws-1", version = 1, state = "ACTIVE", scope, now = Date.now() }) {
-  return ownerEvent({ sequence, type: "partner.workspace.changed.v1", source: "developer-platform", entityType: "partner_workspace", ref, version, scope, now,
-    payload: { state, live: state === "ACTIVE", support_tier: "standard", updated_at: iso(now - 1000) } });
+const adapterOf = (type, producer) => ADAPTERS.find((a) => a.export_type === type && a.source_service === producer);
+
+function abuseEvent({ source = "messaging", ref = "report-1", ...rest }) {
+  return adapterEvent(adapterOf("abuse.report.changed.v1", source), { ref, ...rest });
 }
 
-function incidentEvent({ sequence, source = "meeting-service", ref = "inc-1", version = 1, status = "OPEN", severity = "SEV3", scope, now = Date.now() }) {
-  return ownerEvent({ sequence, type: "incident.changed.v1", source, entityType: "incident", ref, version, scope, now,
-    payload: { status, severity, opened_at: iso(now - 600000), resolved_at: null } });
+function verificationEvent({ ref = "cfmeet:PARTNER_GO_LIVE:" + randomUUID(), ...rest }) {
+  return adapterEvent(adapterOf("verification.case.changed.v1", "developer-platform"), { ref, ...rest });
+}
+
+function partnerEvent({ state = "ACTIVE", ...rest }) {
+  return adapterEvent(adapterOf("partner.workspace.changed.v1", "developer-platform"), { state, ...rest });
+}
+
+function incidentEvent({ source = "meeting-service", ref = "inc-1", ...rest }) {
+  return adapterEvent(adapterOf("incident.changed.v1", source), { ref, ...rest });
+}
+
+function accountEvent({ state = "ACTIVE", ...rest }) {
+  return adapterEvent(adapterOf("partner.account.changed.v1", "developer-platform"), { state, ...rest });
+}
+
+function ticketEvent({ state = "OPEN", ...rest }) {
+  return adapterEvent(adapterOf("partner.ticket.changed.v1", "developer-platform"), { state, ...rest });
 }
 
 module.exports = {
   resourcePage, resourceDetail, verificationCase, verificationCasePage, verificationCaseDetail, summary, health, capabilityStates, datasetSeries,
-  projectionStatus, commandResult, operationRecord, operationStatus, ownerEvent, abuseEvent, verificationEvent, partnerEvent, incidentEvent,
-  MEETING_KEYS, FINANCE_KEYS, etag, iso,
+  projectionStatus, commandResult, operationRecord, operationStatus, hqEvent, adapterEvent, adapterOf, visibleTo, abuseEvent, verificationEvent, partnerEvent, incidentEvent,
+  accountEvent, ticketEvent, ADAPTERS, MEETING_KEYS, FINANCE_KEYS, etag, iso, isoSeconds,
 };

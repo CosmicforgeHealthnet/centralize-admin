@@ -121,47 +121,59 @@ test("dataset series: per-day observations, honest coverage, unknown metrics and
   assert.equal(D.observation("m", 1, "COMPLETE", at).window_start, "2026-11-19T00:00:00.000Z");
 });
 
-test("event verification: multi-owner adapters, every field kind and every refusal reason", () => {
+test("event verification: every pinned adapter verifies its real hq.events.feed item; every refusal reason", () => {
   const scope = { market: "NG-LAGOS", organization: "cfmeet-ng", zone: "lagos-island", tenant: "tenant-a" };
-  assert.equal(ADAPTERS.size, 13);
-  const abuse = X.abuseEvent({ sequence: 1, scope });
-  assert.equal(verifyEvent(abuse, scope).ok, true);
-  for (const source of ["messaging", "calling", "communications", "meeting-service"]) assert.equal(verifyEvent({ ...abuse, source_service: source }, scope).ok, true, source);
-  const incident = X.incidentEvent({ sequence: 2, scope });
-  assert.equal(verifyEvent(incident, scope).ok, true);
-  assert.equal(verifyEvent({ ...incident, payload: { ...incident.payload, resolved_at: new Date().toISOString() } }, scope).ok, true, "TIME_NULLABLE with a value");
-  const partner = X.partnerEvent({ sequence: 3, scope });
-  assert.equal(verifyEvent(partner, scope).ok, true);
-  assert.equal(verifyEvent({ ...partner, payload: { ...partner.payload, live: "yes" } }, scope).reason, "PAYLOAD_FIELD_INVALID", "BOOL");
-  assert.equal(verifyEvent({ ...partner, payload: { ...partner.payload, support_tier: null } }, scope).ok, true, "OPAQUE_NULLABLE");
-  const verification = X.verificationEvent({ sequence: 4, scope });
-  assert.equal(verifyEvent(verification, scope).ok, true);
-  const tomb = X.abuseEvent({ sequence: 5, scope, tombstone: true });
-  assert.equal(verifyEvent(tomb, scope).ok, true);
-  assert.deepEqual(verifyEvent(tomb, scope).payload, {});
+  // The target model carries the pinned adapters (contract 2.2.0): 14, one per (owner, type).
+  assert.equal(ADAPTERS.size, 14);
+  // Every adapter, including partner.account.changed.v1 and partner.ticket.changed.v1.
+  let sequence = 0;
+  for (const adapter of ADAPTERS.values()) {
+    sequence += 1;
+    const item = X.adapterEvent(adapter, { sequence, state: "UNDER_REVIEW", version: 3 });
+    const v = verifyEvent(item, scope);
+    assert.equal(v.ok, true, adapter.source_service + " " + adapter.export_type + ": " + v.reason);
+    // The projection payload is exactly the adapter's declared fields, read from the item.
+    assert.deepEqual(Object.keys(v.payload).sort(), Object.keys(adapter.fields).sort());
+    assert.equal(v.payload.state, "UNDER_REVIEW");
+    assert.equal(v.payload.version, 3);
+    assert.equal(v.payload.occurred_at, item.occurred_at);
+    assert.equal(Object.values(v.payload).includes(item.subject.id), true);
+    // The normalized record the store applies: identity (producer, entity type, subject id), the partition's scope.
+    assert.deepEqual(v.event, {
+      event_id: item.event_id, sequence, event_type: adapter.export_type, source_service: adapter.source_service, entity_type: adapter.entity_type,
+      entity_ref: item.subject.id, entity_version: 3, tombstone: false, classification: adapter.classification, market: scope.market,
+      scope: { zone: scope.zone, organization: scope.organization, tenant: scope.tenant }, occurred_at: item.occurred_at, emitted_at: item.appended_at,
+    });
+    assert.match(v.digest, /^sha256:[0-9a-f]{64}$/);
+  }
+  assert.ok(["partner.account.changed.v1", "partner.ticket.changed.v1"].every((t) => [...ADAPTERS.values()].some((a) => a.export_type === t)));
+  const abuse = X.abuseEvent({ sequence: 1 });
+  for (const source of ["messaging", "calling", "communications", "meeting-service"]) assert.equal(verifyEvent({ ...abuse, producer: source }, scope).ok, true, source);
+  const account = X.accountEvent({ sequence: 2 });
+  const { subject: _s, ...withoutSubject } = abuse;
   const reasons = [
-    [{ ...abuse, payload: { ...abuse.payload, pad: "x".repeat(20000) } }, "EVENT_TOO_LARGE"],
+    [{ ...abuse, subject: { kind: "abuse_report", id: "r".repeat(20000) } }, "EVENT_TOO_LARGE"],
     [[abuse], "EVENT_SHAPE_INVALID"],
+    [null, "EVENT_SHAPE_INVALID"],
+    [withoutSubject, "EVENT_SHAPE_INVALID"],
+    [{ ...abuse, payload: {} }, "EVENT_SHAPE_INVALID"],
+    [{ ...abuse, subject: { kind: "abuse_report", id: "r-1", name: "Ada" } }, "EVENT_SHAPE_INVALID"],
     [{ ...abuse, event_id: "not-a-uuid" }, "EVENT_SHAPE_INVALID"],
-    [{ ...abuse, tombstone: "no" }, "EVENT_SHAPE_INVALID"],
+    [{ ...abuse, state: 7 }, "EVENT_SHAPE_INVALID"],
     [{ ...abuse, sequence: 0 }, "SEQUENCE_INVALID"],
-    [{ ...abuse, entity_version: 1.5 }, "SEQUENCE_INVALID"],
-    [{ ...abuse, event_type: "abuse.report.purged.v1" }, "EVENT_TYPE_UNKNOWN"],
-    [{ ...abuse, source_service: "notifications" }, "SOURCE_MISMATCH"],
-    [{ ...abuse, entity_type: "incident" }, "ENTITY_TYPE_MISMATCH"],
+    [{ ...abuse, version: 1.5 }, "SEQUENCE_INVALID"],
+    [{ ...abuse, type: "abuse.report.purged.v1" }, "EVENT_TYPE_UNKNOWN"],
+    [{ ...abuse, producer: "notifications" }, "SOURCE_MISMATCH"],
+    [{ ...abuse, producer: "developer-platform" }, "SOURCE_MISMATCH"],
+    [{ ...abuse, subject: { kind: "incident", id: "r-1" } }, "ENTITY_TYPE_MISMATCH"],
     [{ ...abuse, occurred_at: "yesterday" }, "TIMESTAMP_INVALID"],
-    [{ ...abuse, payload: [] }, "EVENT_SHAPE_INVALID"],
-    [{ ...abuse, payload: { ...abuse.payload, severity: undefined } }, "PAYLOAD_FIELD_MISSING"],
-    [{ ...abuse, payload: { ...abuse.payload, severity: "EXTREME" } }, "PAYLOAD_FIELD_INVALID"],
-    [{ ...abuse, payload: { ...abuse.payload, created_at: "not-a-time" } }, "PAYLOAD_FIELD_INVALID"],
-    [{ ...abuse, payload: { ...abuse.payload, assignee: "bad value!" } }, "PAYLOAD_FIELD_INVALID"],
-    [{ ...abuse, market: "NG-ABUJA" }, "SCOPE_MISMATCH"],
-    [{ ...abuse, scope: { ...abuse.scope, tenant: "tenant-z" } }, "SCOPE_MISMATCH"],
+    [{ ...abuse, appended_at: new Date(Date.now() + 3600000).toISOString() }, "TIMESTAMP_INVALID"],
+    [{ ...abuse, occurred_at: new Date(Date.parse(abuse.appended_at) + 3600000).toISOString() }, "TIMESTAMP_INVALID"],
+    [{ ...abuse, state: "open" }, "PAYLOAD_FIELD_INVALID"],
+    [{ ...abuse, subject: { kind: "abuse_report", id: "bad id!" } }, "PAYLOAD_FIELD_INVALID"],
+    [{ ...account, subject: { kind: "partner_account", id: "not-a-uuid" } }, "PAYLOAD_FIELD_INVALID"],
   ];
   for (const [ev, reason] of reasons) assert.equal(verifyEvent(ev, scope).reason, reason, reason);
-  // An owner that does not record a dimension ("") matches the partition.
-  assert.equal(verifyEvent({ ...abuse, scope: { ...abuse.scope, zone: "" } }, scope).ok, true);
-  assert.equal(verifyEvent({ ...abuse, payload: { ...abuse.payload, extra: 1 } }, scope).reason, "PAYLOAD_FIELD_UNKNOWN");
 });
 
 test("bridge client: the approval claim is checked locally before anything is sent", async () => {

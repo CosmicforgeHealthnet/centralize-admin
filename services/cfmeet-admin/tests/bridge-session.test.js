@@ -20,7 +20,7 @@ test("feed workload renews its assertion session before the Bridge five-minute e
   const bridgeClient = { call: async (capability, request) => {
     calls.push(request.staff);
     assert.ok(clock / 1000 - request.staff.authTime < 300);
-    return { result: { head_sequence: 0, events: [] } };
+    return { result: { items: [], next_cursor: null } };
   } };
   const consumer = createBridgeConsumer({ feed, store, bridgeClient, now: () => clock });
   await consumer.syncPartition(scope);

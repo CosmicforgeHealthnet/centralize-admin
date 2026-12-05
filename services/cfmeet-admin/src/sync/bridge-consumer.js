@@ -2,12 +2,20 @@
 
 // Stage A worker: CF Meet Admin Bridge HQ event feed -> CF Meet Admin.
 //
+// The feed is hq.events.feed (GET /hq/events, SCOPED_WINDOW): HqEventPage
+// {items, next_cursor}, items in increasing sequence; next_cursor is the
+// last sequence of the page when more follow, null when the feed is caught
+// up. The cursor HQ sends is the last sequence it has committed, which is
+// exactly the partition's persisted last_sequence.
+//
 //   for each approved feed scope (partition), under a fenced lease:
 //     1. retry a pending ACK (committed but not yet acknowledged);
-//     2. read one bounded page after the committed cursor;
-//     3. verify each event (pinned adapters, scope, ordering) and apply it
-//        in its own transaction; stop at the first event that cannot be
-//        verified or applied (quarantine + hold; never skipped);
+//     2. read bounded pages after the committed cursor, following
+//        next_cursor until it is null (at most MAX_PAGES_PER_RUN pages);
+//     3. verify each item (pinned adapter for its type and producer,
+//        subject kind, declared fields, ordering) and apply it in its own
+//        transaction; stop at the first item that cannot be verified or
+//        applied (quarantine + hold; never skipped);
 //     4. ACK the committed cursor to the Bridge (only after commit);
 //     5. publish sync-health observations.
 //
@@ -17,12 +25,16 @@
 // Bridge never depends on Headquarters being online.
 
 const { randomUUID } = require("node:crypto");
-const { verifyEvent, rawDigest } = require("./bridge-events");
+const { verifyEvent, rawDigest, PINNED_ADAPTERS } = require("./bridge-events");
 const { partitionKeyFor } = require("./store");
 const { PINNED_BRIDGE_CONTRACT } = require("../bridge/contracts");
 const R = require("../bridge/contracts/registry");
 
 const SESSION_ROTATE_MS = 120 * 1000;
+// The Bridge's consumer name is ^[a-z][a-z0-9._-]{0,63}$ (HqEventAckRequest);
+// "<consumer>.p-<20 hex>" stays within it for a consumer of at most 40.
+const CONSUMER = /^[a-z][a-z0-9._-]{0,39}$/;
+const EVENTS_INBOX_PROJECTION = "events.inbox";
 const WINDOW_MS = 31 * 24 * 3600 * 1000 - 5 * 60 * 1000;
 const MAX_PAGES_PER_RUN = 20;
 
@@ -33,6 +45,7 @@ function contractRevision() {
 
 function createBridgeConsumer({ feed, store, bridgeClient, workerId = "cfmeet-feed-" + randomUUID().slice(0, 8), now = Date.now, logger = () => {}, hooks = {} }) {
   if (!feed || !feed.enabled) throw new Error("FEED_DISABLED");
+  if (!CONSUMER.test(String(feed.consumer))) throw new Error("FEED_CONSUMER_INVALID");
   const revision = contractRevision();
   let session = { id: "feed-" + randomUUID(), startedAt: Math.floor(now() / 1000) };
 
@@ -46,11 +59,11 @@ function createBridgeConsumer({ feed, store, bridgeClient, workerId = "cfmeet-fe
 
   // The Bridge keeps ONE acknowledged sequence per consumer name, while this
   // worker keeps one cursor per feed scope. Each partition therefore ACKs as
-  // its own consumer, so partitions never regress each other's ACK.
+  // its own consumer, so partitions never regress each other's ACK. Partition
+  // keys hold characters the Bridge refuses in a consumer name (upper case,
+  // ':'), so the name carries a digest of the key.
   function consumerName(key) {
-    const name = feed.consumer + "." + key;
-    if (name.length <= 128) return name;
-    return feed.consumer.slice(0, 80) + ".p-" + require("node:crypto").createHash("sha256").update(key).digest("hex").slice(0, 40);
+    return feed.consumer + ".p-" + require("node:crypto").createHash("sha256").update(key).digest("hex").slice(0, 20);
   }
 
   function window() {
@@ -103,11 +116,13 @@ function createBridgeConsumer({ feed, store, bridgeClient, workerId = "cfmeet-fe
         const outcome = await ack(scope, key, token, last);
         if (outcome !== "ACKED") { status = "PARTIAL"; errorCode = outcome; }
       }
+      let cursor = last > 0 ? String(last) : null;
+      let seen = last;
       pages: for (let page = 0; page < MAX_PAGES_PER_RUN; page += 1) {
         let res;
         try {
           const query = queryFor("hq.events.feed", scope, feed.pageSize);
-          if (last > 0) query.cursor = String(last);
+          if (cursor !== null) query.cursor = cursor;
           res = await bridgeClient.call("hq.events.feed", { staff: staffFor(scope), query });
         } catch (err) {
           status = counts.applied ? "PARTIAL" : "FAILED";
@@ -116,23 +131,33 @@ function createBridgeConsumer({ feed, store, bridgeClient, workerId = "cfmeet-fe
           break;
         }
         counts.pages += 1;
-        const result = res.result;
-        await store.setHead(key, workerId, token, result.head_sequence);
+        // The page itself was validated against the pinned HqEventPage schema
+        // by the Bridge client. next_cursor must be the last item's sequence
+        // when more follow; anything else is refused before any item is
+        // applied (nothing to quarantine: no item is at fault).
+        const { items, next_cursor: nextCursor } = res.result;
+        if (nextCursor !== null && (!items.length || nextCursor !== String(items[items.length - 1].sequence))) {
+          status = counts.applied ? "PARTIAL" : "FAILED";
+          errorCode = "FEED_CURSOR_INVALID";
+          await store.recordError(key, errorCode);
+          break;
+        }
         let previous = last;
-        for (const event of result.events) {
+        for (const item of items) {
           counts.received += 1;
-          const seq = event && event.sequence;
-          if (!Number.isSafeInteger(seq) || seq <= previous || seq > result.head_sequence) {
-            const outcome = await store.rejectEvent(key, workerId, token, { event, reason: Number.isSafeInteger(seq) && seq <= previous ? "SEQUENCE_OUT_OF_ORDER" : "SEQUENCE_INVALID", digest: rawDigest(event), delivery: "FEED" });
+          const seq = item && item.sequence;
+          if (!Number.isSafeInteger(seq) || seq <= previous) {
+            const outcome = await store.rejectEvent(key, workerId, token, { event: item, reason: Number.isSafeInteger(seq) ? "SEQUENCE_OUT_OF_ORDER" : "SEQUENCE_INVALID", digest: rawDigest(item), delivery: "FEED" });
             counts.quarantined += 1;
             if (outcome === "LEASE_LOST") leaseLost = true;
             status = leaseLost ? "LEASE_LOST" : "HELD";
             errorCode = "SEQUENCE_ANOMALY";
             break pages;
           }
-          const verified = verifyEvent(event, scope, { now: now() });
+          seen = Math.max(seen, seq);
+          const verified = verifyEvent(item, scope, { now: now() });
           if (!verified.ok) {
-            const outcome = await store.rejectEvent(key, workerId, token, { event, reason: verified.reason, digest: verified.digest, delivery: "FEED" });
+            const outcome = await store.rejectEvent(key, workerId, token, { event: item, reason: verified.reason, digest: verified.digest, delivery: "FEED" });
             counts.quarantined += 1;
             if (outcome === "LEASE_LOST") leaseLost = true;
             status = leaseLost ? "LEASE_LOST" : "HELD";
@@ -140,7 +165,7 @@ function createBridgeConsumer({ feed, store, bridgeClient, workerId = "cfmeet-fe
             break pages;
           }
           if (hooks.beforeCommit) await hooks.beforeCommit({ partitionKey: key, sequence: seq });
-          const outcome = await store.applyEvent(key, workerId, token, event, verified, { delivery: "FEED", contractRevision: revision });
+          const outcome = await store.applyEvent(key, workerId, token, verified.event, verified, { delivery: "FEED", contractRevision: revision });
           if (outcome === "LEASE_LOST") { leaseLost = true; status = "LEASE_LOST"; errorCode = "FENCING_TOKEN_SUPERSEDED"; break pages; }
           if (outcome === "HELD" || outcome === "QUARANTINED_HELD") { counts.quarantined += outcome === "QUARANTINED_HELD" ? 1 : 0; status = "HELD"; errorCode = "PARTITION_HELD"; break pages; }
           if (outcome === "DUPLICATE") counts.duplicate += 1;
@@ -148,11 +173,14 @@ function createBridgeConsumer({ feed, store, bridgeClient, workerId = "cfmeet-fe
           else if (outcome === "GAP_APPLIED") counts.gap_applied += 1;
           else if (outcome === "SCOPE_CONFLICT") { counts.scope_conflict += 1; counts.quarantined += 1; }
           else counts.applied += 1;
-          if (outcome !== "DUPLICATE") last = seq;
+          last = seq;
           previous = seq;
           if (hooks.afterCommit) await hooks.afterCommit({ partitionKey: key, sequence: seq, outcome });
         }
-        if (result.events.length < feed.pageSize) break;
+        // The highest sequence the Bridge has shown (the head once caught up).
+        await store.setHead(key, workerId, token, seen);
+        if (nextCursor === null) break;
+        cursor = nextCursor;
       }
       // ACK only what is committed, never past a hold or an uncommitted event.
       if (!leaseLost) {
@@ -185,15 +213,24 @@ function createBridgeConsumer({ feed, store, bridgeClient, workerId = "cfmeet-fe
     let status = "SUCCEEDED";
     let errorCode = null;
     try {
+      details.bridge_head = lease.head_sequence === null ? null : Number(lease.head_sequence);
       try {
+        // ProjectionStatus {projections: [{name, freshness, coverage, last_event_at,
+        // lag_seconds, open_gaps, quarantined}]}: the owner events reach the
+        // feed through the Bridge's events.inbox projection, so its coverage
+        // is the Bridge-side coverage of every pinned adapter's source.
         const res = await bridgeClient.call("hq.projections.status", { staff: staffFor(scope), query: queryFor("hq.projections.status", scope, 1) });
-        const st = res.result;
-        details.bridge_head = st.head_sequence;
-        details.bridge_consumer_lag = Object.prototype.hasOwnProperty.call(st.consumer_lag, consumerName(key)) ? st.consumer_lag[consumerName(key)] : null;
-        details.bridge_quarantined = st.quarantined;
-        details.source_coverage = st.sources.map((s) => ({ source_service: s.source_service, entity_type: s.entity_type, coverage: s.coverage, open_gaps: s.open_gaps, freshness: s.freshness }));
-        await store.recordSourceCoverage(st.sources, st.as_of);
-        await store.setHead(key, workerId, token, st.head_sequence);
+        const inbox = res.result.projections.find((p) => p.name === EVENTS_INBOX_PROJECTION) || null;
+        details.bridge_events_inbox = inbox ? { freshness: inbox.freshness, coverage: inbox.coverage, open_gaps: inbox.open_gaps, quarantined: inbox.quarantined, last_event_at: inbox.last_event_at } : null;
+        details.bridge_quarantined = inbox ? inbox.quarantined : null;
+        const complete = Boolean(inbox) && inbox.coverage === "COMPLETE" && inbox.open_gaps === 0;
+        const sources = [...new Map(PINNED_ADAPTERS.adapters.map((a) => [a.source_service + "|" + a.entity_type, a])).values()].map((a) => ({
+          source_service: a.source_service, entity_type: a.entity_type, coverage: complete ? "COMPLETE" : "PARTIAL_COVERAGE",
+          open_gaps: inbox && Number.isSafeInteger(inbox.open_gaps) ? inbox.open_gaps : 0, last_backfill_status: "NONE", freshness: inbox ? inbox.freshness : "UNAVAILABLE",
+        }));
+        details.source_coverage = sources.map((x) => ({ source_service: x.source_service, entity_type: x.entity_type, coverage: x.coverage, open_gaps: x.open_gaps, freshness: x.freshness }));
+        await store.recordSourceCoverage(sources, res.asOf || new Date(now()).toISOString());
+        if (!inbox) { status = "PARTIAL"; errorCode = "PROJECTION_STATUS_INBOX_MISSING"; }
       } catch (err) {
         status = "PARTIAL";
         errorCode = "PROJECTION_STATUS_" + (err.category || "UNAVAILABLE");
@@ -202,26 +239,27 @@ function createBridgeConsumer({ feed, store, bridgeClient, workerId = "cfmeet-fe
       // Rewind: sequences committed by the Bridge after we passed them.
       const last = Number(lease.last_sequence);
       let cursor = Math.max(0, last - feed.rewindEvents);
-      while (cursor < last) {
+      rewind: while (cursor < last) {
         let res;
         try {
           const query = queryFor("hq.events.feed", scope, 100);
           if (cursor > 0) query.cursor = String(cursor);
           res = await bridgeClient.call("hq.events.feed", { staff: staffFor(scope), query });
         } catch (err) { status = "PARTIAL"; errorCode = errorCode || "REWIND_" + (err.category || "UNAVAILABLE"); break; }
-        if (!res.result.events.length) break;
-        for (const event of res.result.events) {
-          if (!Number.isSafeInteger(event.sequence) || event.sequence > last) { cursor = last; break; }
-          const verified = verifyEvent(event, scope, { now: now() });
-          if (!verified.ok) { await store.rejectEvent(key, workerId, token, { event, reason: verified.reason, digest: verified.digest, delivery: "REWIND" }); counts.rewind_conflicts += 1; continue; }
-          const outcome = await store.applyEvent(key, workerId, token, event, verified, { delivery: "REWIND", contractRevision: revision });
+        const { items, next_cursor: nextCursor } = res.result;
+        for (const item of items) {
+          if (!Number.isSafeInteger(item.sequence) || item.sequence > last) break rewind;
+          if (item.sequence <= cursor) { status = "PARTIAL"; errorCode = errorCode || "REWIND_SEQUENCE_ANOMALY"; break rewind; }
+          cursor = item.sequence;
+          const verified = verifyEvent(item, scope, { now: now() });
+          if (!verified.ok) { await store.rejectEvent(key, workerId, token, { event: item, reason: verified.reason, digest: verified.digest, delivery: "REWIND" }); counts.rewind_conflicts += 1; continue; }
+          const outcome = await store.applyEvent(key, workerId, token, verified.event, verified, { delivery: "REWIND", contractRevision: revision });
           if (outcome === "LEASE_LOST") throw Object.assign(new Error(), { leaseLost: true });
           if (outcome === "LATE_APPLIED" || outcome === "LATE_STALE") counts.late_applied += 1;
           else if (outcome === "DUPLICATE") counts.rewind_duplicates += 1;
           else if (outcome.startsWith("QUARANTINED")) counts.rewind_conflicts += 1;
-          cursor = Math.max(cursor, event.sequence);
         }
-        if (res.result.events.length < 100) break;
+        if (nextCursor === null || !items.length) break;
       }
 
       // No snapshot backfill contract exists in the CF Meet Bridge interface

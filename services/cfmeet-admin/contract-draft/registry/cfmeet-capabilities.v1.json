@@ -3,7 +3,7 @@
  "contract_version": "1.0.0",
  "bridge_base_path": "/internal/cfmeet-admin/v1",
  "source_artifacts": {
-  "openapi_sha256": "6d095d8fb638bc01f084a75df3e3b8659b39ac8029546852ffbd4687f7304a51",
+  "openapi_sha256": "78da90c60103a5fdc07dab64ff46fa05605f04f37579761af8073569e5ae9655",
   "capability_matrix_sha256": "003a331acebc36e36c0137eccfd1cf3f810097c021dc30cdd4254d1cde48a0a9"
  },
  "totals": {
@@ -171,7 +171,7 @@
    "success_status": 200,
    "success_media": "application/json",
    "result_schema": {
-    "$ref": "#/components/schemas/HQEventFeed"
+    "$ref": "#/components/schemas/HqEventPage"
    },
    "matrix_state": "READ_ONLY",
    "permission": "hq.events.read",
@@ -208,12 +208,12 @@
    ],
    "purposes": [],
    "request_body": {
-    "$ref": "#/components/schemas/HQEventAck"
+    "$ref": "#/components/schemas/HqEventAckRequest"
    },
    "success_status": 200,
    "success_media": "application/json",
    "result_schema": {
-    "$ref": "#/components/schemas/HQEventAckResult"
+    "$ref": "#/components/schemas/HqEventAck"
    },
    "matrix_state": "AVAILABLE",
    "permission": "hq.events.ack",
@@ -298,7 +298,7 @@
    "success_status": 200,
    "success_media": "application/json",
    "result_schema": {
-    "$ref": "#/components/schemas/HQProjectionStatus"
+    "$ref": "#/components/schemas/ProjectionStatus"
    },
    "matrix_state": "READ_ONLY",
    "permission": "hq.projections.read",

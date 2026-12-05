@@ -7,8 +7,10 @@ require("./helpers/target-contract");
 // Section 8 Stage A (Bridge -> CF Meet Admin) and the Stage B derived outbox
 // on disposable PostgreSQL with the disposable secure Bridge (real TLS 1.3
 // mTLS, HMAC v2, Ed25519). Runs only with CFMEET_ADMIN_TEST_DATABASE_URL.
-// Each scenario uses its own feed partition (tenant); the Bridge outbox is
-// global, so per-partition sequence holes are normal, as in production.
+// The feed is the pinned HqEventPage {items, next_cursor} of HqEvent items.
+// Each scenario uses its own feed partition (tenant); the fake Bridge shows
+// each tenant only its own items (test isolation: the real feed is
+// product-wide), so per-partition sequence holes are normal.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -71,7 +73,7 @@ test("Stage A and Stage B on disposable PostgreSQL", { skip: !ADMIN_URL && "CFME
   const secret = randomBytes(32);
   const fake = await startFakeBridge({ pki, workloadUri: "cf://test/hq/product-integration-core", staffPublicKey: publicKey, hmacKeys: { "svc-1": { secret, expires: Date.now() + 3600000 } } });
   t.after(async () => { await fake.close(); pki.cleanup(); });
-  const bridge = bridgeConfigFor(pki, fake.port, { staffPrivateKey: privateKey, hmacSecret: secret, tenants: ["tenant-a", "tenant-b", "tenant-c", "tenant-d", "tenant-e", "tenant-f", "tenant-g"] });
+  const bridge = bridgeConfigFor(pki, fake.port, { staffPrivateKey: privateKey, hmacSecret: secret, tenants: ["tenant-a", "tenant-b", "tenant-c", "tenant-d", "tenant-e", "tenant-f", "tenant-g", "tenant-h", "tenant-i", "tenant-j", "tenant-k"] });
   const bridgeClient = createBridgeClient(bridge, { metrics: {} });
   const store = createPipelineStore(pool, { serviceInstanceId: F.INSTANCE });
   const consumerFor = (tenant, opts = {}) => {
@@ -85,7 +87,7 @@ test("Stage A and Stage B on disposable PostgreSQL", { skip: !ADMIN_URL && "CFME
 
   await t.test("ingests verified events, ACKs the Bridge only after commit, projects, derives and publishes contiguous HQ events", async () => {
     const s = scope("tenant-a");
-    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-1", status: "OPEN", severity: "CRITICAL", scope: s }));
+    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-1", state: "OPEN", scope: s }));
     fake.publish((n) => X.abuseEvent({ sequence: n, ref: "other-tenant", scope: scope("tenant-z") })); // another partition's event: a normal hole
     fake.publish((n) => X.verificationEvent({ sequence: n, scope: s }));
     fake.publish((n) => X.abuseEvent({ sequence: n, source: "calling", ref: "report-calling-1", scope: s }));
@@ -98,15 +100,19 @@ test("Stage A and Stage B on disposable PostgreSQL", { skip: !ADMIN_URL && "CFME
     assert.equal(Number(p.acked_sequence), 4);
     assert.equal(fake.state.consumers[c.consumerName(p.partition_key)], 4, "Bridge ACK equals the committed cursor");
     assert.equal((await q("SELECT count(*)::int AS n FROM cfmeet_admin.bridge_event_inbox WHERE partition_key = $1", [p.partition_key]))[0].n, 3);
-    const inbox = await q("SELECT payload FROM cfmeet_admin.bridge_event_inbox WHERE partition_key = $1 AND entity_type = 'abuse_report'", [p.partition_key]);
-    assert.equal(inbox[0].payload.status, "OPEN");
+    const inbox = await q("SELECT payload FROM cfmeet_admin.bridge_event_inbox WHERE partition_key = $1 AND entity_type = 'abuse_report' ORDER BY sequence", [p.partition_key]);
+    assert.deepEqual(Object.keys(inbox[0].payload).sort(), ["occurred_at", "report_id", "state", "version"], "the adapter's declared fields only");
+    assert.equal(inbox[0].payload.state, "OPEN");
+    assert.equal(inbox[0].payload.report_id, "report-1");
     assert.equal(JSON.stringify(inbox).includes("phone"), false);
     // Owner events feed projections (local reports); HQ datasets come from
     // Bridge dataset pulls (below), never from guessed projection counts.
     assert.equal((await q("SELECT count(*)::int AS n FROM cfmeet_admin.entity_projections WHERE partition_key = $1 AND entity_type = 'abuse_report'", [p.partition_key]))[0].n, 2, "two owners, one adapter each");
     const [rec] = await c.reconcile();
     assert.equal(rec.status, "SUCCEEDED", JSON.stringify(rec));
-    assert.equal(rec.details.bridge_head, 4);
+    assert.equal(rec.details.bridge_head, 4, "the highest sequence the feed has shown");
+    assert.equal(rec.details.bridge_events_inbox.coverage, "COMPLETE");
+    assert.ok(rec.details.source_coverage.every((x) => x.coverage === "COMPLETE"));
     // Certified Bridge datasets are pulled as daily series.
     const pullerFor = (tenant, certified = ["cfmeet.trust_safety_queue"]) => createDatasetPuller({ feed: feedFor(tenant), store, bridgeClient, certifiedDatasets: certified, days: 2 });
     fake.state.datasets["cfmeet.trust_safety_queue"] = { coverage: "PARTIAL", metrics: { open_messaging: 3, open_calling: 1, open_communications: 0, open_meetings: null } };
@@ -146,7 +152,7 @@ test("Stage A and Stage B on disposable PostgreSQL", { skip: !ADMIN_URL && "CFME
     assert.equal(ev.envelope, "cosmicforge.product-admin.event/v1");
     assert.equal(ev.schema_id, "cosmicforge.metric-observation");
     assert.deepEqual(ev.scope, { market: s.market, organization: s.organization, zone: s.zone, tenant: s.tenant });
-    assert.equal(Object.keys(ev.payload).includes("status"), false, "raw Bridge bodies never reach HQ");
+    assert.equal(Object.keys(ev.payload).includes("report_id"), false, "raw Bridge bodies never reach HQ");
     const lineage = await q("SELECT operation FROM cfmeet_admin.projection_lineage WHERE partition_key = $1", [p.partition_key]);
     assert.ok(lineage.some((l) => l.operation === "APPLY_EVENT"));
     // A second run with nothing new changes nothing.
@@ -157,21 +163,21 @@ test("Stage A and Stage B on disposable PostgreSQL", { skip: !ADMIN_URL && "CFME
     void outCount;
   });
 
-  await t.test("tombstones, older versions and entity-version gaps; snapshot backfill repairs the gap", async () => {
+  await t.test("older versions and entity-version gaps are fenced; no snapshot backfill exists", async () => {
     const s = scope("tenant-b");
     const c = await consumerFor("tenant-b");
-    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-b1", version: 1, scope: s }));
-    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-b1", version: 2, scope: s, tombstone: true }));
-    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-b1", version: 1, status: "DISMISSED", scope: s, eventId: randomUUID() }));
+    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-b1", version: 2, state: "UNDER_REVIEW", scope: s }));
+    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-b1", version: 1, state: "DISMISSED", scope: s, eventId: randomUUID() }));
     fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-b2", version: 1, scope: s }));
-    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-b2", version: 3, status: "ESCALATED", scope: s }));
+    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-b2", version: 3, state: "ESCALATED", scope: s }));
     const [r] = await c.tick();
     assert.equal(r.status, "SUCCEEDED", JSON.stringify(r));
     assert.equal(r.stale, 1);
     assert.equal(r.gap_applied, 1);
+    assert.equal(r.pages, 2, "page size 3: one full page, then the rest");
     const b1 = (await q("SELECT * FROM cfmeet_admin.entity_projections WHERE entity_ref = 'report-b1'"))[0];
-    assert.equal(b1.tombstone, true);
-    assert.deepEqual(b1.payload, {});
+    assert.equal(b1.tombstone, false);
+    assert.equal(b1.payload.state, "UNDER_REVIEW");
     assert.equal(Number(b1.entity_version), 2, "an older version never overwrites a newer one");
     const gaps = await q("SELECT * FROM cfmeet_admin.entity_version_gaps WHERE entity_ref = 'report-b2' AND repaired_at IS NULL");
     assert.equal(gaps.length, 1);
@@ -191,7 +197,7 @@ test("Stage A and Stage B on disposable PostgreSQL", { skip: !ADMIN_URL && "CFME
     const first = fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-c1", scope: s }));
     await c.tick();
     const heldBefore = Number((await partitionOf("tenant-c")).last_sequence);
-    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-c1", version: 2, status: "DISMISSED", scope: s, eventId: first.event_id }));
+    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-c1", version: 2, state: "DISMISSED", scope: s, eventId: first.event_id }));
     fake.publish((n) => X.abuseEvent({ sequence: n, ref: "report-c2", scope: s }));
     const [r] = await c.tick();
     assert.equal(r.status, "HELD");
@@ -213,43 +219,114 @@ test("Stage A and Stage B on disposable PostgreSQL", { skip: !ADMIN_URL && "CFME
     assert.equal(Number((await partitionOf("tenant-c")).last_sequence), heldBefore);
   });
 
-  await t.test("unverifiable events (unknown type, cross-tenant, bad payload, out-of-order) are quarantined and hold the cursor", async () => {
+  await t.test("unverifiable items (unknown type, wrong producer, wrong subject kind, bad declared field, out-of-order) are quarantined and hold the cursor", async () => {
     const cases = [
-      ["tenant-d", (n, s) => ({ ...X.abuseEvent({ sequence: n, scope: s }), event_type: "abuse.report.deleted.v1" }), "EVENT_TYPE_UNKNOWN"],
-      ["tenant-e", (n) => ({ ...X.abuseEvent({ sequence: n, scope: scope("tenant-q") }), forceVisibleTo: "tenant-e" }), "SCOPE_MISMATCH"],
-      ["tenant-f", (n, s) => { const e = X.abuseEvent({ sequence: n, scope: s }); e.payload.status = "PURGED"; return e; }, "PAYLOAD_FIELD_INVALID"],
+      ["tenant-d", (n) => ({ ...X.abuseEvent({ sequence: n }), type: "abuse.report.deleted.v1" }), "EVENT_TYPE_UNKNOWN"],
+      // The pinned HqEvent schema allows any opaque subject id; the adapter declares account ids as UUIDs.
+      ["tenant-f", (n) => ({ ...X.accountEvent({ sequence: n }), subject: { kind: "partner_account", id: "acct-1" } }), "PAYLOAD_FIELD_INVALID"],
+      ["tenant-i", (n) => ({ ...X.abuseEvent({ sequence: n }), producer: "notifications" }), "SOURCE_MISMATCH"],
+      ["tenant-j", (n) => ({ ...X.accountEvent({ sequence: n }), subject: { kind: "partner_workspace", id: randomUUID() } }), "ENTITY_TYPE_MISMATCH"],
     ];
     for (const [tenant, build, reason] of cases) {
       const c = await consumerFor(tenant);
-      fake.publish((n) => build(n, scope(tenant)));
+      const item = fake.publish((n) => X.visibleTo(build(n), tenant));
       const [r] = await c.tick();
       assert.equal(r.status, "HELD", tenant);
       assert.equal(r.reason, reason, tenant);
-      assert.equal(Number((await partitionOf(tenant)).last_sequence), 0);
+      const p = await partitionOf(tenant);
+      assert.equal(Number(p.last_sequence), 0);
+      assert.equal(Number(p.hold_sequence), item.sequence);
+      const [qr] = await q("SELECT * FROM cfmeet_admin.event_quarantine WHERE partition_key = $1", [p.partition_key]);
+      assert.equal(qr.reason, reason);
+      assert.equal(qr.event_id, item.event_id);
+      assert.equal(qr.event_type, item.type);
+      assert.equal((await q("SELECT count(*)::int AS n FROM cfmeet_admin.entity_projections WHERE partition_key = $1", [p.partition_key]))[0].n, 0, "fail closed: nothing projected");
+      assert.equal(fake.state.consumers[c.consumerName(p.partition_key)] || 0, 0, "never ACKed past");
     }
+    // Out of order inside a page: the first item applies, the regression holds.
     const c = await consumerFor("tenant-g");
-    const s = scope("tenant-g");
     fake.state.handlers["hq.events.feed"] = ({ query }) => query.tenant === "tenant-g"
-      ? { result: { events: [X.abuseEvent({ sequence: 900002, scope: s }), X.abuseEvent({ sequence: 900001, scope: s })], next_sequence: 900002, head_sequence: 900002, as_of: new Date().toISOString() } }
+      ? { result: { items: [X.abuseEvent({ sequence: 900002, ref: "report-g1" }), X.abuseEvent({ sequence: 900001, ref: "report-g2" })], next_cursor: null } }
       : undefined;
     const [r] = await c.tick();
     delete fake.state.handlers["hq.events.feed"];
     assert.equal(r.status, "HELD");
     assert.equal(r.reason, "SEQUENCE_ANOMALY");
-    assert.equal(Number((await partitionOf("tenant-g")).last_sequence), 900002 - 0 > 0 ? Number((await partitionOf("tenant-g")).last_sequence) : 0);
-    // Unit-level verification reasons that the Bridge contract itself already blocks.
-    const ev = X.abuseEvent({ sequence: 1, scope: scope("tenant-a") });
-    assert.equal(verifyEvent({ ...ev, product: "healthnet" }, scope("tenant-a")).reason, "PRODUCT_MISMATCH");
-    assert.equal(verifyEvent({ ...ev, classification: "RESTRICTED_PII" }, scope("tenant-a")).reason, "CLASSIFICATION_NOT_EXPORTABLE");
-    assert.equal(verifyEvent({ ...ev, classification: "OPERATIONS_MINIMIZED" }, scope("tenant-a")).reason, "CLASSIFICATION_MISMATCH");
-    assert.equal(verifyEvent({ ...ev, source_service: "customer-service" }, scope("tenant-a")).reason, "SOURCE_MISMATCH");
-    assert.equal(verifyEvent({ ...ev, source_service: "developer-platform" }, scope("tenant-a")).reason, "SOURCE_MISMATCH", "a known owner without an adapter for this type");
-    assert.equal(verifyEvent({ ...ev, source_service: "communications" }, scope("tenant-a")).ok, true, "every enrolled owner of a multi-owner type verifies");
-    assert.equal(verifyEvent({ ...ev, payload: { ...ev.payload, phone: "+234" } }, scope("tenant-a")).reason, "PAYLOAD_FIELD_UNKNOWN");
-    assert.equal(verifyEvent({ ...ev, tombstone: true }, scope("tenant-a")).reason, "TOMBSTONE_WITH_PAYLOAD");
-    assert.equal(verifyEvent({ ...ev, emitted_at: new Date(Date.now() + 3600000).toISOString() }, scope("tenant-a")).reason, "TIMESTAMP_INVALID");
-    assert.equal(verifyEvent({ ...ev, schema: "other.v2" }, scope("tenant-a")).reason, "SCHEMA_UNSUPPORTED");
-    assert.equal(verifyEvent(ev, { ...scope("tenant-a"), organization: "other-org" }).reason, "SCOPE_MISMATCH");
+    assert.equal(Number((await partitionOf("tenant-g")).last_sequence), 900002);
+    assert.equal((await q("SELECT reason FROM cfmeet_admin.event_quarantine WHERE partition_key = $1", [partitionKeyFor(scope("tenant-g"))]))[0].reason, "SEQUENCE_OUT_OF_ORDER");
+    // A next_cursor that is not the page's last sequence is refused before anything is applied (no hold: no item is at fault).
+    const k = await consumerFor("tenant-k");
+    fake.state.handlers["hq.events.feed"] = ({ query }) => query.tenant === "tenant-k"
+      ? { result: { items: [X.abuseEvent({ sequence: 800001, ref: "report-k1" })], next_cursor: "800005" } }
+      : undefined;
+    const [bad] = await k.tick();
+    delete fake.state.handlers["hq.events.feed"];
+    assert.equal(bad.status, "FAILED");
+    assert.equal(bad.reason, "FEED_CURSOR_INVALID");
+    const pk = await partitionOf("tenant-k");
+    assert.equal(Number(pk.last_sequence), 0);
+    assert.equal(pk.hold_sequence, null);
+    assert.equal(pk.last_error_code, "FEED_CURSOR_INVALID");
+    // A page that is not an HqEventPage (here: HQ's former draft envelope) never reaches the verifier:
+    // the Bridge client checks every response against the pinned schema.
+    const envelope = (result) => JSON.stringify({ contract_version: "1.0", product: "cfmeet", correlation_id: randomUUID(), as_of: new Date().toISOString(), freshness: "LIVE", result });
+    fake.state.handlers["hq.events.feed"] = ({ query }) => query.tenant === "tenant-k"
+      ? { raw: envelope({ events: [X.abuseEvent({ sequence: 800002, ref: "report-k2" })], next_sequence: 800002, head_sequence: 800002, as_of: new Date().toISOString() }) }
+      : undefined;
+    const [draft] = await k.tick();
+    delete fake.state.handlers["hq.events.feed"];
+    assert.equal(draft.status, "FAILED");
+    assert.equal(draft.reason, "BRIDGE_CONTRACT_MISMATCH");
+    assert.equal(Number((await partitionOf("tenant-k")).last_sequence), 0, "nothing applied");
+  });
+
+  await t.test("every pinned event type projects its declared payload, pages follow next_cursor, redelivery is idempotent", async () => {
+    const tenant = "tenant-h";
+    const s = scope(tenant);
+    const c = await consumerFor(tenant);
+    const published = X.ADAPTERS.map((adapter) => fake.publish((n) => X.adapterEvent(adapter, { sequence: n, state: "ACTIVE", version: 2, scope: s })));
+    assert.equal(published.length, 14);
+    const before = fake.state.requests.filter((r) => r.capability === "hq.events.feed").length;
+    const [r] = await c.tick();
+    assert.equal(r.status, "SUCCEEDED", JSON.stringify(r));
+    assert.equal(r.applied, 14);
+    assert.equal(r.pages, 5, "page size 3: 14 items in 5 pages");
+    // Each page asks after the previous page's next_cursor (= its last sequence), never anything else.
+    const urls = fake.state.requests.filter((x) => x.capability === "hq.events.feed").slice(before).map((x) => new URL(x.url, "https://b").searchParams);
+    assert.deepEqual(urls.map((u) => u.get("cursor")), [null, ...[2, 5, 8, 11].map((i) => String(published[i].sequence))]);
+    assert.ok(urls.every((u) => u.get("limit") === "3" && u.get("purpose") === "event-sync" && u.get("tenant") === tenant));
+    assert.deepEqual([...urls[0].keys()], ["market", "organization", "zone", "tenant", "purpose", "limit", "start", "end"]);
+    const p = await partitionOf(tenant);
+    assert.equal(Number(p.last_sequence), published.at(-1).sequence);
+    assert.equal(Number(p.acked_sequence), published.at(-1).sequence);
+    assert.equal(Number(p.head_sequence), published.at(-1).sequence);
+    for (const [i, adapter] of X.ADAPTERS.entries()) {
+      const item = published[i];
+      const [proj] = await q("SELECT * FROM cfmeet_admin.entity_projections WHERE partition_key = $1 AND source_service = $2 AND entity_type = $3 AND entity_ref = $4", [p.partition_key, adapter.source_service, adapter.entity_type, item.subject.id]);
+      assert.ok(proj, adapter.export_type + " from " + adapter.source_service);
+      assert.equal(Number(proj.entity_version), 2);
+      assert.equal(proj.classification, adapter.classification);
+      assert.deepEqual(proj.scope, { market: s.market, organization: s.organization, zone: s.zone, tenant: s.tenant });
+      const idField = Object.keys(adapter.fields).find((f) => adapter.fields[f].source === "subject.id");
+      assert.deepEqual(proj.payload, { [idField]: item.subject.id, state: "ACTIVE", version: 2, occurred_at: item.occurred_at });
+    }
+    assert.equal((await q("SELECT count(*)::int AS n FROM cfmeet_admin.entity_projections WHERE partition_key = $1 AND entity_type IN ('partner_account', 'support_ticket')", [p.partition_key]))[0].n, 2);
+    // The same owner event delivered again at a later sequence: applied once, the cursor moves past it.
+    const again = fake.publish((n) => X.visibleTo({ ...JSON.parse(JSON.stringify(published[0])), sequence: n, appended_at: X.isoSeconds(Date.now()) }, tenant));
+    const inboxBefore = (await q("SELECT count(*)::int AS n FROM cfmeet_admin.bridge_event_inbox WHERE partition_key = $1", [p.partition_key]))[0].n;
+    const [dup] = await c.tick();
+    assert.equal(dup.status, "SUCCEEDED", JSON.stringify(dup));
+    assert.equal(dup.duplicate, 1);
+    assert.equal(dup.applied, 0);
+    assert.equal((await q("SELECT count(*)::int AS n FROM cfmeet_admin.bridge_event_inbox WHERE partition_key = $1", [p.partition_key]))[0].n, inboxBefore);
+    assert.equal(Number((await partitionOf(tenant)).last_sequence), again.sequence);
+    assert.equal(fake.state.consumers[c.consumerName(p.partition_key)], again.sequence);
+    // Nothing new: one page, nothing received, nothing changes.
+    const [idle] = await c.tick();
+    assert.equal(idle.received, 0);
+    assert.equal(idle.pages, 1);
+    // The ACK consumer name satisfies the Bridge's rule.
+    assert.match(c.consumerName(p.partition_key), /^[a-z][a-z0-9._-]{0,63}$/);
   });
 
   await t.test("crash before commit, crash after commit before ACK, ACK retry: no lost or duplicated effects", async () => {
@@ -327,8 +404,8 @@ test("Stage A and Stage B on disposable PostgreSQL", { skip: !ADMIN_URL && "CFME
     assert.equal((await other.syncPartition(scope(tenant))).status, "LEASE_LOST");
     await pool.query("UPDATE cfmeet_admin.bridge_feed_partitions SET lease_expires_at = now() - interval '1 second' WHERE partition_key = $1", [before.partition_key]);
     const takeover = await store.acquireLease(before.partition_key, "worker-B", 30);
-    const ev = X.abuseEvent({ sequence: 999999, ref: "report-zombie", scope: scope(tenant) });
-    assert.equal(await store.applyEvent(before.partition_key, "worker-A", lease.lease_token, ev, verifyEvent(ev, scope(tenant)), { delivery: "FEED", contractRevision: "x" }), "LEASE_LOST");
+    const ev = verifyEvent(X.abuseEvent({ sequence: 999999, ref: "report-zombie" }), scope(tenant));
+    assert.equal(await store.applyEvent(before.partition_key, "worker-A", lease.lease_token, ev.event, ev, { delivery: "FEED", contractRevision: "x" }), "LEASE_LOST");
     await store.releaseLease(before.partition_key, "worker-B", takeover.lease_token);
     const [resumed] = await c.tick();
     assert.equal(resumed.status, "SUCCEEDED");
@@ -374,7 +451,7 @@ test("Stage A and Stage B on disposable PostgreSQL", { skip: !ADMIN_URL && "CFME
     assert.ok(queue.json.result.rows.every((r) => r.count === null));
     const onlyA = await get("safety_queue", { ...base, tenant: "tenant-a" });
     assert.equal(onlyA.json.result.quality, "LIVE", JSON.stringify(onlyA.json.result.blockers));
-    assert.ok(onlyA.json.result.rows.some((r) => r.status === "OPEN" && r.count >= 1));
+    assert.ok(onlyA.json.result.rows.some((r) => r.state === "OPEN" && r.count >= 1));
     // Owners are never added together: one row per owner service.
     assert.ok(new Set(onlyA.json.result.rows.map((r) => r.source_service)).size >= 2);
     const lag = await get("sync_lag", base);

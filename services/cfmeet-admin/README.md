@@ -67,7 +67,7 @@ Before every pin, read "Deviations from HQ interface v1" in `cfmeet/docs/admin/c
 - **Modules.** 17 modules plus platform metadata, from accounts to telecom (design §4). Each has one `cfmeet.<module>.read` capability; commands are `cfmeet.<bridge capability id>`. See `src/modules/catalog.js`.
 - **Reports.** 16 reports (`src/modules/reports.js`):
   - Bridge summaries: meeting activity, communications metrics, partner usage, finance usage, estimated charges (withheld under partial coverage), plan spread, and service health.
-  - Local projection queues: verification, safety (4 owners), partner workspaces, Partner Portal accounts (`partner_accounts`, from `partner.account.changed.v1`), and incidents (5 owners). Owners are never added together.
+  - Local projection queues by state: verification, safety (4 owners), partner workspaces, Partner Portal accounts (`partner_accounts`, from `partner.account.changed.v1`), and incidents (4 owners). Owners are never added together.
   - Pipeline reports.
   - Telecom stays an explicit blocked dependency.
 - **Datasets.** The 8 Bridge datasets (Track A §11) are pulled by the worker every `CFMEET_BRIDGE_DATASET_PULL_SECONDS` from `GET /datasets/{id}` (SCOPED_WINDOW, `metrics-read`).
@@ -76,9 +76,15 @@ Before every pin, read "Deviations from HQ interface v1" in `cfmeet/docs/admin/c
   - Unknown metric names are refused.
   - `cfmeet.sync_health` is HQ-local.
   - Only datasets listed in `CFMEET_ADMIN_CERTIFIED_DATASETS` are pulled or served.
-- **Events.** One adapter per (owner service, export type). Abuse reports come from 4 owners and incidents from 5. Events whose owner, type or fields don't match are quarantined.
-  - From contract 2.2.0 every pinned adapter declares its fields (`{type, pattern, format, minimum, source}`; `source` names the `hq.events.feed` item member). The verifier checks declared fields as well as HQ's draft form; `declaredPayload` maps a feed item through the `source` members.
-  - The worker still reads the HQ draft feed envelope (`events`, `head_sequence`, per-event `payload` and scope). The real Bridge feed item (`HqEvent`: `sequence, event_id, type, producer, subject, state, version, occurred_at, appended_at`, page `items, next_cursor`) is not adapted yet, so real feed events are quarantined (fail closed) until the consumer maps them.
+- **Events.** The worker reads `hq.events.feed` (`GET /hq/events`, SCOPED_WINDOW, `event-sync`) as pinned: `HqEventPage {items, next_cursor}` of `HqEvent {sequence, event_id, type, producer, subject {kind, id}, state, version, occurred_at, appended_at}`.
+  - **Paging.** It asks after the partition's committed cursor (`last_sequence`, the last sequence it applied) and follows `next_cursor` until it is null (at most 20 pages per run). `next_cursor` must be the last item's sequence; anything else fails the run (`FEED_CURSOR_INVALID`) before an item is applied. Items must increase in sequence; a regression is quarantined and holds the partition (`SEQUENCE_ANOMALY`).
+  - **Verification.** Each item is checked against its pinned adapter: the type must be pinned (`EVENT_TYPE_UNKNOWN`), the producer must be an adapter's source for that type (`SOURCE_MISMATCH`), the subject kind must be the adapter's entity type (`ENTITY_TYPE_MISMATCH`), and every declared field (`{type, pattern, format, minimum, source}`, read from the item member `source` names by `declaredPayload`) must be present and valid (`PAYLOAD_FIELD_MISSING`, `PAYLOAD_FIELD_INVALID`). The page is first validated against the pinned schema by the Bridge client.
+  - **Fail closed.** An item that fails verification is quarantined (metadata and digest only) and holds the partition at that sequence: nothing after it is applied or ACKed until an operator releases the hold, and the release re-reads the same item.
+  - **Application.** A verified item becomes the projection `(producer, adapter entity type, subject id)` at `version`, with the declared payload only (e.g. `{account_id, state, version, occurred_at}`), in the partition's scope. Older versions are fenced, version gaps are recorded. The same `event_id` with the same owner content (at any sequence) is applied once; with other content it is an integrity incident (`EVENT_ID_DIGEST_CONFLICT`, held).
+  - **ACK.** Only the committed cursor is ACKed, as `<CFMEET_BRIDGE_FEED_CONSUMER>.p-<digest of the partition key>` (the Bridge's consumer rule is `^[a-z][a-z0-9._-]{0,63}$`, so the configured consumer is at most 40 characters of that alphabet).
+  - **One scope.** An `HqEvent` carries no scope: every scoped query reads the same product feed, so `CFMEET_BRIDGE_FEED_SCOPES` holds exactly one scope.
+  - **Coverage.** Reconciliation reads `hq.projections.status` and records the Bridge `events.inbox` projection's coverage for every adapter source; local report counts are withheld unless it is COMPLETE with no open gaps. It also rewinds `CFMEET_BRIDGE_FEED_REWIND_EVENTS` sequences to catch late-visible items.
+  - Local reports group by declared fields only (`state`): the feed carries no kind or severity.
   - No snapshot-backfill contract exists: open entity gaps are reported (`BACKFILL_CONTRACT_NOT_AVAILABLE`), never filled in.
 - **Container.** uid/gid **10003**, unix socket `/run/cosmicforge/cfmeet-admin.sock` (mode 0660), no `EXPOSE`.
 

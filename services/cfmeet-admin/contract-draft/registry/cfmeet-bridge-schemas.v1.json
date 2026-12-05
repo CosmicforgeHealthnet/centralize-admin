@@ -909,7 +909,102 @@
      }
     }
    },
-   "HQEventAck": {
+   "HqEvent": {
+    "description": "One owner event on the HQ feed: the authenticated producer, the event type (one of verification.case.changed.v1, abuse.report.changed.v1, partner.workspace.changed.v1, app.review.changed.v1, incident.changed.v1, pricing.version.changed.v1, from the producers in event-adapters.v1.json), the subject by kind and opaque id, its state and version (strictly increasing per producer and subject), when it happened at the owner and when the bridge appended it.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "sequence",
+     "event_id",
+     "type",
+     "producer",
+     "subject",
+     "state",
+     "version",
+     "occurred_at",
+     "appended_at"
+    ],
+    "properties": {
+     "sequence": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "event_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*\\.v[0-9]{1,3}$",
+      "maxLength": 96
+     },
+     "producer": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+     },
+     "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "kind",
+       "id"
+      ],
+      "properties": {
+       "kind": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,47}$"
+       },
+       "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+       }
+      }
+     },
+     "state": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "appended_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "HqEventPage": {
+    "description": "The append-only feed in increasing sequence, appended within the window. next_cursor is the last sequence of this page when more follow; pass the last sequence seen as cursor.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "items",
+     "next_cursor"
+    ],
+    "properties": {
+     "items": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/components/schemas/HqEvent"
+      }
+     },
+     "next_cursor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[0-9]{1,19}$"
+     }
+    }
+   },
+   "HqEventAckRequest": {
+    "description": "Acknowledge the feed up to sequence for one consumer. Not a command: no Idempotency-Key; repeating it is harmless. A sequence beyond the last appended one is COMMAND_BODY_INVALID.",
     "type": "object",
     "additionalProperties": false,
     "required": [
@@ -919,8 +1014,7 @@
     "properties": {
      "consumer": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
-      "maxLength": 128
+      "pattern": "^[a-z][a-z0-9._-]{0,63}$"
      },
      "sequence": {
       "type": "integer",
@@ -928,7 +1022,8 @@
      }
     }
    },
-   "HQEventAckResult": {
+   "HqEventAck": {
+    "description": "The consumer's acknowledged sequence. It never moves backwards: a lower value answers the stored one.",
     "type": "object",
     "additionalProperties": false,
     "required": [
@@ -938,8 +1033,7 @@
     "properties": {
      "consumer": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
-      "maxLength": 128
+      "pattern": "^[a-z][a-z0-9._-]{0,63}$"
      },
      "acknowledged_sequence": {
       "type": "integer",
@@ -947,204 +1041,52 @@
      }
     }
    },
-   "HQEventFeed": {
+   "ProjectionStatus": {
+    "description": "Freshness and coverage of every bridge projection (owner events -> summaries). Until owner events are wired (phase A7) every projection reports UNAVAILABLE.",
     "type": "object",
     "additionalProperties": false,
     "required": [
-     "events",
-     "next_sequence",
-     "head_sequence",
-     "as_of"
+     "projections"
     ],
     "properties": {
-     "events": {
+     "projections": {
       "type": "array",
-      "maxItems": 500,
+      "maxItems": 64,
       "items": {
        "type": "object",
        "additionalProperties": false,
        "required": [
-        "schema",
-        "event_id",
-        "sequence",
-        "event_type",
-        "source_service",
-        "product",
-        "entity_type",
-        "entity_ref",
-        "entity_version",
-        "tombstone",
-        "occurred_at",
-        "emitted_at",
-        "market",
-        "scope",
-        "classification",
-        "correlation_id",
-        "payload"
-       ],
-       "properties": {
-        "schema": {
-         "const": "cosmicforge.product-admin-event.v1"
-        },
-        "event_id": {
-         "type": "string",
-         "format": "uuid"
-        },
-        "sequence": {
-         "type": "integer",
-         "minimum": 1
-        },
-        "event_type": {
-         "type": "string",
-         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
-         "maxLength": 128
-        },
-        "source_service": {
-         "type": "string",
-         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
-         "maxLength": 128
-        },
-        "product": {
-         "const": "cfmeet"
-        },
-        "entity_type": {
-         "type": "string",
-         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
-         "maxLength": 128
-        },
-        "entity_ref": {
-         "type": "string",
-         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
-         "maxLength": 128
-        },
-        "entity_version": {
-         "type": "integer",
-         "minimum": 1
-        },
-        "tombstone": {
-         "type": "boolean"
-        },
-        "occurred_at": {
-         "type": "string",
-         "format": "date-time"
-        },
-        "emitted_at": {
-         "type": "string",
-         "format": "date-time"
-        },
-        "market": {
-         "type": "string",
-         "maxLength": 128
-        },
-        "scope": {
-         "type": "object",
-         "additionalProperties": false,
-         "required": [
-          "zone",
-          "organization",
-          "tenant"
-         ],
-         "properties": {
-          "zone": {
-           "type": "string",
-           "maxLength": 128
-          },
-          "organization": {
-           "type": "string",
-           "maxLength": 128
-          },
-          "tenant": {
-           "type": "string",
-           "maxLength": 128
-          }
-         }
-        },
-        "classification": {
-         "enum": [
-          "PUBLIC",
-          "INTERNAL",
-          "OPERATIONS_MINIMIZED",
-          "FINANCIAL_SENSITIVE",
-          "SAFETY_EVIDENCE"
-         ]
-        },
-        "correlation_id": {
-         "type": "string",
-         "maxLength": 128
-        },
-        "payload": {
-         "type": "object",
-         "maxProperties": 32
-        }
-       }
-      }
-     },
-     "next_sequence": {
-      "type": "integer",
-      "minimum": 0
-     },
-     "head_sequence": {
-      "type": "integer",
-      "minimum": 0
-     },
-     "as_of": {
-      "type": "string",
-      "format": "date-time"
-     }
-    }
-   },
-   "HQProjectionStatus": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": [
-     "as_of",
-     "freshness_threshold_seconds",
-     "sources",
-     "quarantined",
-     "head_sequence",
-     "consumer_lag"
-    ],
-    "properties": {
-     "as_of": {
-      "type": "string",
-      "format": "date-time"
-     },
-     "freshness_threshold_seconds": {
-      "type": "integer",
-      "minimum": 0
-     },
-     "sources": {
-      "type": "array",
-      "items": {
-       "type": "object",
-       "additionalProperties": false,
-       "required": [
-        "source_service",
-        "entity_type",
-        "projections",
-        "last_received_at",
-        "lag_seconds",
-        "open_gaps",
+        "name",
         "freshness",
         "coverage",
-        "last_backfill_status"
+        "last_event_at",
+        "lag_seconds",
+        "open_gaps",
+        "quarantined"
        ],
        "properties": {
-        "source_service": {
+        "name": {
          "type": "string",
-         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
-         "maxLength": 128
+         "pattern": "^[a-z][a-z0-9_.]{0,63}$"
         },
-        "entity_type": {
-         "type": "string",
-         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
-         "maxLength": 128
+        "freshness": {
+         "enum": [
+          "LIVE",
+          "RECENT",
+          "STALE",
+          "PARTIAL",
+          "UNKNOWN",
+          "UNAVAILABLE"
+         ]
         },
-        "projections": {
-         "type": "integer",
-         "minimum": 0
+        "coverage": {
+         "enum": [
+          "COMPLETE",
+          "PARTIAL",
+          "NONE"
+         ]
         },
-        "last_received_at": {
+        "last_event_at": {
          "type": [
           "string",
           "null"
@@ -1159,47 +1101,20 @@
          "minimum": 0
         },
         "open_gaps": {
-         "type": "integer",
+         "type": [
+          "integer",
+          "null"
+         ],
          "minimum": 0
         },
-        "freshness": {
-         "enum": [
-          "LIVE",
-          "STALE",
-          "UNKNOWN"
-         ]
-        },
-        "coverage": {
-         "enum": [
-          "COMPLETE",
-          "PARTIAL_COVERAGE"
-         ]
-        },
-        "last_backfill_status": {
-         "enum": [
-          "NONE",
-          "RUNNING",
-          "COMPLETE",
-          "PARTIAL_COVERAGE",
-          "FAILED"
-         ]
+        "quarantined": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 0
         }
        }
-      }
-     },
-     "quarantined": {
-      "type": "integer",
-      "minimum": 0
-     },
-     "head_sequence": {
-      "type": "integer",
-      "minimum": 0
-     },
-     "consumer_lag": {
-      "type": "object",
-      "additionalProperties": {
-       "type": "integer",
-       "minimum": 0
       }
      }
     }

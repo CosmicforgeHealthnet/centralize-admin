@@ -20,7 +20,8 @@
 //   - route matching only from the pinned registry; policy and feature
 //     gates; JSON responses validated against the pinned result schema
 //     before they are sent.
-// The HQ event outbox implements the Bridge feed/ACK semantics.
+// The HQ event outbox implements the Bridge feed/ACK semantics (HqEventPage
+// cursor paging, monotonic ACK per consumer).
 
 const https = require("node:https");
 const { once } = require("node:events");
@@ -125,33 +126,36 @@ async function startFakeBridge({ pki, workloadUri, staffPublicKey, hmacKeys, iss
     return null;
   }
 
-  // Bridge feed: global sequence, scope filter where "" matches any.
-  function feed(after, limit, scope) {
-    const head = state.outbox.length ? state.outbox[state.outbox.length - 1].sequence : 0;
-    const matches = (e) => (e.market === "" || e.market === scope.market) && (e.scope.zone === "" || e.scope.zone === scope.zone) && (e.scope.organization === "" || e.scope.organization === scope.organization) && (e.scope.tenant === "" || e.scope.tenant === scope.tenant);
-    // forceVisibleTo simulates a Bridge defect that leaks one event into one
-    // tenant's feed (used to prove CF Meet Admin's own scope check).
-    const events = state.outbox.filter((e) => e.sequence > after && (e.forceVisibleTo === scope.tenant || (!e.forceVisibleTo && matches(e)))).slice(0, limit).map((e) => { const { forceVisibleTo, ...rest } = e; return rest; });
-    return { events, next_sequence: events.length ? events[events.length - 1].sequence : after, head_sequence: head, as_of: new Date(now()).toISOString() };
+  // Bridge feed (hq.events.feed) as the CF Meet Bridge serves it: one global
+  // sequence, items appended in [start, end) after `cursor`, at most `limit`
+  // (default 100); next_cursor is the page's last sequence when more follow,
+  // else null. An item's `visibleTo` (non-enumerable) is test isolation only:
+  // it lets each scenario's tenant see its own items; the real feed is
+  // product-wide.
+  function feed(q) {
+    const after = q.cursor ? Number(q.cursor) : 0;
+    const limit = q.limit ? Number(q.limit) : 100;
+    const start = Date.parse(q.start);
+    const end = Date.parse(q.end);
+    const visible = state.outbox.filter((e) => e.sequence > after && (e.visibleTo === undefined || e.visibleTo === q.tenant)
+      && Date.parse(e.appended_at) >= start && Date.parse(e.appended_at) < end);
+    const page = visible.slice(0, limit).map((e) => JSON.parse(JSON.stringify(e)));
+    return { items: page, next_cursor: visible.length > limit ? String(page[page.length - 1].sequence) : null };
   }
 
   function defaultResult(cap, q, body, params) {
     const s = JSON.stringify(cap.result_schema);
     const qo = Object.fromEntries(q);
-    if (cap.id === "hq.events.feed") return { result: feed(qo.cursor ? Number(qo.cursor) : 0, Number(qo.limit), qo) };
+    if (cap.id === "hq.events.feed") return { result: feed(qo) };
     if (cap.id === "hq.events.ack") {
-      const head = state.outbox.length ? state.outbox[state.outbox.length - 1].sequence : 0;
-      const prior = state.consumers[body.consumer] || 0;
-      if (body.sequence > head || body.sequence < prior) return { status: 409, error: "conflict" };
-      state.consumers[body.consumer] = body.sequence;
-      return { result: { consumer: body.consumer, acknowledged_sequence: body.sequence } };
+      // Like the Bridge: beyond the last appended sequence is refused; a lower
+      // value answers the stored one (never moves backwards).
+      const head = state.outbox.reduce((m, e) => Math.max(m, e.sequence), 0);
+      if (body.sequence > head) return { status: 400, error: "COMMAND_BODY_INVALID" };
+      state.consumers[body.consumer] = Math.max(state.consumers[body.consumer] || 0, body.sequence);
+      return { result: { consumer: body.consumer, acknowledged_sequence: state.consumers[body.consumer] } };
     }
-    if (cap.id === "hq.projections.status") {
-      const head = state.outbox.length ? state.outbox[state.outbox.length - 1].sequence : 0;
-      const status = X.projectionStatus({ now: now(), head, coverage: state.projectionCoverage });
-      status.consumer_lag = Object.fromEntries(Object.entries(state.consumers).map(([c, acked]) => [c, head - acked]));
-      return { result: status };
-    }
+    if (cap.id === "hq.projections.status") return { result: X.projectionStatus({ now: now(), coverage: state.projectionCoverage }) };
     if (cap.id === "bridge.capabilities.read") return { result: X.capabilityStates(state.discovery) };
     if (cap.id === "bridge.datasets.read") {
       const spec = state.datasets[params.dataset_id];

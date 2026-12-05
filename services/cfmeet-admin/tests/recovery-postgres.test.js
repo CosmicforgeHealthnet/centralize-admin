@@ -114,7 +114,7 @@ test("CF Meet Admin recovery: restart, PostgreSQL outage and recovery signals", 
     // The process dies (its pool goes away); events keep arriving.
     await pool1.end();
     fake.publish((n) => X.abuseEvent({ sequence: n, ref: "r-4", scope: SCOPE }));
-    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "r-2", version: 2, status: "ACTIONED", scope: SCOPE }));
+    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "r-2", version: 2, state: "ACTIONED", scope: SCOPE }));
     // Process 2: new pool, new store, new worker identity.
     const pool2 = newPool();
     const w2 = await worker(pool2, "cfmeet-worker-2");
@@ -184,7 +184,7 @@ test("CF Meet Admin recovery: restart, PostgreSQL outage and recovery signals", 
 
   await t.test("an integrity incident is visible as a hold, quarantine and in /sync/status", async () => {
     const known = (await pool.query("SELECT event_id FROM cfmeet_admin.bridge_event_inbox WHERE partition_key = $1 ORDER BY sequence LIMIT 1", [KEY])).rows[0].event_id;
-    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "r-1", status: "ESCALATED", eventId: known, scope: SCOPE }));
+    fake.publish((n) => X.abuseEvent({ sequence: n, ref: "r-1", state: "ESCALATED", eventId: known, scope: SCOPE }));
     const ackBefore = fake.state.consumers[ackName];
     const [held] = await c.tick();
     assert.notEqual(held.status, "SUCCEEDED");
