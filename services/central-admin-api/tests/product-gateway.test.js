@@ -60,7 +60,9 @@ function fakeAuthenticate(req, _res, next) {
 const passThrough = (_req, _res, next) => next();
 
 function buildApp(gatewayDeps) {
-  const gateway = createProductGateway({ authenticate: fakeAuthenticate, requireAuthSchema: passThrough, requireRecentMfa, ...gatewayDeps });
+  // HQ section lookups (governed products) are stubbed here; the sections
+  // claim is covered by tests/product-governance.test.js.
+  const gateway = createProductGateway({ authenticate: fakeAuthenticate, requireAuthSchema: passThrough, requireRecentMfa, sectionsFor: async () => undefined, audit: async () => {}, ...gatewayDeps });
   const app = express();
   app.use(requestContext);
   app.use(express.json({ limit: "10kb" }));

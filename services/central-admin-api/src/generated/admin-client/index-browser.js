@@ -3195,6 +3195,33 @@ exports.Prisma.MailMessageProviderIdScalarFieldEnum = {
   observedAt: 'observedAt'
 };
 
+exports.Prisma.ProductActionRequestScalarFieldEnum = {
+  id: 'id',
+  productId: 'productId',
+  module: 'module',
+  section: 'section',
+  capabilityId: 'capabilityId',
+  command: 'command',
+  commandDigest: 'commandDigest',
+  reason: 'reason',
+  approvalRequired: 'approvalRequired',
+  risk: 'risk',
+  contractRevision: 'contractRevision',
+  status: 'status',
+  requesterId: 'requesterId',
+  approverId: 'approverId',
+  decisionNote: 'decisionNote',
+  decidedAt: 'decidedAt',
+  approvalExpiresAt: 'approvalExpiresAt',
+  expiresAt: 'expiresAt',
+  executedAt: 'executedAt',
+  executionHttpStatus: 'executionHttpStatus',
+  executionReason: 'executionReason',
+  operationId: 'operationId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -3995,7 +4022,14 @@ exports.AuditAction = exports.$Enums.AuditAction = {
   EXECUTION_COMPENSATION_CREATED: 'EXECUTION_COMPENSATION_CREATED',
   EXECUTION_OVERRIDE_USED: 'EXECUTION_OVERRIDE_USED',
   EXECUTION_DRIFT_ACKNOWLEDGED: 'EXECUTION_DRIFT_ACKNOWLEDGED',
-  EXECUTION_OPERATION_RETRY_REVIEWED: 'EXECUTION_OPERATION_RETRY_REVIEWED'
+  EXECUTION_OPERATION_RETRY_REVIEWED: 'EXECUTION_OPERATION_RETRY_REVIEWED',
+  PRODUCT_ACTION_REQUEST_CREATED: 'PRODUCT_ACTION_REQUEST_CREATED',
+  PRODUCT_ACTION_REQUEST_APPROVED: 'PRODUCT_ACTION_REQUEST_APPROVED',
+  PRODUCT_ACTION_REQUEST_REJECTED: 'PRODUCT_ACTION_REQUEST_REJECTED',
+  PRODUCT_ACTION_REQUEST_CANCELLED: 'PRODUCT_ACTION_REQUEST_CANCELLED',
+  PRODUCT_ACTION_REQUEST_EXECUTED: 'PRODUCT_ACTION_REQUEST_EXECUTED',
+  PRODUCT_ACTION_REQUEST_EXECUTION_FAILED: 'PRODUCT_ACTION_REQUEST_EXECUTION_FAILED',
+  PRODUCT_OPERATION_SUBMITTED: 'PRODUCT_OPERATION_SUBMITTED'
 };
 
 exports.SectionAccessMode = exports.$Enums.SectionAccessMode = {
@@ -4595,7 +4629,8 @@ exports.Prisma.ModelName = {
   MarketingAutomationReplay: 'MarketingAutomationReplay',
   MailStorageDeletion: 'MailStorageDeletion',
   MailQuarantineDecision: 'MailQuarantineDecision',
-  MailMessageProviderId: 'MailMessageProviderId'
+  MailMessageProviderId: 'MailMessageProviderId',
+  ProductActionRequest: 'ProductActionRequest'
 };
 
 /**

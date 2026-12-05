@@ -133,6 +133,13 @@ enum AuditAction {
   EXECUTION_OVERRIDE_USED
   EXECUTION_DRIFT_ACKNOWLEDGED
   EXECUTION_OPERATION_RETRY_REVIEWED
+  PRODUCT_ACTION_REQUEST_CREATED
+  PRODUCT_ACTION_REQUEST_APPROVED
+  PRODUCT_ACTION_REQUEST_REJECTED
+  PRODUCT_ACTION_REQUEST_CANCELLED
+  PRODUCT_ACTION_REQUEST_EXECUTED
+  PRODUCT_ACTION_REQUEST_EXECUTION_FAILED
+  PRODUCT_OPERATION_SUBMITTED
 }
 
 enum ProjectStatus {
@@ -5915,4 +5922,38 @@ model MailMessageProviderId {
 
   @@index([providerRfcMessageId], map: "IDX_mail_message_provider_ids_rfc")
   @@map("mail_message_provider_ids")
+}
+
+// HQ product action requests (Karryam admin-bridge build plan C2; manual
+// migration 20261205_product_action_requests.sql). Request, independent
+// decision and single execution of one typed product command.
+model ProductActionRequest {
+  id                  String    @id @default(uuid()) @db.Uuid
+  productId           String    @map("product_id") @db.VarChar(32)
+  module              String    @db.VarChar(32)
+  section             String    @db.VarChar(64)
+  capabilityId        String    @map("capability_id") @db.VarChar(128)
+  command             Json
+  commandDigest       String    @map("command_digest") @db.VarChar(71)
+  reason              String    @db.VarChar(1000)
+  approvalRequired    Boolean   @map("approval_required")
+  risk                String?   @db.VarChar(8)
+  contractRevision    Int?      @map("contract_revision")
+  status              String    @default("PENDING") @db.VarChar(20)
+  requesterId         String    @map("requester_id") @db.VarChar(64)
+  approverId          String?   @map("approver_id") @db.VarChar(64)
+  decisionNote        String?   @map("decision_note") @db.VarChar(1000)
+  decidedAt           DateTime? @map("decided_at") @db.Timestamptz(6)
+  approvalExpiresAt   DateTime? @map("approval_expires_at") @db.Timestamptz(6)
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(6)
+  executedAt          DateTime? @map("executed_at") @db.Timestamptz(6)
+  executionHttpStatus Int?      @map("execution_http_status")
+  executionReason     String?   @map("execution_reason") @db.VarChar(128)
+  operationId         String?   @map("operation_id") @db.VarChar(128)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([productId, status, createdAt], map: "IDX_product_action_requests_product_status")
+  @@index([requesterId, createdAt], map: "IDX_product_action_requests_requester")
+  @@map("product_action_requests")
 }

@@ -192,6 +192,11 @@
       "order": 38,
       "file": "20261119_hr_department_cf_meet_operations.sql",
       "sha256": "2406103710de59cac244a093c467bbc9e2e60c6d0dfdda62ceb66ba80da95dc9"
+    },
+    {
+      "order": 39,
+      "file": "20261205_product_action_requests.sql",
+      "sha256": "8b4002ff0bd69af7d4e408566d53efcbe456cf4edc7a159f5725bde07fcf8ad6"
     }
   ]
 }

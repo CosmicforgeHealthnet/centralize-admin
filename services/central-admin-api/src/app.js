@@ -89,6 +89,7 @@ function loadRoutes() {
     advertisingExecutionRoutes: require("./modules/marketing/advertising-execution").router,
     hrmRoutes: require("./modules/hrm").router,
     productGateway: require("./modules/product-gateway"),
+    productActionRequests: require("./modules/product-action-requests"),
   };
 }
 
@@ -259,6 +260,9 @@ app.use(
     routes.advertisingExecutionRoutes,
   );
   app.use("/api/hrm", routes.hrmRoutes);
+  // HQ product action requests (approvals for governed product commands);
+  // mounted before /api/products so the gateway allowlist stays untouched.
+  app.use("/api/product-action-requests", routes.productActionRequests.createProductActionRequests({ picClient: productGateway.picClient }).router);
   app.use("/api/products", productGateway.productsRouter);
   app.use("/api/admin/product-integrations", productGateway.adminRouter);
   app.use("/api/admin/product-integration-grants", productGateway.adminRouter);

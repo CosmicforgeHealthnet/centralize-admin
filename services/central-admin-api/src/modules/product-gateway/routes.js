@@ -20,6 +20,7 @@ const ApiError = require("../../shared/utils/ApiError");
 const { loadGatewayConfig, createKeyReader } = require("./config");
 const { signHqDelegation, requestBinding } = require("./delegation");
 const { callPic } = require("./pic-client");
+const { sectionsForUser, governance } = require("../../shared/auth/product-sections");
 
 const PIC_BASE = "/internal/pic/v1";
 const PRODUCT = "[a-z][a-z0-9-]{1,31}";
@@ -61,6 +62,9 @@ const PRODUCT_ROUTES = [
   ["GET", re(`/${PRODUCT}/operations/${OPAQUE}`), false],
   ["GET", re(`/${PRODUCT}/operations/${OPAQUE}/audit`), false],
   ["POST", re(`/${PRODUCT}/operations`), false],
+  // Approval requirement of one command (risk, independent approval) from
+  // the product's ACTIVE contract held by PIC.
+  ["GET", re(`/${PRODUCT}/command-requirements/${OPAQUE}`), false],
   // Read-only grant views. They mirror grant administration: PIC requires
   // the platform permission integration.grants.manage (the one that creates
   // and revokes grants) and only ever returns grants of the product in the URL.
@@ -165,25 +169,35 @@ function claimsFor(req, now) {
 }
 
 function createForwarder({ config, readKey, transport, now, call }) {
-  // override: { method, query } forwards a POST .../search as the equivalent GET read.
-  return async function forward(req, res, picPath, allowsQuery, override = null) {
+  // One PIC call as the signed-in staff member. extraClaims: HQ governance
+  // claims (sections, approval). Returns { status, json }.
+  async function invoke(req, { method, target, body = Buffer.alloc(0), extraClaims = {} }) {
     if (!config.enabled) throw fail(503, "PRODUCT_INTEGRATION_DISABLED", "Product integration is disabled");
     if (!config.configured || !transport) throw fail(503, "PRODUCT_INTEGRATION_NOT_CONFIGURED", "Product integration is not configured");
-    const query = override ? override.query : allowsQuery ? metricQuery(req, allowsQuery instanceof Set ? allowsQuery : METRIC_QUERY_KEYS) : "";
     const key = await readKey();
     if (!key) throw fail(503, "PRODUCT_INTEGRATION_NOT_CONFIGURED", "Product integration is not configured");
-    const target = PIC_BASE + picPath + query;
-    const method = override ? override.method : req.method;
-    const body = method === "POST" ? Buffer.from(JSON.stringify(req.body && typeof req.body === "object" ? req.body : {})) : Buffer.alloc(0);
     const timestamp = now();
-    const token = signHqDelegation({ claims: { ...claimsFor(req, timestamp), bnd: requestBinding(method, target, body) }, key, kid: config.kid, now: timestamp });
+    const token = signHqDelegation({ claims: { ...claimsFor(req, timestamp), ...extraClaims, bnd: requestBinding(method, target, body) }, key, kid: config.kid, now: timestamp });
     const headers = { Accept: "application/json", "X-CF-HQ-Delegation": token };
     if (req.correlationId) headers["X-Correlation-Id"] = req.correlationId;
     if (body.length) headers["Content-Type"] = "application/json";
-    const result = await call(transport, { method, path: target, body, headers });
+    return call(transport, { method, path: target, body, headers });
+  }
+  // override: { method, query } forwards a POST .../search as the equivalent GET read.
+  async function forward(req, res, picPath, allowsQuery, override = null, extraClaims = {}) {
+    if (!config.enabled) throw fail(503, "PRODUCT_INTEGRATION_DISABLED", "Product integration is disabled");
+    if (!config.configured || !transport) throw fail(503, "PRODUCT_INTEGRATION_NOT_CONFIGURED", "Product integration is not configured");
+    const query = override ? override.query : allowsQuery ? metricQuery(req, allowsQuery instanceof Set ? allowsQuery : METRIC_QUERY_KEYS) : "";
+    const target = PIC_BASE + picPath + query;
+    const method = override ? override.method : req.method;
+    const body = method === "POST" ? Buffer.from(JSON.stringify(req.body && typeof req.body === "object" ? req.body : {})) : Buffer.alloc(0);
+    // Governance claims are resolved only once the route and query are valid.
+    const claims = typeof extraClaims === "function" ? await extraClaims() : extraClaims;
+    const result = await invoke(req, { method, target, body, extraClaims: claims });
     res.set("Cache-Control", "no-store");
     return res.status(result.status).json(result.json);
-  };
+  }
+  return { invoke, forward };
 }
 
 function match(routes, method, relative) {
@@ -204,7 +218,15 @@ function createProductGateway(deps = {}) {
   const transport = deps.transport || (config.configured ? config.transport : null);
   const now = deps.now || Date.now;
   const readKey = deps.readKey || (config.configured ? createKeyReader(config.keyFile, { now }) : async () => null);
-  const forward = createForwarder({ config, readKey, transport, now, call: deps.call || callPic });
+  const { invoke, forward } = createForwarder({ config, readKey, transport, now, call: deps.call || callPic });
+  // HQ sections claim for products governed by an HQ module (none otherwise).
+  const resolveSections = deps.sectionsFor || ((req, productId) => sectionsForUser(req.adminUser, productId));
+  const audit = deps.audit || ((entry) => require("../../shared/middlewares/audit.middleware").createAuditLog(entry));
+  const forwardWith = (req, res, picPath, extra) => forward(req, res, picPath, false, null, extra);
+  const governanceFor = async (req, productId) => {
+    const sections = await resolveSections(req, productId);
+    return sections === undefined ? {} : { sections };
+  };
 
   const recentMfa = requireRecentMfa(MFA_WINDOW_MS);
   const stepUp = (req, res) => new Promise((resolve, reject) => recentMfa(req, res, (err) => (err ? reject(err) : resolve())));
@@ -216,8 +238,22 @@ function createProductGateway(deps = {}) {
       const hit = match(PRODUCT_ROUTES, req.method, relative);
       if (!hit) throw fail(404, "NOT_FOUND", "Route not found");
       if (hit.recentMfa) await stepUp(req, res);
-      if (hit.searchBody) return await forward(req, res, "/products" + relative.replace(/\/search$/, ""), false, { method: "GET", query: searchBodyQuery(req.body) });
-      return await forward(req, res, "/products" + (relative === "/" ? "" : relative), hit.allowsQuery);
+      const productId = relative === "/" ? null : relative.split("/")[1];
+      const governed = productId !== null && governance(productId) !== null;
+      const extra = governed ? () => governanceFor(req, productId) : {};
+      if (governed && req.method === "POST" && /\/operations$/.test(relative) && config.enabled && config.configured && transport) {
+        const claims = await governanceFor(req, productId);
+        // Governed product: direct submission needs EDIT on at least one of
+        // its sections. Commands that need an HQ approval are refused by PIC
+        // (HQ_APPROVAL_REQUIRED); they go through /api/product-action-requests.
+        if (!Array.isArray(claims.sections) || !claims.sections.some((s) => s.m === "EDIT")) throw fail(403, "SECTION_EDIT_REQUIRED", "You need EDIT on a product section to run commands");
+        const result = await forwardWith(req, res, "/products" + relative, claims);
+        await audit({ adminUserId: req.adminUser.id, action: "PRODUCT_OPERATION_SUBMITTED", targetType: "product_operation", targetId: req.body && typeof req.body.command_id === "string" ? req.body.command_id.slice(0, 128) : null, req,
+          metadata: { product_id: productId, capability_id: req.body && typeof req.body.capability_id === "string" ? req.body.capability_id.slice(0, 128) : null, http_status: result.statusCode } });
+        return result;
+      }
+      if (hit.searchBody) return await forward(req, res, "/products" + relative.replace(/\/search$/, ""), false, { method: "GET", query: searchBodyQuery(req.body) }, extra);
+      return await forward(req, res, "/products" + (relative === "/" ? "" : relative), hit.allowsQuery, null, extra);
     } catch (err) {
       return next(err);
     }
@@ -237,7 +273,15 @@ function createProductGateway(deps = {}) {
     }
   });
 
-  return { productsRouter, adminRouter, config };
+  // Internal PIC client for HQ modules (product action requests): calls PIC
+  // as the signed-in staff member with the given governance claims.
+  const picClient = {
+    governanceFor,
+    commandRequirement: async (req, productId, capabilityId) => invoke(req, { method: "GET", target: `${PIC_BASE}/products/${productId}/command-requirements/${encodeURIComponent(capabilityId)}`, extraClaims: await governanceFor(req, productId) }),
+    submitOperation: (req, productId, command, extraClaims) => invoke(req, { method: "POST", target: `${PIC_BASE}/products/${productId}/operations`, body: Buffer.from(JSON.stringify(command)), extraClaims }),
+  };
+
+  return { productsRouter, adminRouter, config, picClient };
 }
 
 module.exports = { createProductGateway, PRODUCT_ROUTES, INTEGRATION_ROUTES, GRANT_ROUTES, GRANT_QUERY_KEYS, ADMIN_MOUNTS, PIC_BASE };
