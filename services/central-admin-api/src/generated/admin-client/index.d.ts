@@ -998,6 +998,16 @@ export type MailMessageProviderId = $Result.DefaultSelection<Prisma.$MailMessage
  * 
  */
 export type ProductActionRequest = $Result.DefaultSelection<Prisma.$ProductActionRequestPayload>
+/**
+ * Model HqVerificationCase
+ * 
+ */
+export type HqVerificationCase = $Result.DefaultSelection<Prisma.$HqVerificationCasePayload>
+/**
+ * Model HqVerificationDecision
+ * 
+ */
+export type HqVerificationDecision = $Result.DefaultSelection<Prisma.$HqVerificationDecisionPayload>
 
 /**
  * Enums
@@ -1143,7 +1153,12 @@ export const AuditAction: {
   PRODUCT_ACTION_REQUEST_CANCELLED: 'PRODUCT_ACTION_REQUEST_CANCELLED',
   PRODUCT_ACTION_REQUEST_EXECUTED: 'PRODUCT_ACTION_REQUEST_EXECUTED',
   PRODUCT_ACTION_REQUEST_EXECUTION_FAILED: 'PRODUCT_ACTION_REQUEST_EXECUTION_FAILED',
-  PRODUCT_OPERATION_SUBMITTED: 'PRODUCT_OPERATION_SUBMITTED'
+  PRODUCT_OPERATION_SUBMITTED: 'PRODUCT_OPERATION_SUBMITTED',
+  VERIFICATION_INBOX_SYNCED: 'VERIFICATION_INBOX_SYNCED',
+  VERIFICATION_CASE_DECISION_REQUESTED: 'VERIFICATION_CASE_DECISION_REQUESTED',
+  VERIFICATION_CASE_DECISION_SUBMITTED: 'VERIFICATION_CASE_DECISION_SUBMITTED',
+  VERIFICATION_CASE_DECISION_FAILED: 'VERIFICATION_CASE_DECISION_FAILED',
+  VERIFICATION_CASE_DECISION_READBACK: 'VERIFICATION_CASE_DECISION_READBACK'
 };
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction]
@@ -5214,6 +5229,26 @@ export class PrismaClient<
     * ```
     */
   get productActionRequest(): Prisma.ProductActionRequestDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.hqVerificationCase`: Exposes CRUD operations for the **HqVerificationCase** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more HqVerificationCases
+    * const hqVerificationCases = await prisma.hqVerificationCase.findMany()
+    * ```
+    */
+  get hqVerificationCase(): Prisma.HqVerificationCaseDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.hqVerificationDecision`: Exposes CRUD operations for the **HqVerificationDecision** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more HqVerificationDecisions
+    * const hqVerificationDecisions = await prisma.hqVerificationDecision.findMany()
+    * ```
+    */
+  get hqVerificationDecision(): Prisma.HqVerificationDecisionDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -5857,7 +5892,9 @@ export namespace Prisma {
     MailStorageDeletion: 'MailStorageDeletion',
     MailQuarantineDecision: 'MailQuarantineDecision',
     MailMessageProviderId: 'MailMessageProviderId',
-    ProductActionRequest: 'ProductActionRequest'
+    ProductActionRequest: 'ProductActionRequest',
+    HqVerificationCase: 'HqVerificationCase',
+    HqVerificationDecision: 'HqVerificationDecision'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -5873,7 +5910,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "adminUser" | "marketing_campaigns" | "marketing_campaign_performance" | "marketing_campaign_timeline" | "marketing_campaign_team_members" | "marketing_content_items" | "marketing_content_monthly_performance" | "marketing_notification_events" | "marketing_email_templates" | "marketing_social_accounts" | "marketing_social_posts" | "marketing_social_analytics_snapshots" | "marketing_promotions" | "marketing_banners" | "marketing_analytics_snapshots" | "marketing_ad_platform_connections" | "marketing_ad_insights_raw" | "marketing_performance_snapshots" | "marketing_oauth_states" | "marketing_attributions" | "marketing_funnel_events" | "marketing_identity_links" | "marketing_attribution_decisions" | "marketing_intelligence_settings" | "marketing_intelligence_evaluation_runs" | "marketing_creative_assets" | "marketing_creative_performance_snapshots" | "marketing_creative_score_snapshots" | "marketing_recommendations" | "marketing_alerts" | "marketing_experiments" | "marketing_sync_locks" | "marketingExecutionPlan" | "marketingExecutionPlanItem" | "marketingExecutionApproval" | "marketingExecutionApprovalEvent" | "marketingExecutionRun" | "marketingExecutionJob" | "marketingProviderOperation" | "marketingProviderOperationAttempt" | "marketingExecutionStateSnapshot" | "marketingExecutionValidationIssue" | "marketingExecutionReconciliation" | "marketingExecutionPolicy" | "marketingCreativePublication" | "marketingCreativeMediaValidationEvidence" | "marketingCreativePublicationReviewEvent" | "marketingTargetingDiscovery" | "marketingExecutionAccountLock" | "marketingExecutionDeadLetterReview" | "marketingExecutionPolicyHistory" | "marketingExecutionValidationPacket" | "marketingExecutionDriftAcknowledgment" | "marketingExecutionRetryReview" | "marketingExecutionEmergencyOverride" | "marketingExecutionReconciliationJob" | "marketingExecutionCompensationLink" | "socialAccountConnection" | "socialPublishingIdentity" | "socialOAuthState" | "socialPost" | "socialPostRevision" | "socialPostTarget" | "socialPostApproval" | "socialPublication" | "socialPublicationAttempt" | "socialPublishingJob" | "socialMediaAsset" | "socialPostMedia" | "socialContact" | "socialConversation" | "socialMessage" | "socialTag" | "socialConversationTag" | "socialProviderContent" | "socialComment" | "socialEngagementEvent" | "socialEscalation" | "socialWebhookSubscription" | "socialWebhookEvent" | "socialIdentityMetricSnapshot" | "socialProviderContentMetricSnapshot" | "socialIdentitySyncState" | "socialActionJob" | "socialActionAttempt" | "socialInternalNote" | "socialSavedReply" | "socialOperationsSetting" | "adminManualMigrationLedger" | "adminSession" | "adminSessionRefreshToken" | "adminMfaEnrollment" | "adminMfaRecoveryCode" | "adminMfaChallenge" | "adminAuthEvent" | "refreshToken" | "auditLog" | "adminSectionGrant" | "adminSocialLink" | "adminEducation" | "adminDocument" | "adminPerformanceNote" | "adminReport" | "team" | "teamMember" | "project" | "projectMember" | "task" | "attendanceLog" | "leaveRequest" | "leaveBalance" | "notification" | "payrollRecord" | "payslip" | "deduction" | "receipt" | "invoice" | "jobVacancy" | "jobApplicant" | "jobApplicantAttachment" | "event" | "mailOrganization" | "mailDomain" | "mailMailbox" | "mailAddress" | "mailMembership" | "mailSenderGrant" | "mailProvisionRequest" | "mailThread" | "mailMessage" | "mailMessageRecipient" | "mailUserThreadState" | "mailDraft" | "mailLabel" | "mailThreadLabel" | "mailRule" | "mailAttachment" | "mailInternalNote" | "mailOutboxJob" | "mailWebhookEvent" | "mailDeliveryEvent" | "mailAuditEvent" | "mailRetentionPolicy" | "mailLegalHold" | "mailStepUpVerification" | "mailBreakGlassRequest" | "marketingContact" | "marketingConsent" | "marketingSuppression" | "marketingAudience" | "marketingAudienceContact" | "marketingSegment" | "marketingEmailTemplate" | "marketingTemplateVersion" | "marketingEmailCampaign" | "marketingCampaignSnapshot" | "marketingCampaignApproval" | "marketingBrandSettings" | "marketingCampaignApprovedContact" | "marketingBroadcastDispatch" | "marketingBroadcastRecipient" | "marketingAutomation" | "marketingAutomationVersion" | "marketingAutomationEnrollment" | "marketingAutomationStepRun" | "marketingTriggerEvent" | "mailProductIntegration" | "mailProductSenderAuthorization" | "mailProductIntegrationEvent" | "mailProductDeliveryEvent" | "mailRetentionRun" | "mailUsageDaily" | "mailQuotaLimit" | "mailOpsAlert" | "mailRolloutCohort" | "mailRolloutCohortMember" | "mailRolloutRule" | "mailEmergencyStop" | "accountSetupToken" | "mailMessageSearchIndex" | "mailMessageArchive" | "mailForwardingRule" | "mailRateLimitBucket" | "marketingCampaignReply" | "mailUserPreference" | "marketingTemplatePolicy" | "marketingTemplateVersionPolicy" | "marketingContactProviderState" | "marketingProviderResubscription" | "mailProviderPricing" | "mailProviderQuotaObservation" | "marketingDispatchCost" | "marketingAutomationReplay" | "mailStorageDeletion" | "mailQuarantineDecision" | "mailMessageProviderId" | "productActionRequest"
+      modelProps: "adminUser" | "marketing_campaigns" | "marketing_campaign_performance" | "marketing_campaign_timeline" | "marketing_campaign_team_members" | "marketing_content_items" | "marketing_content_monthly_performance" | "marketing_notification_events" | "marketing_email_templates" | "marketing_social_accounts" | "marketing_social_posts" | "marketing_social_analytics_snapshots" | "marketing_promotions" | "marketing_banners" | "marketing_analytics_snapshots" | "marketing_ad_platform_connections" | "marketing_ad_insights_raw" | "marketing_performance_snapshots" | "marketing_oauth_states" | "marketing_attributions" | "marketing_funnel_events" | "marketing_identity_links" | "marketing_attribution_decisions" | "marketing_intelligence_settings" | "marketing_intelligence_evaluation_runs" | "marketing_creative_assets" | "marketing_creative_performance_snapshots" | "marketing_creative_score_snapshots" | "marketing_recommendations" | "marketing_alerts" | "marketing_experiments" | "marketing_sync_locks" | "marketingExecutionPlan" | "marketingExecutionPlanItem" | "marketingExecutionApproval" | "marketingExecutionApprovalEvent" | "marketingExecutionRun" | "marketingExecutionJob" | "marketingProviderOperation" | "marketingProviderOperationAttempt" | "marketingExecutionStateSnapshot" | "marketingExecutionValidationIssue" | "marketingExecutionReconciliation" | "marketingExecutionPolicy" | "marketingCreativePublication" | "marketingCreativeMediaValidationEvidence" | "marketingCreativePublicationReviewEvent" | "marketingTargetingDiscovery" | "marketingExecutionAccountLock" | "marketingExecutionDeadLetterReview" | "marketingExecutionPolicyHistory" | "marketingExecutionValidationPacket" | "marketingExecutionDriftAcknowledgment" | "marketingExecutionRetryReview" | "marketingExecutionEmergencyOverride" | "marketingExecutionReconciliationJob" | "marketingExecutionCompensationLink" | "socialAccountConnection" | "socialPublishingIdentity" | "socialOAuthState" | "socialPost" | "socialPostRevision" | "socialPostTarget" | "socialPostApproval" | "socialPublication" | "socialPublicationAttempt" | "socialPublishingJob" | "socialMediaAsset" | "socialPostMedia" | "socialContact" | "socialConversation" | "socialMessage" | "socialTag" | "socialConversationTag" | "socialProviderContent" | "socialComment" | "socialEngagementEvent" | "socialEscalation" | "socialWebhookSubscription" | "socialWebhookEvent" | "socialIdentityMetricSnapshot" | "socialProviderContentMetricSnapshot" | "socialIdentitySyncState" | "socialActionJob" | "socialActionAttempt" | "socialInternalNote" | "socialSavedReply" | "socialOperationsSetting" | "adminManualMigrationLedger" | "adminSession" | "adminSessionRefreshToken" | "adminMfaEnrollment" | "adminMfaRecoveryCode" | "adminMfaChallenge" | "adminAuthEvent" | "refreshToken" | "auditLog" | "adminSectionGrant" | "adminSocialLink" | "adminEducation" | "adminDocument" | "adminPerformanceNote" | "adminReport" | "team" | "teamMember" | "project" | "projectMember" | "task" | "attendanceLog" | "leaveRequest" | "leaveBalance" | "notification" | "payrollRecord" | "payslip" | "deduction" | "receipt" | "invoice" | "jobVacancy" | "jobApplicant" | "jobApplicantAttachment" | "event" | "mailOrganization" | "mailDomain" | "mailMailbox" | "mailAddress" | "mailMembership" | "mailSenderGrant" | "mailProvisionRequest" | "mailThread" | "mailMessage" | "mailMessageRecipient" | "mailUserThreadState" | "mailDraft" | "mailLabel" | "mailThreadLabel" | "mailRule" | "mailAttachment" | "mailInternalNote" | "mailOutboxJob" | "mailWebhookEvent" | "mailDeliveryEvent" | "mailAuditEvent" | "mailRetentionPolicy" | "mailLegalHold" | "mailStepUpVerification" | "mailBreakGlassRequest" | "marketingContact" | "marketingConsent" | "marketingSuppression" | "marketingAudience" | "marketingAudienceContact" | "marketingSegment" | "marketingEmailTemplate" | "marketingTemplateVersion" | "marketingEmailCampaign" | "marketingCampaignSnapshot" | "marketingCampaignApproval" | "marketingBrandSettings" | "marketingCampaignApprovedContact" | "marketingBroadcastDispatch" | "marketingBroadcastRecipient" | "marketingAutomation" | "marketingAutomationVersion" | "marketingAutomationEnrollment" | "marketingAutomationStepRun" | "marketingTriggerEvent" | "mailProductIntegration" | "mailProductSenderAuthorization" | "mailProductIntegrationEvent" | "mailProductDeliveryEvent" | "mailRetentionRun" | "mailUsageDaily" | "mailQuotaLimit" | "mailOpsAlert" | "mailRolloutCohort" | "mailRolloutCohortMember" | "mailRolloutRule" | "mailEmergencyStop" | "accountSetupToken" | "mailMessageSearchIndex" | "mailMessageArchive" | "mailForwardingRule" | "mailRateLimitBucket" | "marketingCampaignReply" | "mailUserPreference" | "marketingTemplatePolicy" | "marketingTemplateVersionPolicy" | "marketingContactProviderState" | "marketingProviderResubscription" | "mailProviderPricing" | "mailProviderQuotaObservation" | "marketingDispatchCost" | "marketingAutomationReplay" | "mailStorageDeletion" | "mailQuarantineDecision" | "mailMessageProviderId" | "productActionRequest" | "hqVerificationCase" | "hqVerificationDecision"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -20455,6 +20492,154 @@ export namespace Prisma {
           }
         }
       }
+      HqVerificationCase: {
+        payload: Prisma.$HqVerificationCasePayload<ExtArgs>
+        fields: Prisma.HqVerificationCaseFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.HqVerificationCaseFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationCasePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.HqVerificationCaseFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationCasePayload>
+          }
+          findFirst: {
+            args: Prisma.HqVerificationCaseFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationCasePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.HqVerificationCaseFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationCasePayload>
+          }
+          findMany: {
+            args: Prisma.HqVerificationCaseFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationCasePayload>[]
+          }
+          create: {
+            args: Prisma.HqVerificationCaseCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationCasePayload>
+          }
+          createMany: {
+            args: Prisma.HqVerificationCaseCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.HqVerificationCaseCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationCasePayload>[]
+          }
+          delete: {
+            args: Prisma.HqVerificationCaseDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationCasePayload>
+          }
+          update: {
+            args: Prisma.HqVerificationCaseUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationCasePayload>
+          }
+          deleteMany: {
+            args: Prisma.HqVerificationCaseDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.HqVerificationCaseUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.HqVerificationCaseUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationCasePayload>[]
+          }
+          upsert: {
+            args: Prisma.HqVerificationCaseUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationCasePayload>
+          }
+          aggregate: {
+            args: Prisma.HqVerificationCaseAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateHqVerificationCase>
+          }
+          groupBy: {
+            args: Prisma.HqVerificationCaseGroupByArgs<ExtArgs>
+            result: $Utils.Optional<HqVerificationCaseGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.HqVerificationCaseCountArgs<ExtArgs>
+            result: $Utils.Optional<HqVerificationCaseCountAggregateOutputType> | number
+          }
+        }
+      }
+      HqVerificationDecision: {
+        payload: Prisma.$HqVerificationDecisionPayload<ExtArgs>
+        fields: Prisma.HqVerificationDecisionFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.HqVerificationDecisionFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationDecisionPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.HqVerificationDecisionFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationDecisionPayload>
+          }
+          findFirst: {
+            args: Prisma.HqVerificationDecisionFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationDecisionPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.HqVerificationDecisionFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationDecisionPayload>
+          }
+          findMany: {
+            args: Prisma.HqVerificationDecisionFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationDecisionPayload>[]
+          }
+          create: {
+            args: Prisma.HqVerificationDecisionCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationDecisionPayload>
+          }
+          createMany: {
+            args: Prisma.HqVerificationDecisionCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.HqVerificationDecisionCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationDecisionPayload>[]
+          }
+          delete: {
+            args: Prisma.HqVerificationDecisionDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationDecisionPayload>
+          }
+          update: {
+            args: Prisma.HqVerificationDecisionUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationDecisionPayload>
+          }
+          deleteMany: {
+            args: Prisma.HqVerificationDecisionDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.HqVerificationDecisionUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.HqVerificationDecisionUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationDecisionPayload>[]
+          }
+          upsert: {
+            args: Prisma.HqVerificationDecisionUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$HqVerificationDecisionPayload>
+          }
+          aggregate: {
+            args: Prisma.HqVerificationDecisionAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateHqVerificationDecision>
+          }
+          groupBy: {
+            args: Prisma.HqVerificationDecisionGroupByArgs<ExtArgs>
+            result: $Utils.Optional<HqVerificationDecisionGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.HqVerificationDecisionCountArgs<ExtArgs>
+            result: $Utils.Optional<HqVerificationDecisionCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -20775,6 +20960,8 @@ export namespace Prisma {
     mailQuarantineDecision?: MailQuarantineDecisionOmit
     mailMessageProviderId?: MailMessageProviderIdOmit
     productActionRequest?: ProductActionRequestOmit
+    hqVerificationCase?: HqVerificationCaseOmit
+    hqVerificationDecision?: HqVerificationDecisionOmit
   }
 
   /* Types for Logging */
@@ -24608,6 +24795,37 @@ export namespace Prisma {
    */
   export type MailProviderPricingCountOutputTypeCountDispatchCostsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: MarketingDispatchCostWhereInput
+  }
+
+
+  /**
+   * Count Type HqVerificationCaseCountOutputType
+   */
+
+  export type HqVerificationCaseCountOutputType = {
+    decisions: number
+  }
+
+  export type HqVerificationCaseCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    decisions?: boolean | HqVerificationCaseCountOutputTypeCountDecisionsArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * HqVerificationCaseCountOutputType without action
+   */
+  export type HqVerificationCaseCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCaseCountOutputType
+     */
+    select?: HqVerificationCaseCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * HqVerificationCaseCountOutputType without action
+   */
+  export type HqVerificationCaseCountOutputTypeCountDecisionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: HqVerificationDecisionWhereInput
   }
 
 
@@ -265636,6 +265854,2727 @@ export namespace Prisma {
 
 
   /**
+   * Model HqVerificationCase
+   */
+
+  export type AggregateHqVerificationCase = {
+    _count: HqVerificationCaseCountAggregateOutputType | null
+    _avg: HqVerificationCaseAvgAggregateOutputType | null
+    _sum: HqVerificationCaseSumAggregateOutputType | null
+    _min: HqVerificationCaseMinAggregateOutputType | null
+    _max: HqVerificationCaseMaxAggregateOutputType | null
+  }
+
+  export type HqVerificationCaseAvgAggregateOutputType = {
+    sourceVersion: number | null
+    rowVersion: number | null
+  }
+
+  export type HqVerificationCaseSumAggregateOutputType = {
+    sourceVersion: number | null
+    rowVersion: number | null
+  }
+
+  export type HqVerificationCaseMinAggregateOutputType = {
+    id: string | null
+    productId: string | null
+    caseKind: string | null
+    caseReference: string | null
+    sourceService: string | null
+    subjectType: string | null
+    subjectId: string | null
+    organizationId: string | null
+    status: string | null
+    sourceVersion: number | null
+    reasonCode: string | null
+    scopeMarket: string | null
+    scopeOrganization: string | null
+    scopeZone: string | null
+    scopeTenant: string | null
+    snapshotEtag: string | null
+    observedVia: string | null
+    sourceCreatedAt: Date | null
+    sourceUpdatedAt: Date | null
+    firstObservedAt: Date | null
+    lastObservedAt: Date | null
+    rowVersion: number | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type HqVerificationCaseMaxAggregateOutputType = {
+    id: string | null
+    productId: string | null
+    caseKind: string | null
+    caseReference: string | null
+    sourceService: string | null
+    subjectType: string | null
+    subjectId: string | null
+    organizationId: string | null
+    status: string | null
+    sourceVersion: number | null
+    reasonCode: string | null
+    scopeMarket: string | null
+    scopeOrganization: string | null
+    scopeZone: string | null
+    scopeTenant: string | null
+    snapshotEtag: string | null
+    observedVia: string | null
+    sourceCreatedAt: Date | null
+    sourceUpdatedAt: Date | null
+    firstObservedAt: Date | null
+    lastObservedAt: Date | null
+    rowVersion: number | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type HqVerificationCaseCountAggregateOutputType = {
+    id: number
+    productId: number
+    caseKind: number
+    caseReference: number
+    sourceService: number
+    subjectType: number
+    subjectId: number
+    organizationId: number
+    status: number
+    sourceVersion: number
+    reasonCode: number
+    scopeMarket: number
+    scopeOrganization: number
+    scopeZone: number
+    scopeTenant: number
+    documentRefs: number
+    snapshotEtag: number
+    observedVia: number
+    sourceCreatedAt: number
+    sourceUpdatedAt: number
+    firstObservedAt: number
+    lastObservedAt: number
+    rowVersion: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type HqVerificationCaseAvgAggregateInputType = {
+    sourceVersion?: true
+    rowVersion?: true
+  }
+
+  export type HqVerificationCaseSumAggregateInputType = {
+    sourceVersion?: true
+    rowVersion?: true
+  }
+
+  export type HqVerificationCaseMinAggregateInputType = {
+    id?: true
+    productId?: true
+    caseKind?: true
+    caseReference?: true
+    sourceService?: true
+    subjectType?: true
+    subjectId?: true
+    organizationId?: true
+    status?: true
+    sourceVersion?: true
+    reasonCode?: true
+    scopeMarket?: true
+    scopeOrganization?: true
+    scopeZone?: true
+    scopeTenant?: true
+    snapshotEtag?: true
+    observedVia?: true
+    sourceCreatedAt?: true
+    sourceUpdatedAt?: true
+    firstObservedAt?: true
+    lastObservedAt?: true
+    rowVersion?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type HqVerificationCaseMaxAggregateInputType = {
+    id?: true
+    productId?: true
+    caseKind?: true
+    caseReference?: true
+    sourceService?: true
+    subjectType?: true
+    subjectId?: true
+    organizationId?: true
+    status?: true
+    sourceVersion?: true
+    reasonCode?: true
+    scopeMarket?: true
+    scopeOrganization?: true
+    scopeZone?: true
+    scopeTenant?: true
+    snapshotEtag?: true
+    observedVia?: true
+    sourceCreatedAt?: true
+    sourceUpdatedAt?: true
+    firstObservedAt?: true
+    lastObservedAt?: true
+    rowVersion?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type HqVerificationCaseCountAggregateInputType = {
+    id?: true
+    productId?: true
+    caseKind?: true
+    caseReference?: true
+    sourceService?: true
+    subjectType?: true
+    subjectId?: true
+    organizationId?: true
+    status?: true
+    sourceVersion?: true
+    reasonCode?: true
+    scopeMarket?: true
+    scopeOrganization?: true
+    scopeZone?: true
+    scopeTenant?: true
+    documentRefs?: true
+    snapshotEtag?: true
+    observedVia?: true
+    sourceCreatedAt?: true
+    sourceUpdatedAt?: true
+    firstObservedAt?: true
+    lastObservedAt?: true
+    rowVersion?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type HqVerificationCaseAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which HqVerificationCase to aggregate.
+     */
+    where?: HqVerificationCaseWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of HqVerificationCases to fetch.
+     */
+    orderBy?: HqVerificationCaseOrderByWithRelationInput | HqVerificationCaseOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: HqVerificationCaseWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` HqVerificationCases from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` HqVerificationCases.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned HqVerificationCases
+    **/
+    _count?: true | HqVerificationCaseCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: HqVerificationCaseAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: HqVerificationCaseSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: HqVerificationCaseMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: HqVerificationCaseMaxAggregateInputType
+  }
+
+  export type GetHqVerificationCaseAggregateType<T extends HqVerificationCaseAggregateArgs> = {
+        [P in keyof T & keyof AggregateHqVerificationCase]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateHqVerificationCase[P]>
+      : GetScalarType<T[P], AggregateHqVerificationCase[P]>
+  }
+
+
+
+
+  export type HqVerificationCaseGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: HqVerificationCaseWhereInput
+    orderBy?: HqVerificationCaseOrderByWithAggregationInput | HqVerificationCaseOrderByWithAggregationInput[]
+    by: HqVerificationCaseScalarFieldEnum[] | HqVerificationCaseScalarFieldEnum
+    having?: HqVerificationCaseScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: HqVerificationCaseCountAggregateInputType | true
+    _avg?: HqVerificationCaseAvgAggregateInputType
+    _sum?: HqVerificationCaseSumAggregateInputType
+    _min?: HqVerificationCaseMinAggregateInputType
+    _max?: HqVerificationCaseMaxAggregateInputType
+  }
+
+  export type HqVerificationCaseGroupByOutputType = {
+    id: string
+    productId: string
+    caseKind: string
+    caseReference: string
+    sourceService: string
+    subjectType: string
+    subjectId: string | null
+    organizationId: string | null
+    status: string
+    sourceVersion: number | null
+    reasonCode: string | null
+    scopeMarket: string
+    scopeOrganization: string
+    scopeZone: string | null
+    scopeTenant: string | null
+    documentRefs: JsonValue
+    snapshotEtag: string | null
+    observedVia: string
+    sourceCreatedAt: Date | null
+    sourceUpdatedAt: Date | null
+    firstObservedAt: Date
+    lastObservedAt: Date
+    rowVersion: number
+    createdAt: Date
+    updatedAt: Date
+    _count: HqVerificationCaseCountAggregateOutputType | null
+    _avg: HqVerificationCaseAvgAggregateOutputType | null
+    _sum: HqVerificationCaseSumAggregateOutputType | null
+    _min: HqVerificationCaseMinAggregateOutputType | null
+    _max: HqVerificationCaseMaxAggregateOutputType | null
+  }
+
+  type GetHqVerificationCaseGroupByPayload<T extends HqVerificationCaseGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<HqVerificationCaseGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof HqVerificationCaseGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], HqVerificationCaseGroupByOutputType[P]>
+            : GetScalarType<T[P], HqVerificationCaseGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type HqVerificationCaseSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    productId?: boolean
+    caseKind?: boolean
+    caseReference?: boolean
+    sourceService?: boolean
+    subjectType?: boolean
+    subjectId?: boolean
+    organizationId?: boolean
+    status?: boolean
+    sourceVersion?: boolean
+    reasonCode?: boolean
+    scopeMarket?: boolean
+    scopeOrganization?: boolean
+    scopeZone?: boolean
+    scopeTenant?: boolean
+    documentRefs?: boolean
+    snapshotEtag?: boolean
+    observedVia?: boolean
+    sourceCreatedAt?: boolean
+    sourceUpdatedAt?: boolean
+    firstObservedAt?: boolean
+    lastObservedAt?: boolean
+    rowVersion?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    decisions?: boolean | HqVerificationCase$decisionsArgs<ExtArgs>
+    _count?: boolean | HqVerificationCaseCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["hqVerificationCase"]>
+
+  export type HqVerificationCaseSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    productId?: boolean
+    caseKind?: boolean
+    caseReference?: boolean
+    sourceService?: boolean
+    subjectType?: boolean
+    subjectId?: boolean
+    organizationId?: boolean
+    status?: boolean
+    sourceVersion?: boolean
+    reasonCode?: boolean
+    scopeMarket?: boolean
+    scopeOrganization?: boolean
+    scopeZone?: boolean
+    scopeTenant?: boolean
+    documentRefs?: boolean
+    snapshotEtag?: boolean
+    observedVia?: boolean
+    sourceCreatedAt?: boolean
+    sourceUpdatedAt?: boolean
+    firstObservedAt?: boolean
+    lastObservedAt?: boolean
+    rowVersion?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["hqVerificationCase"]>
+
+  export type HqVerificationCaseSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    productId?: boolean
+    caseKind?: boolean
+    caseReference?: boolean
+    sourceService?: boolean
+    subjectType?: boolean
+    subjectId?: boolean
+    organizationId?: boolean
+    status?: boolean
+    sourceVersion?: boolean
+    reasonCode?: boolean
+    scopeMarket?: boolean
+    scopeOrganization?: boolean
+    scopeZone?: boolean
+    scopeTenant?: boolean
+    documentRefs?: boolean
+    snapshotEtag?: boolean
+    observedVia?: boolean
+    sourceCreatedAt?: boolean
+    sourceUpdatedAt?: boolean
+    firstObservedAt?: boolean
+    lastObservedAt?: boolean
+    rowVersion?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["hqVerificationCase"]>
+
+  export type HqVerificationCaseSelectScalar = {
+    id?: boolean
+    productId?: boolean
+    caseKind?: boolean
+    caseReference?: boolean
+    sourceService?: boolean
+    subjectType?: boolean
+    subjectId?: boolean
+    organizationId?: boolean
+    status?: boolean
+    sourceVersion?: boolean
+    reasonCode?: boolean
+    scopeMarket?: boolean
+    scopeOrganization?: boolean
+    scopeZone?: boolean
+    scopeTenant?: boolean
+    documentRefs?: boolean
+    snapshotEtag?: boolean
+    observedVia?: boolean
+    sourceCreatedAt?: boolean
+    sourceUpdatedAt?: boolean
+    firstObservedAt?: boolean
+    lastObservedAt?: boolean
+    rowVersion?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type HqVerificationCaseOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "productId" | "caseKind" | "caseReference" | "sourceService" | "subjectType" | "subjectId" | "organizationId" | "status" | "sourceVersion" | "reasonCode" | "scopeMarket" | "scopeOrganization" | "scopeZone" | "scopeTenant" | "documentRefs" | "snapshotEtag" | "observedVia" | "sourceCreatedAt" | "sourceUpdatedAt" | "firstObservedAt" | "lastObservedAt" | "rowVersion" | "createdAt" | "updatedAt", ExtArgs["result"]["hqVerificationCase"]>
+  export type HqVerificationCaseInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    decisions?: boolean | HqVerificationCase$decisionsArgs<ExtArgs>
+    _count?: boolean | HqVerificationCaseCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type HqVerificationCaseIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+  export type HqVerificationCaseIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+
+  export type $HqVerificationCasePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "HqVerificationCase"
+    objects: {
+      decisions: Prisma.$HqVerificationDecisionPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      productId: string
+      caseKind: string
+      caseReference: string
+      sourceService: string
+      subjectType: string
+      subjectId: string | null
+      organizationId: string | null
+      status: string
+      sourceVersion: number | null
+      reasonCode: string | null
+      scopeMarket: string
+      scopeOrganization: string
+      scopeZone: string | null
+      scopeTenant: string | null
+      documentRefs: Prisma.JsonValue
+      snapshotEtag: string | null
+      observedVia: string
+      sourceCreatedAt: Date | null
+      sourceUpdatedAt: Date | null
+      firstObservedAt: Date
+      lastObservedAt: Date
+      rowVersion: number
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["hqVerificationCase"]>
+    composites: {}
+  }
+
+  type HqVerificationCaseGetPayload<S extends boolean | null | undefined | HqVerificationCaseDefaultArgs> = $Result.GetResult<Prisma.$HqVerificationCasePayload, S>
+
+  type HqVerificationCaseCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<HqVerificationCaseFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: HqVerificationCaseCountAggregateInputType | true
+    }
+
+  export interface HqVerificationCaseDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['HqVerificationCase'], meta: { name: 'HqVerificationCase' } }
+    /**
+     * Find zero or one HqVerificationCase that matches the filter.
+     * @param {HqVerificationCaseFindUniqueArgs} args - Arguments to find a HqVerificationCase
+     * @example
+     * // Get one HqVerificationCase
+     * const hqVerificationCase = await prisma.hqVerificationCase.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends HqVerificationCaseFindUniqueArgs>(args: SelectSubset<T, HqVerificationCaseFindUniqueArgs<ExtArgs>>): Prisma__HqVerificationCaseClient<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one HqVerificationCase that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {HqVerificationCaseFindUniqueOrThrowArgs} args - Arguments to find a HqVerificationCase
+     * @example
+     * // Get one HqVerificationCase
+     * const hqVerificationCase = await prisma.hqVerificationCase.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends HqVerificationCaseFindUniqueOrThrowArgs>(args: SelectSubset<T, HqVerificationCaseFindUniqueOrThrowArgs<ExtArgs>>): Prisma__HqVerificationCaseClient<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first HqVerificationCase that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationCaseFindFirstArgs} args - Arguments to find a HqVerificationCase
+     * @example
+     * // Get one HqVerificationCase
+     * const hqVerificationCase = await prisma.hqVerificationCase.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends HqVerificationCaseFindFirstArgs>(args?: SelectSubset<T, HqVerificationCaseFindFirstArgs<ExtArgs>>): Prisma__HqVerificationCaseClient<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first HqVerificationCase that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationCaseFindFirstOrThrowArgs} args - Arguments to find a HqVerificationCase
+     * @example
+     * // Get one HqVerificationCase
+     * const hqVerificationCase = await prisma.hqVerificationCase.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends HqVerificationCaseFindFirstOrThrowArgs>(args?: SelectSubset<T, HqVerificationCaseFindFirstOrThrowArgs<ExtArgs>>): Prisma__HqVerificationCaseClient<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more HqVerificationCases that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationCaseFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all HqVerificationCases
+     * const hqVerificationCases = await prisma.hqVerificationCase.findMany()
+     * 
+     * // Get first 10 HqVerificationCases
+     * const hqVerificationCases = await prisma.hqVerificationCase.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const hqVerificationCaseWithIdOnly = await prisma.hqVerificationCase.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends HqVerificationCaseFindManyArgs>(args?: SelectSubset<T, HqVerificationCaseFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a HqVerificationCase.
+     * @param {HqVerificationCaseCreateArgs} args - Arguments to create a HqVerificationCase.
+     * @example
+     * // Create one HqVerificationCase
+     * const HqVerificationCase = await prisma.hqVerificationCase.create({
+     *   data: {
+     *     // ... data to create a HqVerificationCase
+     *   }
+     * })
+     * 
+     */
+    create<T extends HqVerificationCaseCreateArgs>(args: SelectSubset<T, HqVerificationCaseCreateArgs<ExtArgs>>): Prisma__HqVerificationCaseClient<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many HqVerificationCases.
+     * @param {HqVerificationCaseCreateManyArgs} args - Arguments to create many HqVerificationCases.
+     * @example
+     * // Create many HqVerificationCases
+     * const hqVerificationCase = await prisma.hqVerificationCase.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends HqVerificationCaseCreateManyArgs>(args?: SelectSubset<T, HqVerificationCaseCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many HqVerificationCases and returns the data saved in the database.
+     * @param {HqVerificationCaseCreateManyAndReturnArgs} args - Arguments to create many HqVerificationCases.
+     * @example
+     * // Create many HqVerificationCases
+     * const hqVerificationCase = await prisma.hqVerificationCase.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many HqVerificationCases and only return the `id`
+     * const hqVerificationCaseWithIdOnly = await prisma.hqVerificationCase.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends HqVerificationCaseCreateManyAndReturnArgs>(args?: SelectSubset<T, HqVerificationCaseCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a HqVerificationCase.
+     * @param {HqVerificationCaseDeleteArgs} args - Arguments to delete one HqVerificationCase.
+     * @example
+     * // Delete one HqVerificationCase
+     * const HqVerificationCase = await prisma.hqVerificationCase.delete({
+     *   where: {
+     *     // ... filter to delete one HqVerificationCase
+     *   }
+     * })
+     * 
+     */
+    delete<T extends HqVerificationCaseDeleteArgs>(args: SelectSubset<T, HqVerificationCaseDeleteArgs<ExtArgs>>): Prisma__HqVerificationCaseClient<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one HqVerificationCase.
+     * @param {HqVerificationCaseUpdateArgs} args - Arguments to update one HqVerificationCase.
+     * @example
+     * // Update one HqVerificationCase
+     * const hqVerificationCase = await prisma.hqVerificationCase.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends HqVerificationCaseUpdateArgs>(args: SelectSubset<T, HqVerificationCaseUpdateArgs<ExtArgs>>): Prisma__HqVerificationCaseClient<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more HqVerificationCases.
+     * @param {HqVerificationCaseDeleteManyArgs} args - Arguments to filter HqVerificationCases to delete.
+     * @example
+     * // Delete a few HqVerificationCases
+     * const { count } = await prisma.hqVerificationCase.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends HqVerificationCaseDeleteManyArgs>(args?: SelectSubset<T, HqVerificationCaseDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more HqVerificationCases.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationCaseUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many HqVerificationCases
+     * const hqVerificationCase = await prisma.hqVerificationCase.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends HqVerificationCaseUpdateManyArgs>(args: SelectSubset<T, HqVerificationCaseUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more HqVerificationCases and returns the data updated in the database.
+     * @param {HqVerificationCaseUpdateManyAndReturnArgs} args - Arguments to update many HqVerificationCases.
+     * @example
+     * // Update many HqVerificationCases
+     * const hqVerificationCase = await prisma.hqVerificationCase.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more HqVerificationCases and only return the `id`
+     * const hqVerificationCaseWithIdOnly = await prisma.hqVerificationCase.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends HqVerificationCaseUpdateManyAndReturnArgs>(args: SelectSubset<T, HqVerificationCaseUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one HqVerificationCase.
+     * @param {HqVerificationCaseUpsertArgs} args - Arguments to update or create a HqVerificationCase.
+     * @example
+     * // Update or create a HqVerificationCase
+     * const hqVerificationCase = await prisma.hqVerificationCase.upsert({
+     *   create: {
+     *     // ... data to create a HqVerificationCase
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the HqVerificationCase we want to update
+     *   }
+     * })
+     */
+    upsert<T extends HqVerificationCaseUpsertArgs>(args: SelectSubset<T, HqVerificationCaseUpsertArgs<ExtArgs>>): Prisma__HqVerificationCaseClient<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of HqVerificationCases.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationCaseCountArgs} args - Arguments to filter HqVerificationCases to count.
+     * @example
+     * // Count the number of HqVerificationCases
+     * const count = await prisma.hqVerificationCase.count({
+     *   where: {
+     *     // ... the filter for the HqVerificationCases we want to count
+     *   }
+     * })
+    **/
+    count<T extends HqVerificationCaseCountArgs>(
+      args?: Subset<T, HqVerificationCaseCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], HqVerificationCaseCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a HqVerificationCase.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationCaseAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends HqVerificationCaseAggregateArgs>(args: Subset<T, HqVerificationCaseAggregateArgs>): Prisma.PrismaPromise<GetHqVerificationCaseAggregateType<T>>
+
+    /**
+     * Group by HqVerificationCase.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationCaseGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends HqVerificationCaseGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: HqVerificationCaseGroupByArgs['orderBy'] }
+        : { orderBy?: HqVerificationCaseGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, HqVerificationCaseGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetHqVerificationCaseGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the HqVerificationCase model
+   */
+  readonly fields: HqVerificationCaseFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for HqVerificationCase.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__HqVerificationCaseClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    decisions<T extends HqVerificationCase$decisionsArgs<ExtArgs> = {}>(args?: Subset<T, HqVerificationCase$decisionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the HqVerificationCase model
+   */
+  interface HqVerificationCaseFieldRefs {
+    readonly id: FieldRef<"HqVerificationCase", 'String'>
+    readonly productId: FieldRef<"HqVerificationCase", 'String'>
+    readonly caseKind: FieldRef<"HqVerificationCase", 'String'>
+    readonly caseReference: FieldRef<"HqVerificationCase", 'String'>
+    readonly sourceService: FieldRef<"HqVerificationCase", 'String'>
+    readonly subjectType: FieldRef<"HqVerificationCase", 'String'>
+    readonly subjectId: FieldRef<"HqVerificationCase", 'String'>
+    readonly organizationId: FieldRef<"HqVerificationCase", 'String'>
+    readonly status: FieldRef<"HqVerificationCase", 'String'>
+    readonly sourceVersion: FieldRef<"HqVerificationCase", 'Int'>
+    readonly reasonCode: FieldRef<"HqVerificationCase", 'String'>
+    readonly scopeMarket: FieldRef<"HqVerificationCase", 'String'>
+    readonly scopeOrganization: FieldRef<"HqVerificationCase", 'String'>
+    readonly scopeZone: FieldRef<"HqVerificationCase", 'String'>
+    readonly scopeTenant: FieldRef<"HqVerificationCase", 'String'>
+    readonly documentRefs: FieldRef<"HqVerificationCase", 'Json'>
+    readonly snapshotEtag: FieldRef<"HqVerificationCase", 'String'>
+    readonly observedVia: FieldRef<"HqVerificationCase", 'String'>
+    readonly sourceCreatedAt: FieldRef<"HqVerificationCase", 'DateTime'>
+    readonly sourceUpdatedAt: FieldRef<"HqVerificationCase", 'DateTime'>
+    readonly firstObservedAt: FieldRef<"HqVerificationCase", 'DateTime'>
+    readonly lastObservedAt: FieldRef<"HqVerificationCase", 'DateTime'>
+    readonly rowVersion: FieldRef<"HqVerificationCase", 'Int'>
+    readonly createdAt: FieldRef<"HqVerificationCase", 'DateTime'>
+    readonly updatedAt: FieldRef<"HqVerificationCase", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * HqVerificationCase findUnique
+   */
+  export type HqVerificationCaseFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationCaseInclude<ExtArgs> | null
+    /**
+     * Filter, which HqVerificationCase to fetch.
+     */
+    where: HqVerificationCaseWhereUniqueInput
+  }
+
+  /**
+   * HqVerificationCase findUniqueOrThrow
+   */
+  export type HqVerificationCaseFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationCaseInclude<ExtArgs> | null
+    /**
+     * Filter, which HqVerificationCase to fetch.
+     */
+    where: HqVerificationCaseWhereUniqueInput
+  }
+
+  /**
+   * HqVerificationCase findFirst
+   */
+  export type HqVerificationCaseFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationCaseInclude<ExtArgs> | null
+    /**
+     * Filter, which HqVerificationCase to fetch.
+     */
+    where?: HqVerificationCaseWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of HqVerificationCases to fetch.
+     */
+    orderBy?: HqVerificationCaseOrderByWithRelationInput | HqVerificationCaseOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for HqVerificationCases.
+     */
+    cursor?: HqVerificationCaseWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` HqVerificationCases from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` HqVerificationCases.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of HqVerificationCases.
+     */
+    distinct?: HqVerificationCaseScalarFieldEnum | HqVerificationCaseScalarFieldEnum[]
+  }
+
+  /**
+   * HqVerificationCase findFirstOrThrow
+   */
+  export type HqVerificationCaseFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationCaseInclude<ExtArgs> | null
+    /**
+     * Filter, which HqVerificationCase to fetch.
+     */
+    where?: HqVerificationCaseWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of HqVerificationCases to fetch.
+     */
+    orderBy?: HqVerificationCaseOrderByWithRelationInput | HqVerificationCaseOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for HqVerificationCases.
+     */
+    cursor?: HqVerificationCaseWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` HqVerificationCases from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` HqVerificationCases.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of HqVerificationCases.
+     */
+    distinct?: HqVerificationCaseScalarFieldEnum | HqVerificationCaseScalarFieldEnum[]
+  }
+
+  /**
+   * HqVerificationCase findMany
+   */
+  export type HqVerificationCaseFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationCaseInclude<ExtArgs> | null
+    /**
+     * Filter, which HqVerificationCases to fetch.
+     */
+    where?: HqVerificationCaseWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of HqVerificationCases to fetch.
+     */
+    orderBy?: HqVerificationCaseOrderByWithRelationInput | HqVerificationCaseOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing HqVerificationCases.
+     */
+    cursor?: HqVerificationCaseWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` HqVerificationCases from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` HqVerificationCases.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of HqVerificationCases.
+     */
+    distinct?: HqVerificationCaseScalarFieldEnum | HqVerificationCaseScalarFieldEnum[]
+  }
+
+  /**
+   * HqVerificationCase create
+   */
+  export type HqVerificationCaseCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationCaseInclude<ExtArgs> | null
+    /**
+     * The data needed to create a HqVerificationCase.
+     */
+    data: XOR<HqVerificationCaseCreateInput, HqVerificationCaseUncheckedCreateInput>
+  }
+
+  /**
+   * HqVerificationCase createMany
+   */
+  export type HqVerificationCaseCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many HqVerificationCases.
+     */
+    data: HqVerificationCaseCreateManyInput | HqVerificationCaseCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * HqVerificationCase createManyAndReturn
+   */
+  export type HqVerificationCaseCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * The data used to create many HqVerificationCases.
+     */
+    data: HqVerificationCaseCreateManyInput | HqVerificationCaseCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * HqVerificationCase update
+   */
+  export type HqVerificationCaseUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationCaseInclude<ExtArgs> | null
+    /**
+     * The data needed to update a HqVerificationCase.
+     */
+    data: XOR<HqVerificationCaseUpdateInput, HqVerificationCaseUncheckedUpdateInput>
+    /**
+     * Choose, which HqVerificationCase to update.
+     */
+    where: HqVerificationCaseWhereUniqueInput
+  }
+
+  /**
+   * HqVerificationCase updateMany
+   */
+  export type HqVerificationCaseUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update HqVerificationCases.
+     */
+    data: XOR<HqVerificationCaseUpdateManyMutationInput, HqVerificationCaseUncheckedUpdateManyInput>
+    /**
+     * Filter which HqVerificationCases to update
+     */
+    where?: HqVerificationCaseWhereInput
+    /**
+     * Limit how many HqVerificationCases to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * HqVerificationCase updateManyAndReturn
+   */
+  export type HqVerificationCaseUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * The data used to update HqVerificationCases.
+     */
+    data: XOR<HqVerificationCaseUpdateManyMutationInput, HqVerificationCaseUncheckedUpdateManyInput>
+    /**
+     * Filter which HqVerificationCases to update
+     */
+    where?: HqVerificationCaseWhereInput
+    /**
+     * Limit how many HqVerificationCases to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * HqVerificationCase upsert
+   */
+  export type HqVerificationCaseUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationCaseInclude<ExtArgs> | null
+    /**
+     * The filter to search for the HqVerificationCase to update in case it exists.
+     */
+    where: HqVerificationCaseWhereUniqueInput
+    /**
+     * In case the HqVerificationCase found by the `where` argument doesn't exist, create a new HqVerificationCase with this data.
+     */
+    create: XOR<HqVerificationCaseCreateInput, HqVerificationCaseUncheckedCreateInput>
+    /**
+     * In case the HqVerificationCase was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<HqVerificationCaseUpdateInput, HqVerificationCaseUncheckedUpdateInput>
+  }
+
+  /**
+   * HqVerificationCase delete
+   */
+  export type HqVerificationCaseDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationCaseInclude<ExtArgs> | null
+    /**
+     * Filter which HqVerificationCase to delete.
+     */
+    where: HqVerificationCaseWhereUniqueInput
+  }
+
+  /**
+   * HqVerificationCase deleteMany
+   */
+  export type HqVerificationCaseDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which HqVerificationCases to delete
+     */
+    where?: HqVerificationCaseWhereInput
+    /**
+     * Limit how many HqVerificationCases to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * HqVerificationCase.decisions
+   */
+  export type HqVerificationCase$decisionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionInclude<ExtArgs> | null
+    where?: HqVerificationDecisionWhereInput
+    orderBy?: HqVerificationDecisionOrderByWithRelationInput | HqVerificationDecisionOrderByWithRelationInput[]
+    cursor?: HqVerificationDecisionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: HqVerificationDecisionScalarFieldEnum | HqVerificationDecisionScalarFieldEnum[]
+  }
+
+  /**
+   * HqVerificationCase without action
+   */
+  export type HqVerificationCaseDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationCase
+     */
+    select?: HqVerificationCaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationCase
+     */
+    omit?: HqVerificationCaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationCaseInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model HqVerificationDecision
+   */
+
+  export type AggregateHqVerificationDecision = {
+    _count: HqVerificationDecisionCountAggregateOutputType | null
+    _avg: HqVerificationDecisionAvgAggregateOutputType | null
+    _sum: HqVerificationDecisionSumAggregateOutputType | null
+    _min: HqVerificationDecisionMinAggregateOutputType | null
+    _max: HqVerificationDecisionMaxAggregateOutputType | null
+  }
+
+  export type HqVerificationDecisionAvgAggregateOutputType = {
+    expectedVersion: number | null
+    productHttpStatus: number | null
+    confirmedVersion: number | null
+  }
+
+  export type HqVerificationDecisionSumAggregateOutputType = {
+    expectedVersion: number | null
+    productHttpStatus: number | null
+    confirmedVersion: number | null
+  }
+
+  export type HqVerificationDecisionMinAggregateOutputType = {
+    id: string | null
+    caseId: string | null
+    productId: string | null
+    action: string | null
+    reasonCode: string | null
+    note: string | null
+    mode: string | null
+    status: string | null
+    expectedVersion: number | null
+    capabilityId: string | null
+    commandId: string | null
+    commandDigest: string | null
+    actionRequestId: string | null
+    requesterId: string | null
+    operationId: string | null
+    productHttpStatus: number | null
+    productStatus: string | null
+    failureReason: string | null
+    submittedAt: Date | null
+    confirmedStatus: string | null
+    confirmedVersion: number | null
+    confirmedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type HqVerificationDecisionMaxAggregateOutputType = {
+    id: string | null
+    caseId: string | null
+    productId: string | null
+    action: string | null
+    reasonCode: string | null
+    note: string | null
+    mode: string | null
+    status: string | null
+    expectedVersion: number | null
+    capabilityId: string | null
+    commandId: string | null
+    commandDigest: string | null
+    actionRequestId: string | null
+    requesterId: string | null
+    operationId: string | null
+    productHttpStatus: number | null
+    productStatus: string | null
+    failureReason: string | null
+    submittedAt: Date | null
+    confirmedStatus: string | null
+    confirmedVersion: number | null
+    confirmedAt: Date | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type HqVerificationDecisionCountAggregateOutputType = {
+    id: number
+    caseId: number
+    productId: number
+    action: number
+    reasonCode: number
+    note: number
+    mode: number
+    status: number
+    expectedVersion: number
+    capabilityId: number
+    commandId: number
+    commandDigest: number
+    actionRequestId: number
+    requesterId: number
+    operationId: number
+    productHttpStatus: number
+    productStatus: number
+    failureReason: number
+    submittedAt: number
+    confirmedStatus: number
+    confirmedVersion: number
+    confirmedAt: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type HqVerificationDecisionAvgAggregateInputType = {
+    expectedVersion?: true
+    productHttpStatus?: true
+    confirmedVersion?: true
+  }
+
+  export type HqVerificationDecisionSumAggregateInputType = {
+    expectedVersion?: true
+    productHttpStatus?: true
+    confirmedVersion?: true
+  }
+
+  export type HqVerificationDecisionMinAggregateInputType = {
+    id?: true
+    caseId?: true
+    productId?: true
+    action?: true
+    reasonCode?: true
+    note?: true
+    mode?: true
+    status?: true
+    expectedVersion?: true
+    capabilityId?: true
+    commandId?: true
+    commandDigest?: true
+    actionRequestId?: true
+    requesterId?: true
+    operationId?: true
+    productHttpStatus?: true
+    productStatus?: true
+    failureReason?: true
+    submittedAt?: true
+    confirmedStatus?: true
+    confirmedVersion?: true
+    confirmedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type HqVerificationDecisionMaxAggregateInputType = {
+    id?: true
+    caseId?: true
+    productId?: true
+    action?: true
+    reasonCode?: true
+    note?: true
+    mode?: true
+    status?: true
+    expectedVersion?: true
+    capabilityId?: true
+    commandId?: true
+    commandDigest?: true
+    actionRequestId?: true
+    requesterId?: true
+    operationId?: true
+    productHttpStatus?: true
+    productStatus?: true
+    failureReason?: true
+    submittedAt?: true
+    confirmedStatus?: true
+    confirmedVersion?: true
+    confirmedAt?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type HqVerificationDecisionCountAggregateInputType = {
+    id?: true
+    caseId?: true
+    productId?: true
+    action?: true
+    reasonCode?: true
+    note?: true
+    mode?: true
+    status?: true
+    expectedVersion?: true
+    capabilityId?: true
+    commandId?: true
+    commandDigest?: true
+    actionRequestId?: true
+    requesterId?: true
+    operationId?: true
+    productHttpStatus?: true
+    productStatus?: true
+    failureReason?: true
+    submittedAt?: true
+    confirmedStatus?: true
+    confirmedVersion?: true
+    confirmedAt?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type HqVerificationDecisionAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which HqVerificationDecision to aggregate.
+     */
+    where?: HqVerificationDecisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of HqVerificationDecisions to fetch.
+     */
+    orderBy?: HqVerificationDecisionOrderByWithRelationInput | HqVerificationDecisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: HqVerificationDecisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` HqVerificationDecisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` HqVerificationDecisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned HqVerificationDecisions
+    **/
+    _count?: true | HqVerificationDecisionCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: HqVerificationDecisionAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: HqVerificationDecisionSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: HqVerificationDecisionMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: HqVerificationDecisionMaxAggregateInputType
+  }
+
+  export type GetHqVerificationDecisionAggregateType<T extends HqVerificationDecisionAggregateArgs> = {
+        [P in keyof T & keyof AggregateHqVerificationDecision]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateHqVerificationDecision[P]>
+      : GetScalarType<T[P], AggregateHqVerificationDecision[P]>
+  }
+
+
+
+
+  export type HqVerificationDecisionGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: HqVerificationDecisionWhereInput
+    orderBy?: HqVerificationDecisionOrderByWithAggregationInput | HqVerificationDecisionOrderByWithAggregationInput[]
+    by: HqVerificationDecisionScalarFieldEnum[] | HqVerificationDecisionScalarFieldEnum
+    having?: HqVerificationDecisionScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: HqVerificationDecisionCountAggregateInputType | true
+    _avg?: HqVerificationDecisionAvgAggregateInputType
+    _sum?: HqVerificationDecisionSumAggregateInputType
+    _min?: HqVerificationDecisionMinAggregateInputType
+    _max?: HqVerificationDecisionMaxAggregateInputType
+  }
+
+  export type HqVerificationDecisionGroupByOutputType = {
+    id: string
+    caseId: string
+    productId: string
+    action: string
+    reasonCode: string
+    note: string
+    mode: string
+    status: string
+    expectedVersion: number
+    capabilityId: string
+    commandId: string
+    commandDigest: string
+    actionRequestId: string | null
+    requesterId: string
+    operationId: string | null
+    productHttpStatus: number | null
+    productStatus: string | null
+    failureReason: string | null
+    submittedAt: Date | null
+    confirmedStatus: string | null
+    confirmedVersion: number | null
+    confirmedAt: Date | null
+    createdAt: Date
+    updatedAt: Date
+    _count: HqVerificationDecisionCountAggregateOutputType | null
+    _avg: HqVerificationDecisionAvgAggregateOutputType | null
+    _sum: HqVerificationDecisionSumAggregateOutputType | null
+    _min: HqVerificationDecisionMinAggregateOutputType | null
+    _max: HqVerificationDecisionMaxAggregateOutputType | null
+  }
+
+  type GetHqVerificationDecisionGroupByPayload<T extends HqVerificationDecisionGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<HqVerificationDecisionGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof HqVerificationDecisionGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], HqVerificationDecisionGroupByOutputType[P]>
+            : GetScalarType<T[P], HqVerificationDecisionGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type HqVerificationDecisionSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    caseId?: boolean
+    productId?: boolean
+    action?: boolean
+    reasonCode?: boolean
+    note?: boolean
+    mode?: boolean
+    status?: boolean
+    expectedVersion?: boolean
+    capabilityId?: boolean
+    commandId?: boolean
+    commandDigest?: boolean
+    actionRequestId?: boolean
+    requesterId?: boolean
+    operationId?: boolean
+    productHttpStatus?: boolean
+    productStatus?: boolean
+    failureReason?: boolean
+    submittedAt?: boolean
+    confirmedStatus?: boolean
+    confirmedVersion?: boolean
+    confirmedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    verificationCase?: boolean | HqVerificationCaseDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["hqVerificationDecision"]>
+
+  export type HqVerificationDecisionSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    caseId?: boolean
+    productId?: boolean
+    action?: boolean
+    reasonCode?: boolean
+    note?: boolean
+    mode?: boolean
+    status?: boolean
+    expectedVersion?: boolean
+    capabilityId?: boolean
+    commandId?: boolean
+    commandDigest?: boolean
+    actionRequestId?: boolean
+    requesterId?: boolean
+    operationId?: boolean
+    productHttpStatus?: boolean
+    productStatus?: boolean
+    failureReason?: boolean
+    submittedAt?: boolean
+    confirmedStatus?: boolean
+    confirmedVersion?: boolean
+    confirmedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    verificationCase?: boolean | HqVerificationCaseDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["hqVerificationDecision"]>
+
+  export type HqVerificationDecisionSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    caseId?: boolean
+    productId?: boolean
+    action?: boolean
+    reasonCode?: boolean
+    note?: boolean
+    mode?: boolean
+    status?: boolean
+    expectedVersion?: boolean
+    capabilityId?: boolean
+    commandId?: boolean
+    commandDigest?: boolean
+    actionRequestId?: boolean
+    requesterId?: boolean
+    operationId?: boolean
+    productHttpStatus?: boolean
+    productStatus?: boolean
+    failureReason?: boolean
+    submittedAt?: boolean
+    confirmedStatus?: boolean
+    confirmedVersion?: boolean
+    confirmedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    verificationCase?: boolean | HqVerificationCaseDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["hqVerificationDecision"]>
+
+  export type HqVerificationDecisionSelectScalar = {
+    id?: boolean
+    caseId?: boolean
+    productId?: boolean
+    action?: boolean
+    reasonCode?: boolean
+    note?: boolean
+    mode?: boolean
+    status?: boolean
+    expectedVersion?: boolean
+    capabilityId?: boolean
+    commandId?: boolean
+    commandDigest?: boolean
+    actionRequestId?: boolean
+    requesterId?: boolean
+    operationId?: boolean
+    productHttpStatus?: boolean
+    productStatus?: boolean
+    failureReason?: boolean
+    submittedAt?: boolean
+    confirmedStatus?: boolean
+    confirmedVersion?: boolean
+    confirmedAt?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type HqVerificationDecisionOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "caseId" | "productId" | "action" | "reasonCode" | "note" | "mode" | "status" | "expectedVersion" | "capabilityId" | "commandId" | "commandDigest" | "actionRequestId" | "requesterId" | "operationId" | "productHttpStatus" | "productStatus" | "failureReason" | "submittedAt" | "confirmedStatus" | "confirmedVersion" | "confirmedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["hqVerificationDecision"]>
+  export type HqVerificationDecisionInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    verificationCase?: boolean | HqVerificationCaseDefaultArgs<ExtArgs>
+  }
+  export type HqVerificationDecisionIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    verificationCase?: boolean | HqVerificationCaseDefaultArgs<ExtArgs>
+  }
+  export type HqVerificationDecisionIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    verificationCase?: boolean | HqVerificationCaseDefaultArgs<ExtArgs>
+  }
+
+  export type $HqVerificationDecisionPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "HqVerificationDecision"
+    objects: {
+      verificationCase: Prisma.$HqVerificationCasePayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      caseId: string
+      productId: string
+      action: string
+      reasonCode: string
+      note: string
+      mode: string
+      status: string
+      expectedVersion: number
+      capabilityId: string
+      commandId: string
+      commandDigest: string
+      actionRequestId: string | null
+      requesterId: string
+      operationId: string | null
+      productHttpStatus: number | null
+      productStatus: string | null
+      failureReason: string | null
+      submittedAt: Date | null
+      confirmedStatus: string | null
+      confirmedVersion: number | null
+      confirmedAt: Date | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["hqVerificationDecision"]>
+    composites: {}
+  }
+
+  type HqVerificationDecisionGetPayload<S extends boolean | null | undefined | HqVerificationDecisionDefaultArgs> = $Result.GetResult<Prisma.$HqVerificationDecisionPayload, S>
+
+  type HqVerificationDecisionCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<HqVerificationDecisionFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: HqVerificationDecisionCountAggregateInputType | true
+    }
+
+  export interface HqVerificationDecisionDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['HqVerificationDecision'], meta: { name: 'HqVerificationDecision' } }
+    /**
+     * Find zero or one HqVerificationDecision that matches the filter.
+     * @param {HqVerificationDecisionFindUniqueArgs} args - Arguments to find a HqVerificationDecision
+     * @example
+     * // Get one HqVerificationDecision
+     * const hqVerificationDecision = await prisma.hqVerificationDecision.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends HqVerificationDecisionFindUniqueArgs>(args: SelectSubset<T, HqVerificationDecisionFindUniqueArgs<ExtArgs>>): Prisma__HqVerificationDecisionClient<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one HqVerificationDecision that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {HqVerificationDecisionFindUniqueOrThrowArgs} args - Arguments to find a HqVerificationDecision
+     * @example
+     * // Get one HqVerificationDecision
+     * const hqVerificationDecision = await prisma.hqVerificationDecision.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends HqVerificationDecisionFindUniqueOrThrowArgs>(args: SelectSubset<T, HqVerificationDecisionFindUniqueOrThrowArgs<ExtArgs>>): Prisma__HqVerificationDecisionClient<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first HqVerificationDecision that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationDecisionFindFirstArgs} args - Arguments to find a HqVerificationDecision
+     * @example
+     * // Get one HqVerificationDecision
+     * const hqVerificationDecision = await prisma.hqVerificationDecision.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends HqVerificationDecisionFindFirstArgs>(args?: SelectSubset<T, HqVerificationDecisionFindFirstArgs<ExtArgs>>): Prisma__HqVerificationDecisionClient<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first HqVerificationDecision that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationDecisionFindFirstOrThrowArgs} args - Arguments to find a HqVerificationDecision
+     * @example
+     * // Get one HqVerificationDecision
+     * const hqVerificationDecision = await prisma.hqVerificationDecision.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends HqVerificationDecisionFindFirstOrThrowArgs>(args?: SelectSubset<T, HqVerificationDecisionFindFirstOrThrowArgs<ExtArgs>>): Prisma__HqVerificationDecisionClient<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more HqVerificationDecisions that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationDecisionFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all HqVerificationDecisions
+     * const hqVerificationDecisions = await prisma.hqVerificationDecision.findMany()
+     * 
+     * // Get first 10 HqVerificationDecisions
+     * const hqVerificationDecisions = await prisma.hqVerificationDecision.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const hqVerificationDecisionWithIdOnly = await prisma.hqVerificationDecision.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends HqVerificationDecisionFindManyArgs>(args?: SelectSubset<T, HqVerificationDecisionFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a HqVerificationDecision.
+     * @param {HqVerificationDecisionCreateArgs} args - Arguments to create a HqVerificationDecision.
+     * @example
+     * // Create one HqVerificationDecision
+     * const HqVerificationDecision = await prisma.hqVerificationDecision.create({
+     *   data: {
+     *     // ... data to create a HqVerificationDecision
+     *   }
+     * })
+     * 
+     */
+    create<T extends HqVerificationDecisionCreateArgs>(args: SelectSubset<T, HqVerificationDecisionCreateArgs<ExtArgs>>): Prisma__HqVerificationDecisionClient<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many HqVerificationDecisions.
+     * @param {HqVerificationDecisionCreateManyArgs} args - Arguments to create many HqVerificationDecisions.
+     * @example
+     * // Create many HqVerificationDecisions
+     * const hqVerificationDecision = await prisma.hqVerificationDecision.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends HqVerificationDecisionCreateManyArgs>(args?: SelectSubset<T, HqVerificationDecisionCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many HqVerificationDecisions and returns the data saved in the database.
+     * @param {HqVerificationDecisionCreateManyAndReturnArgs} args - Arguments to create many HqVerificationDecisions.
+     * @example
+     * // Create many HqVerificationDecisions
+     * const hqVerificationDecision = await prisma.hqVerificationDecision.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many HqVerificationDecisions and only return the `id`
+     * const hqVerificationDecisionWithIdOnly = await prisma.hqVerificationDecision.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends HqVerificationDecisionCreateManyAndReturnArgs>(args?: SelectSubset<T, HqVerificationDecisionCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a HqVerificationDecision.
+     * @param {HqVerificationDecisionDeleteArgs} args - Arguments to delete one HqVerificationDecision.
+     * @example
+     * // Delete one HqVerificationDecision
+     * const HqVerificationDecision = await prisma.hqVerificationDecision.delete({
+     *   where: {
+     *     // ... filter to delete one HqVerificationDecision
+     *   }
+     * })
+     * 
+     */
+    delete<T extends HqVerificationDecisionDeleteArgs>(args: SelectSubset<T, HqVerificationDecisionDeleteArgs<ExtArgs>>): Prisma__HqVerificationDecisionClient<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one HqVerificationDecision.
+     * @param {HqVerificationDecisionUpdateArgs} args - Arguments to update one HqVerificationDecision.
+     * @example
+     * // Update one HqVerificationDecision
+     * const hqVerificationDecision = await prisma.hqVerificationDecision.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends HqVerificationDecisionUpdateArgs>(args: SelectSubset<T, HqVerificationDecisionUpdateArgs<ExtArgs>>): Prisma__HqVerificationDecisionClient<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more HqVerificationDecisions.
+     * @param {HqVerificationDecisionDeleteManyArgs} args - Arguments to filter HqVerificationDecisions to delete.
+     * @example
+     * // Delete a few HqVerificationDecisions
+     * const { count } = await prisma.hqVerificationDecision.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends HqVerificationDecisionDeleteManyArgs>(args?: SelectSubset<T, HqVerificationDecisionDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more HqVerificationDecisions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationDecisionUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many HqVerificationDecisions
+     * const hqVerificationDecision = await prisma.hqVerificationDecision.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends HqVerificationDecisionUpdateManyArgs>(args: SelectSubset<T, HqVerificationDecisionUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more HqVerificationDecisions and returns the data updated in the database.
+     * @param {HqVerificationDecisionUpdateManyAndReturnArgs} args - Arguments to update many HqVerificationDecisions.
+     * @example
+     * // Update many HqVerificationDecisions
+     * const hqVerificationDecision = await prisma.hqVerificationDecision.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more HqVerificationDecisions and only return the `id`
+     * const hqVerificationDecisionWithIdOnly = await prisma.hqVerificationDecision.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends HqVerificationDecisionUpdateManyAndReturnArgs>(args: SelectSubset<T, HqVerificationDecisionUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one HqVerificationDecision.
+     * @param {HqVerificationDecisionUpsertArgs} args - Arguments to update or create a HqVerificationDecision.
+     * @example
+     * // Update or create a HqVerificationDecision
+     * const hqVerificationDecision = await prisma.hqVerificationDecision.upsert({
+     *   create: {
+     *     // ... data to create a HqVerificationDecision
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the HqVerificationDecision we want to update
+     *   }
+     * })
+     */
+    upsert<T extends HqVerificationDecisionUpsertArgs>(args: SelectSubset<T, HqVerificationDecisionUpsertArgs<ExtArgs>>): Prisma__HqVerificationDecisionClient<$Result.GetResult<Prisma.$HqVerificationDecisionPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of HqVerificationDecisions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationDecisionCountArgs} args - Arguments to filter HqVerificationDecisions to count.
+     * @example
+     * // Count the number of HqVerificationDecisions
+     * const count = await prisma.hqVerificationDecision.count({
+     *   where: {
+     *     // ... the filter for the HqVerificationDecisions we want to count
+     *   }
+     * })
+    **/
+    count<T extends HqVerificationDecisionCountArgs>(
+      args?: Subset<T, HqVerificationDecisionCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], HqVerificationDecisionCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a HqVerificationDecision.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationDecisionAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends HqVerificationDecisionAggregateArgs>(args: Subset<T, HqVerificationDecisionAggregateArgs>): Prisma.PrismaPromise<GetHqVerificationDecisionAggregateType<T>>
+
+    /**
+     * Group by HqVerificationDecision.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {HqVerificationDecisionGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends HqVerificationDecisionGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: HqVerificationDecisionGroupByArgs['orderBy'] }
+        : { orderBy?: HqVerificationDecisionGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, HqVerificationDecisionGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetHqVerificationDecisionGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the HqVerificationDecision model
+   */
+  readonly fields: HqVerificationDecisionFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for HqVerificationDecision.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__HqVerificationDecisionClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    verificationCase<T extends HqVerificationCaseDefaultArgs<ExtArgs> = {}>(args?: Subset<T, HqVerificationCaseDefaultArgs<ExtArgs>>): Prisma__HqVerificationCaseClient<$Result.GetResult<Prisma.$HqVerificationCasePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the HqVerificationDecision model
+   */
+  interface HqVerificationDecisionFieldRefs {
+    readonly id: FieldRef<"HqVerificationDecision", 'String'>
+    readonly caseId: FieldRef<"HqVerificationDecision", 'String'>
+    readonly productId: FieldRef<"HqVerificationDecision", 'String'>
+    readonly action: FieldRef<"HqVerificationDecision", 'String'>
+    readonly reasonCode: FieldRef<"HqVerificationDecision", 'String'>
+    readonly note: FieldRef<"HqVerificationDecision", 'String'>
+    readonly mode: FieldRef<"HqVerificationDecision", 'String'>
+    readonly status: FieldRef<"HqVerificationDecision", 'String'>
+    readonly expectedVersion: FieldRef<"HqVerificationDecision", 'Int'>
+    readonly capabilityId: FieldRef<"HqVerificationDecision", 'String'>
+    readonly commandId: FieldRef<"HqVerificationDecision", 'String'>
+    readonly commandDigest: FieldRef<"HqVerificationDecision", 'String'>
+    readonly actionRequestId: FieldRef<"HqVerificationDecision", 'String'>
+    readonly requesterId: FieldRef<"HqVerificationDecision", 'String'>
+    readonly operationId: FieldRef<"HqVerificationDecision", 'String'>
+    readonly productHttpStatus: FieldRef<"HqVerificationDecision", 'Int'>
+    readonly productStatus: FieldRef<"HqVerificationDecision", 'String'>
+    readonly failureReason: FieldRef<"HqVerificationDecision", 'String'>
+    readonly submittedAt: FieldRef<"HqVerificationDecision", 'DateTime'>
+    readonly confirmedStatus: FieldRef<"HqVerificationDecision", 'String'>
+    readonly confirmedVersion: FieldRef<"HqVerificationDecision", 'Int'>
+    readonly confirmedAt: FieldRef<"HqVerificationDecision", 'DateTime'>
+    readonly createdAt: FieldRef<"HqVerificationDecision", 'DateTime'>
+    readonly updatedAt: FieldRef<"HqVerificationDecision", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * HqVerificationDecision findUnique
+   */
+  export type HqVerificationDecisionFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionInclude<ExtArgs> | null
+    /**
+     * Filter, which HqVerificationDecision to fetch.
+     */
+    where: HqVerificationDecisionWhereUniqueInput
+  }
+
+  /**
+   * HqVerificationDecision findUniqueOrThrow
+   */
+  export type HqVerificationDecisionFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionInclude<ExtArgs> | null
+    /**
+     * Filter, which HqVerificationDecision to fetch.
+     */
+    where: HqVerificationDecisionWhereUniqueInput
+  }
+
+  /**
+   * HqVerificationDecision findFirst
+   */
+  export type HqVerificationDecisionFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionInclude<ExtArgs> | null
+    /**
+     * Filter, which HqVerificationDecision to fetch.
+     */
+    where?: HqVerificationDecisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of HqVerificationDecisions to fetch.
+     */
+    orderBy?: HqVerificationDecisionOrderByWithRelationInput | HqVerificationDecisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for HqVerificationDecisions.
+     */
+    cursor?: HqVerificationDecisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` HqVerificationDecisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` HqVerificationDecisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of HqVerificationDecisions.
+     */
+    distinct?: HqVerificationDecisionScalarFieldEnum | HqVerificationDecisionScalarFieldEnum[]
+  }
+
+  /**
+   * HqVerificationDecision findFirstOrThrow
+   */
+  export type HqVerificationDecisionFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionInclude<ExtArgs> | null
+    /**
+     * Filter, which HqVerificationDecision to fetch.
+     */
+    where?: HqVerificationDecisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of HqVerificationDecisions to fetch.
+     */
+    orderBy?: HqVerificationDecisionOrderByWithRelationInput | HqVerificationDecisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for HqVerificationDecisions.
+     */
+    cursor?: HqVerificationDecisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` HqVerificationDecisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` HqVerificationDecisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of HqVerificationDecisions.
+     */
+    distinct?: HqVerificationDecisionScalarFieldEnum | HqVerificationDecisionScalarFieldEnum[]
+  }
+
+  /**
+   * HqVerificationDecision findMany
+   */
+  export type HqVerificationDecisionFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionInclude<ExtArgs> | null
+    /**
+     * Filter, which HqVerificationDecisions to fetch.
+     */
+    where?: HqVerificationDecisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of HqVerificationDecisions to fetch.
+     */
+    orderBy?: HqVerificationDecisionOrderByWithRelationInput | HqVerificationDecisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing HqVerificationDecisions.
+     */
+    cursor?: HqVerificationDecisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` HqVerificationDecisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` HqVerificationDecisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of HqVerificationDecisions.
+     */
+    distinct?: HqVerificationDecisionScalarFieldEnum | HqVerificationDecisionScalarFieldEnum[]
+  }
+
+  /**
+   * HqVerificationDecision create
+   */
+  export type HqVerificationDecisionCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionInclude<ExtArgs> | null
+    /**
+     * The data needed to create a HqVerificationDecision.
+     */
+    data: XOR<HqVerificationDecisionCreateInput, HqVerificationDecisionUncheckedCreateInput>
+  }
+
+  /**
+   * HqVerificationDecision createMany
+   */
+  export type HqVerificationDecisionCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many HqVerificationDecisions.
+     */
+    data: HqVerificationDecisionCreateManyInput | HqVerificationDecisionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * HqVerificationDecision createManyAndReturn
+   */
+  export type HqVerificationDecisionCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * The data used to create many HqVerificationDecisions.
+     */
+    data: HqVerificationDecisionCreateManyInput | HqVerificationDecisionCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * HqVerificationDecision update
+   */
+  export type HqVerificationDecisionUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionInclude<ExtArgs> | null
+    /**
+     * The data needed to update a HqVerificationDecision.
+     */
+    data: XOR<HqVerificationDecisionUpdateInput, HqVerificationDecisionUncheckedUpdateInput>
+    /**
+     * Choose, which HqVerificationDecision to update.
+     */
+    where: HqVerificationDecisionWhereUniqueInput
+  }
+
+  /**
+   * HqVerificationDecision updateMany
+   */
+  export type HqVerificationDecisionUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update HqVerificationDecisions.
+     */
+    data: XOR<HqVerificationDecisionUpdateManyMutationInput, HqVerificationDecisionUncheckedUpdateManyInput>
+    /**
+     * Filter which HqVerificationDecisions to update
+     */
+    where?: HqVerificationDecisionWhereInput
+    /**
+     * Limit how many HqVerificationDecisions to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * HqVerificationDecision updateManyAndReturn
+   */
+  export type HqVerificationDecisionUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * The data used to update HqVerificationDecisions.
+     */
+    data: XOR<HqVerificationDecisionUpdateManyMutationInput, HqVerificationDecisionUncheckedUpdateManyInput>
+    /**
+     * Filter which HqVerificationDecisions to update
+     */
+    where?: HqVerificationDecisionWhereInput
+    /**
+     * Limit how many HqVerificationDecisions to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * HqVerificationDecision upsert
+   */
+  export type HqVerificationDecisionUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionInclude<ExtArgs> | null
+    /**
+     * The filter to search for the HqVerificationDecision to update in case it exists.
+     */
+    where: HqVerificationDecisionWhereUniqueInput
+    /**
+     * In case the HqVerificationDecision found by the `where` argument doesn't exist, create a new HqVerificationDecision with this data.
+     */
+    create: XOR<HqVerificationDecisionCreateInput, HqVerificationDecisionUncheckedCreateInput>
+    /**
+     * In case the HqVerificationDecision was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<HqVerificationDecisionUpdateInput, HqVerificationDecisionUncheckedUpdateInput>
+  }
+
+  /**
+   * HqVerificationDecision delete
+   */
+  export type HqVerificationDecisionDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionInclude<ExtArgs> | null
+    /**
+     * Filter which HqVerificationDecision to delete.
+     */
+    where: HqVerificationDecisionWhereUniqueInput
+  }
+
+  /**
+   * HqVerificationDecision deleteMany
+   */
+  export type HqVerificationDecisionDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which HqVerificationDecisions to delete
+     */
+    where?: HqVerificationDecisionWhereInput
+    /**
+     * Limit how many HqVerificationDecisions to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * HqVerificationDecision without action
+   */
+  export type HqVerificationDecisionDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the HqVerificationDecision
+     */
+    select?: HqVerificationDecisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the HqVerificationDecision
+     */
+    omit?: HqVerificationDecisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: HqVerificationDecisionInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -269340,6 +272279,67 @@ export namespace Prisma {
   };
 
   export type ProductActionRequestScalarFieldEnum = (typeof ProductActionRequestScalarFieldEnum)[keyof typeof ProductActionRequestScalarFieldEnum]
+
+
+  export const HqVerificationCaseScalarFieldEnum: {
+    id: 'id',
+    productId: 'productId',
+    caseKind: 'caseKind',
+    caseReference: 'caseReference',
+    sourceService: 'sourceService',
+    subjectType: 'subjectType',
+    subjectId: 'subjectId',
+    organizationId: 'organizationId',
+    status: 'status',
+    sourceVersion: 'sourceVersion',
+    reasonCode: 'reasonCode',
+    scopeMarket: 'scopeMarket',
+    scopeOrganization: 'scopeOrganization',
+    scopeZone: 'scopeZone',
+    scopeTenant: 'scopeTenant',
+    documentRefs: 'documentRefs',
+    snapshotEtag: 'snapshotEtag',
+    observedVia: 'observedVia',
+    sourceCreatedAt: 'sourceCreatedAt',
+    sourceUpdatedAt: 'sourceUpdatedAt',
+    firstObservedAt: 'firstObservedAt',
+    lastObservedAt: 'lastObservedAt',
+    rowVersion: 'rowVersion',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type HqVerificationCaseScalarFieldEnum = (typeof HqVerificationCaseScalarFieldEnum)[keyof typeof HqVerificationCaseScalarFieldEnum]
+
+
+  export const HqVerificationDecisionScalarFieldEnum: {
+    id: 'id',
+    caseId: 'caseId',
+    productId: 'productId',
+    action: 'action',
+    reasonCode: 'reasonCode',
+    note: 'note',
+    mode: 'mode',
+    status: 'status',
+    expectedVersion: 'expectedVersion',
+    capabilityId: 'capabilityId',
+    commandId: 'commandId',
+    commandDigest: 'commandDigest',
+    actionRequestId: 'actionRequestId',
+    requesterId: 'requesterId',
+    operationId: 'operationId',
+    productHttpStatus: 'productHttpStatus',
+    productStatus: 'productStatus',
+    failureReason: 'failureReason',
+    submittedAt: 'submittedAt',
+    confirmedStatus: 'confirmedStatus',
+    confirmedVersion: 'confirmedVersion',
+    confirmedAt: 'confirmedAt',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type HqVerificationDecisionScalarFieldEnum = (typeof HqVerificationDecisionScalarFieldEnum)[keyof typeof HqVerificationDecisionScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -291199,6 +294199,316 @@ export namespace Prisma {
     operationId?: StringNullableWithAggregatesFilter<"ProductActionRequest"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"ProductActionRequest"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"ProductActionRequest"> | Date | string
+  }
+
+  export type HqVerificationCaseWhereInput = {
+    AND?: HqVerificationCaseWhereInput | HqVerificationCaseWhereInput[]
+    OR?: HqVerificationCaseWhereInput[]
+    NOT?: HqVerificationCaseWhereInput | HqVerificationCaseWhereInput[]
+    id?: UuidFilter<"HqVerificationCase"> | string
+    productId?: StringFilter<"HqVerificationCase"> | string
+    caseKind?: StringFilter<"HqVerificationCase"> | string
+    caseReference?: StringFilter<"HqVerificationCase"> | string
+    sourceService?: StringFilter<"HqVerificationCase"> | string
+    subjectType?: StringFilter<"HqVerificationCase"> | string
+    subjectId?: StringNullableFilter<"HqVerificationCase"> | string | null
+    organizationId?: StringNullableFilter<"HqVerificationCase"> | string | null
+    status?: StringFilter<"HqVerificationCase"> | string
+    sourceVersion?: IntNullableFilter<"HqVerificationCase"> | number | null
+    reasonCode?: StringNullableFilter<"HqVerificationCase"> | string | null
+    scopeMarket?: StringFilter<"HqVerificationCase"> | string
+    scopeOrganization?: StringFilter<"HqVerificationCase"> | string
+    scopeZone?: StringNullableFilter<"HqVerificationCase"> | string | null
+    scopeTenant?: StringNullableFilter<"HqVerificationCase"> | string | null
+    documentRefs?: JsonFilter<"HqVerificationCase">
+    snapshotEtag?: StringNullableFilter<"HqVerificationCase"> | string | null
+    observedVia?: StringFilter<"HqVerificationCase"> | string
+    sourceCreatedAt?: DateTimeNullableFilter<"HqVerificationCase"> | Date | string | null
+    sourceUpdatedAt?: DateTimeNullableFilter<"HqVerificationCase"> | Date | string | null
+    firstObservedAt?: DateTimeFilter<"HqVerificationCase"> | Date | string
+    lastObservedAt?: DateTimeFilter<"HqVerificationCase"> | Date | string
+    rowVersion?: IntFilter<"HqVerificationCase"> | number
+    createdAt?: DateTimeFilter<"HqVerificationCase"> | Date | string
+    updatedAt?: DateTimeFilter<"HqVerificationCase"> | Date | string
+    decisions?: HqVerificationDecisionListRelationFilter
+  }
+
+  export type HqVerificationCaseOrderByWithRelationInput = {
+    id?: SortOrder
+    productId?: SortOrder
+    caseKind?: SortOrder
+    caseReference?: SortOrder
+    sourceService?: SortOrder
+    subjectType?: SortOrder
+    subjectId?: SortOrderInput | SortOrder
+    organizationId?: SortOrderInput | SortOrder
+    status?: SortOrder
+    sourceVersion?: SortOrderInput | SortOrder
+    reasonCode?: SortOrderInput | SortOrder
+    scopeMarket?: SortOrder
+    scopeOrganization?: SortOrder
+    scopeZone?: SortOrderInput | SortOrder
+    scopeTenant?: SortOrderInput | SortOrder
+    documentRefs?: SortOrder
+    snapshotEtag?: SortOrderInput | SortOrder
+    observedVia?: SortOrder
+    sourceCreatedAt?: SortOrderInput | SortOrder
+    sourceUpdatedAt?: SortOrderInput | SortOrder
+    firstObservedAt?: SortOrder
+    lastObservedAt?: SortOrder
+    rowVersion?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    decisions?: HqVerificationDecisionOrderByRelationAggregateInput
+  }
+
+  export type HqVerificationCaseWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    productId_caseKind_caseReference?: HqVerificationCaseProductIdCaseKindCaseReferenceCompoundUniqueInput
+    AND?: HqVerificationCaseWhereInput | HqVerificationCaseWhereInput[]
+    OR?: HqVerificationCaseWhereInput[]
+    NOT?: HqVerificationCaseWhereInput | HqVerificationCaseWhereInput[]
+    productId?: StringFilter<"HqVerificationCase"> | string
+    caseKind?: StringFilter<"HqVerificationCase"> | string
+    caseReference?: StringFilter<"HqVerificationCase"> | string
+    sourceService?: StringFilter<"HqVerificationCase"> | string
+    subjectType?: StringFilter<"HqVerificationCase"> | string
+    subjectId?: StringNullableFilter<"HqVerificationCase"> | string | null
+    organizationId?: StringNullableFilter<"HqVerificationCase"> | string | null
+    status?: StringFilter<"HqVerificationCase"> | string
+    sourceVersion?: IntNullableFilter<"HqVerificationCase"> | number | null
+    reasonCode?: StringNullableFilter<"HqVerificationCase"> | string | null
+    scopeMarket?: StringFilter<"HqVerificationCase"> | string
+    scopeOrganization?: StringFilter<"HqVerificationCase"> | string
+    scopeZone?: StringNullableFilter<"HqVerificationCase"> | string | null
+    scopeTenant?: StringNullableFilter<"HqVerificationCase"> | string | null
+    documentRefs?: JsonFilter<"HqVerificationCase">
+    snapshotEtag?: StringNullableFilter<"HqVerificationCase"> | string | null
+    observedVia?: StringFilter<"HqVerificationCase"> | string
+    sourceCreatedAt?: DateTimeNullableFilter<"HqVerificationCase"> | Date | string | null
+    sourceUpdatedAt?: DateTimeNullableFilter<"HqVerificationCase"> | Date | string | null
+    firstObservedAt?: DateTimeFilter<"HqVerificationCase"> | Date | string
+    lastObservedAt?: DateTimeFilter<"HqVerificationCase"> | Date | string
+    rowVersion?: IntFilter<"HqVerificationCase"> | number
+    createdAt?: DateTimeFilter<"HqVerificationCase"> | Date | string
+    updatedAt?: DateTimeFilter<"HqVerificationCase"> | Date | string
+    decisions?: HqVerificationDecisionListRelationFilter
+  }, "id" | "productId_caseKind_caseReference">
+
+  export type HqVerificationCaseOrderByWithAggregationInput = {
+    id?: SortOrder
+    productId?: SortOrder
+    caseKind?: SortOrder
+    caseReference?: SortOrder
+    sourceService?: SortOrder
+    subjectType?: SortOrder
+    subjectId?: SortOrderInput | SortOrder
+    organizationId?: SortOrderInput | SortOrder
+    status?: SortOrder
+    sourceVersion?: SortOrderInput | SortOrder
+    reasonCode?: SortOrderInput | SortOrder
+    scopeMarket?: SortOrder
+    scopeOrganization?: SortOrder
+    scopeZone?: SortOrderInput | SortOrder
+    scopeTenant?: SortOrderInput | SortOrder
+    documentRefs?: SortOrder
+    snapshotEtag?: SortOrderInput | SortOrder
+    observedVia?: SortOrder
+    sourceCreatedAt?: SortOrderInput | SortOrder
+    sourceUpdatedAt?: SortOrderInput | SortOrder
+    firstObservedAt?: SortOrder
+    lastObservedAt?: SortOrder
+    rowVersion?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: HqVerificationCaseCountOrderByAggregateInput
+    _avg?: HqVerificationCaseAvgOrderByAggregateInput
+    _max?: HqVerificationCaseMaxOrderByAggregateInput
+    _min?: HqVerificationCaseMinOrderByAggregateInput
+    _sum?: HqVerificationCaseSumOrderByAggregateInput
+  }
+
+  export type HqVerificationCaseScalarWhereWithAggregatesInput = {
+    AND?: HqVerificationCaseScalarWhereWithAggregatesInput | HqVerificationCaseScalarWhereWithAggregatesInput[]
+    OR?: HqVerificationCaseScalarWhereWithAggregatesInput[]
+    NOT?: HqVerificationCaseScalarWhereWithAggregatesInput | HqVerificationCaseScalarWhereWithAggregatesInput[]
+    id?: UuidWithAggregatesFilter<"HqVerificationCase"> | string
+    productId?: StringWithAggregatesFilter<"HqVerificationCase"> | string
+    caseKind?: StringWithAggregatesFilter<"HqVerificationCase"> | string
+    caseReference?: StringWithAggregatesFilter<"HqVerificationCase"> | string
+    sourceService?: StringWithAggregatesFilter<"HqVerificationCase"> | string
+    subjectType?: StringWithAggregatesFilter<"HqVerificationCase"> | string
+    subjectId?: StringNullableWithAggregatesFilter<"HqVerificationCase"> | string | null
+    organizationId?: StringNullableWithAggregatesFilter<"HqVerificationCase"> | string | null
+    status?: StringWithAggregatesFilter<"HqVerificationCase"> | string
+    sourceVersion?: IntNullableWithAggregatesFilter<"HqVerificationCase"> | number | null
+    reasonCode?: StringNullableWithAggregatesFilter<"HqVerificationCase"> | string | null
+    scopeMarket?: StringWithAggregatesFilter<"HqVerificationCase"> | string
+    scopeOrganization?: StringWithAggregatesFilter<"HqVerificationCase"> | string
+    scopeZone?: StringNullableWithAggregatesFilter<"HqVerificationCase"> | string | null
+    scopeTenant?: StringNullableWithAggregatesFilter<"HqVerificationCase"> | string | null
+    documentRefs?: JsonWithAggregatesFilter<"HqVerificationCase">
+    snapshotEtag?: StringNullableWithAggregatesFilter<"HqVerificationCase"> | string | null
+    observedVia?: StringWithAggregatesFilter<"HqVerificationCase"> | string
+    sourceCreatedAt?: DateTimeNullableWithAggregatesFilter<"HqVerificationCase"> | Date | string | null
+    sourceUpdatedAt?: DateTimeNullableWithAggregatesFilter<"HqVerificationCase"> | Date | string | null
+    firstObservedAt?: DateTimeWithAggregatesFilter<"HqVerificationCase"> | Date | string
+    lastObservedAt?: DateTimeWithAggregatesFilter<"HqVerificationCase"> | Date | string
+    rowVersion?: IntWithAggregatesFilter<"HqVerificationCase"> | number
+    createdAt?: DateTimeWithAggregatesFilter<"HqVerificationCase"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"HqVerificationCase"> | Date | string
+  }
+
+  export type HqVerificationDecisionWhereInput = {
+    AND?: HqVerificationDecisionWhereInput | HqVerificationDecisionWhereInput[]
+    OR?: HqVerificationDecisionWhereInput[]
+    NOT?: HqVerificationDecisionWhereInput | HqVerificationDecisionWhereInput[]
+    id?: UuidFilter<"HqVerificationDecision"> | string
+    caseId?: UuidFilter<"HqVerificationDecision"> | string
+    productId?: StringFilter<"HqVerificationDecision"> | string
+    action?: StringFilter<"HqVerificationDecision"> | string
+    reasonCode?: StringFilter<"HqVerificationDecision"> | string
+    note?: StringFilter<"HqVerificationDecision"> | string
+    mode?: StringFilter<"HqVerificationDecision"> | string
+    status?: StringFilter<"HqVerificationDecision"> | string
+    expectedVersion?: IntFilter<"HqVerificationDecision"> | number
+    capabilityId?: StringFilter<"HqVerificationDecision"> | string
+    commandId?: UuidFilter<"HqVerificationDecision"> | string
+    commandDigest?: StringFilter<"HqVerificationDecision"> | string
+    actionRequestId?: UuidNullableFilter<"HqVerificationDecision"> | string | null
+    requesterId?: StringFilter<"HqVerificationDecision"> | string
+    operationId?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    productHttpStatus?: IntNullableFilter<"HqVerificationDecision"> | number | null
+    productStatus?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    failureReason?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    submittedAt?: DateTimeNullableFilter<"HqVerificationDecision"> | Date | string | null
+    confirmedStatus?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    confirmedVersion?: IntNullableFilter<"HqVerificationDecision"> | number | null
+    confirmedAt?: DateTimeNullableFilter<"HqVerificationDecision"> | Date | string | null
+    createdAt?: DateTimeFilter<"HqVerificationDecision"> | Date | string
+    updatedAt?: DateTimeFilter<"HqVerificationDecision"> | Date | string
+    verificationCase?: XOR<HqVerificationCaseScalarRelationFilter, HqVerificationCaseWhereInput>
+  }
+
+  export type HqVerificationDecisionOrderByWithRelationInput = {
+    id?: SortOrder
+    caseId?: SortOrder
+    productId?: SortOrder
+    action?: SortOrder
+    reasonCode?: SortOrder
+    note?: SortOrder
+    mode?: SortOrder
+    status?: SortOrder
+    expectedVersion?: SortOrder
+    capabilityId?: SortOrder
+    commandId?: SortOrder
+    commandDigest?: SortOrder
+    actionRequestId?: SortOrderInput | SortOrder
+    requesterId?: SortOrder
+    operationId?: SortOrderInput | SortOrder
+    productHttpStatus?: SortOrderInput | SortOrder
+    productStatus?: SortOrderInput | SortOrder
+    failureReason?: SortOrderInput | SortOrder
+    submittedAt?: SortOrderInput | SortOrder
+    confirmedStatus?: SortOrderInput | SortOrder
+    confirmedVersion?: SortOrderInput | SortOrder
+    confirmedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    verificationCase?: HqVerificationCaseOrderByWithRelationInput
+  }
+
+  export type HqVerificationDecisionWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    commandId?: string
+    AND?: HqVerificationDecisionWhereInput | HqVerificationDecisionWhereInput[]
+    OR?: HqVerificationDecisionWhereInput[]
+    NOT?: HqVerificationDecisionWhereInput | HqVerificationDecisionWhereInput[]
+    caseId?: UuidFilter<"HqVerificationDecision"> | string
+    productId?: StringFilter<"HqVerificationDecision"> | string
+    action?: StringFilter<"HqVerificationDecision"> | string
+    reasonCode?: StringFilter<"HqVerificationDecision"> | string
+    note?: StringFilter<"HqVerificationDecision"> | string
+    mode?: StringFilter<"HqVerificationDecision"> | string
+    status?: StringFilter<"HqVerificationDecision"> | string
+    expectedVersion?: IntFilter<"HqVerificationDecision"> | number
+    capabilityId?: StringFilter<"HqVerificationDecision"> | string
+    commandDigest?: StringFilter<"HqVerificationDecision"> | string
+    actionRequestId?: UuidNullableFilter<"HqVerificationDecision"> | string | null
+    requesterId?: StringFilter<"HqVerificationDecision"> | string
+    operationId?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    productHttpStatus?: IntNullableFilter<"HqVerificationDecision"> | number | null
+    productStatus?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    failureReason?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    submittedAt?: DateTimeNullableFilter<"HqVerificationDecision"> | Date | string | null
+    confirmedStatus?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    confirmedVersion?: IntNullableFilter<"HqVerificationDecision"> | number | null
+    confirmedAt?: DateTimeNullableFilter<"HqVerificationDecision"> | Date | string | null
+    createdAt?: DateTimeFilter<"HqVerificationDecision"> | Date | string
+    updatedAt?: DateTimeFilter<"HqVerificationDecision"> | Date | string
+    verificationCase?: XOR<HqVerificationCaseScalarRelationFilter, HqVerificationCaseWhereInput>
+  }, "id" | "commandId">
+
+  export type HqVerificationDecisionOrderByWithAggregationInput = {
+    id?: SortOrder
+    caseId?: SortOrder
+    productId?: SortOrder
+    action?: SortOrder
+    reasonCode?: SortOrder
+    note?: SortOrder
+    mode?: SortOrder
+    status?: SortOrder
+    expectedVersion?: SortOrder
+    capabilityId?: SortOrder
+    commandId?: SortOrder
+    commandDigest?: SortOrder
+    actionRequestId?: SortOrderInput | SortOrder
+    requesterId?: SortOrder
+    operationId?: SortOrderInput | SortOrder
+    productHttpStatus?: SortOrderInput | SortOrder
+    productStatus?: SortOrderInput | SortOrder
+    failureReason?: SortOrderInput | SortOrder
+    submittedAt?: SortOrderInput | SortOrder
+    confirmedStatus?: SortOrderInput | SortOrder
+    confirmedVersion?: SortOrderInput | SortOrder
+    confirmedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: HqVerificationDecisionCountOrderByAggregateInput
+    _avg?: HqVerificationDecisionAvgOrderByAggregateInput
+    _max?: HqVerificationDecisionMaxOrderByAggregateInput
+    _min?: HqVerificationDecisionMinOrderByAggregateInput
+    _sum?: HqVerificationDecisionSumOrderByAggregateInput
+  }
+
+  export type HqVerificationDecisionScalarWhereWithAggregatesInput = {
+    AND?: HqVerificationDecisionScalarWhereWithAggregatesInput | HqVerificationDecisionScalarWhereWithAggregatesInput[]
+    OR?: HqVerificationDecisionScalarWhereWithAggregatesInput[]
+    NOT?: HqVerificationDecisionScalarWhereWithAggregatesInput | HqVerificationDecisionScalarWhereWithAggregatesInput[]
+    id?: UuidWithAggregatesFilter<"HqVerificationDecision"> | string
+    caseId?: UuidWithAggregatesFilter<"HqVerificationDecision"> | string
+    productId?: StringWithAggregatesFilter<"HqVerificationDecision"> | string
+    action?: StringWithAggregatesFilter<"HqVerificationDecision"> | string
+    reasonCode?: StringWithAggregatesFilter<"HqVerificationDecision"> | string
+    note?: StringWithAggregatesFilter<"HqVerificationDecision"> | string
+    mode?: StringWithAggregatesFilter<"HqVerificationDecision"> | string
+    status?: StringWithAggregatesFilter<"HqVerificationDecision"> | string
+    expectedVersion?: IntWithAggregatesFilter<"HqVerificationDecision"> | number
+    capabilityId?: StringWithAggregatesFilter<"HqVerificationDecision"> | string
+    commandId?: UuidWithAggregatesFilter<"HqVerificationDecision"> | string
+    commandDigest?: StringWithAggregatesFilter<"HqVerificationDecision"> | string
+    actionRequestId?: UuidNullableWithAggregatesFilter<"HqVerificationDecision"> | string | null
+    requesterId?: StringWithAggregatesFilter<"HqVerificationDecision"> | string
+    operationId?: StringNullableWithAggregatesFilter<"HqVerificationDecision"> | string | null
+    productHttpStatus?: IntNullableWithAggregatesFilter<"HqVerificationDecision"> | number | null
+    productStatus?: StringNullableWithAggregatesFilter<"HqVerificationDecision"> | string | null
+    failureReason?: StringNullableWithAggregatesFilter<"HqVerificationDecision"> | string | null
+    submittedAt?: DateTimeNullableWithAggregatesFilter<"HqVerificationDecision"> | Date | string | null
+    confirmedStatus?: StringNullableWithAggregatesFilter<"HqVerificationDecision"> | string | null
+    confirmedVersion?: IntNullableWithAggregatesFilter<"HqVerificationDecision"> | number | null
+    confirmedAt?: DateTimeNullableWithAggregatesFilter<"HqVerificationDecision"> | Date | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"HqVerificationDecision"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"HqVerificationDecision"> | Date | string
   }
 
   export type AdminUserCreateInput = {
@@ -313749,6 +317059,394 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type HqVerificationCaseCreateInput = {
+    id?: string
+    productId: string
+    caseKind: string
+    caseReference: string
+    sourceService: string
+    subjectType: string
+    subjectId?: string | null
+    organizationId?: string | null
+    status: string
+    sourceVersion?: number | null
+    reasonCode?: string | null
+    scopeMarket: string
+    scopeOrganization: string
+    scopeZone?: string | null
+    scopeTenant?: string | null
+    documentRefs?: JsonNullValueInput | InputJsonValue
+    snapshotEtag?: string | null
+    observedVia: string
+    sourceCreatedAt?: Date | string | null
+    sourceUpdatedAt?: Date | string | null
+    firstObservedAt: Date | string
+    lastObservedAt: Date | string
+    rowVersion?: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    decisions?: HqVerificationDecisionCreateNestedManyWithoutVerificationCaseInput
+  }
+
+  export type HqVerificationCaseUncheckedCreateInput = {
+    id?: string
+    productId: string
+    caseKind: string
+    caseReference: string
+    sourceService: string
+    subjectType: string
+    subjectId?: string | null
+    organizationId?: string | null
+    status: string
+    sourceVersion?: number | null
+    reasonCode?: string | null
+    scopeMarket: string
+    scopeOrganization: string
+    scopeZone?: string | null
+    scopeTenant?: string | null
+    documentRefs?: JsonNullValueInput | InputJsonValue
+    snapshotEtag?: string | null
+    observedVia: string
+    sourceCreatedAt?: Date | string | null
+    sourceUpdatedAt?: Date | string | null
+    firstObservedAt: Date | string
+    lastObservedAt: Date | string
+    rowVersion?: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    decisions?: HqVerificationDecisionUncheckedCreateNestedManyWithoutVerificationCaseInput
+  }
+
+  export type HqVerificationCaseUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    caseKind?: StringFieldUpdateOperationsInput | string
+    caseReference?: StringFieldUpdateOperationsInput | string
+    sourceService?: StringFieldUpdateOperationsInput | string
+    subjectType?: StringFieldUpdateOperationsInput | string
+    subjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    reasonCode?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeMarket?: StringFieldUpdateOperationsInput | string
+    scopeOrganization?: StringFieldUpdateOperationsInput | string
+    scopeZone?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeTenant?: NullableStringFieldUpdateOperationsInput | string | null
+    documentRefs?: JsonNullValueInput | InputJsonValue
+    snapshotEtag?: NullableStringFieldUpdateOperationsInput | string | null
+    observedVia?: StringFieldUpdateOperationsInput | string
+    sourceCreatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    sourceUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rowVersion?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    decisions?: HqVerificationDecisionUpdateManyWithoutVerificationCaseNestedInput
+  }
+
+  export type HqVerificationCaseUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    caseKind?: StringFieldUpdateOperationsInput | string
+    caseReference?: StringFieldUpdateOperationsInput | string
+    sourceService?: StringFieldUpdateOperationsInput | string
+    subjectType?: StringFieldUpdateOperationsInput | string
+    subjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    reasonCode?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeMarket?: StringFieldUpdateOperationsInput | string
+    scopeOrganization?: StringFieldUpdateOperationsInput | string
+    scopeZone?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeTenant?: NullableStringFieldUpdateOperationsInput | string | null
+    documentRefs?: JsonNullValueInput | InputJsonValue
+    snapshotEtag?: NullableStringFieldUpdateOperationsInput | string | null
+    observedVia?: StringFieldUpdateOperationsInput | string
+    sourceCreatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    sourceUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rowVersion?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    decisions?: HqVerificationDecisionUncheckedUpdateManyWithoutVerificationCaseNestedInput
+  }
+
+  export type HqVerificationCaseCreateManyInput = {
+    id?: string
+    productId: string
+    caseKind: string
+    caseReference: string
+    sourceService: string
+    subjectType: string
+    subjectId?: string | null
+    organizationId?: string | null
+    status: string
+    sourceVersion?: number | null
+    reasonCode?: string | null
+    scopeMarket: string
+    scopeOrganization: string
+    scopeZone?: string | null
+    scopeTenant?: string | null
+    documentRefs?: JsonNullValueInput | InputJsonValue
+    snapshotEtag?: string | null
+    observedVia: string
+    sourceCreatedAt?: Date | string | null
+    sourceUpdatedAt?: Date | string | null
+    firstObservedAt: Date | string
+    lastObservedAt: Date | string
+    rowVersion?: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type HqVerificationCaseUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    caseKind?: StringFieldUpdateOperationsInput | string
+    caseReference?: StringFieldUpdateOperationsInput | string
+    sourceService?: StringFieldUpdateOperationsInput | string
+    subjectType?: StringFieldUpdateOperationsInput | string
+    subjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    reasonCode?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeMarket?: StringFieldUpdateOperationsInput | string
+    scopeOrganization?: StringFieldUpdateOperationsInput | string
+    scopeZone?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeTenant?: NullableStringFieldUpdateOperationsInput | string | null
+    documentRefs?: JsonNullValueInput | InputJsonValue
+    snapshotEtag?: NullableStringFieldUpdateOperationsInput | string | null
+    observedVia?: StringFieldUpdateOperationsInput | string
+    sourceCreatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    sourceUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rowVersion?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type HqVerificationCaseUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    caseKind?: StringFieldUpdateOperationsInput | string
+    caseReference?: StringFieldUpdateOperationsInput | string
+    sourceService?: StringFieldUpdateOperationsInput | string
+    subjectType?: StringFieldUpdateOperationsInput | string
+    subjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    reasonCode?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeMarket?: StringFieldUpdateOperationsInput | string
+    scopeOrganization?: StringFieldUpdateOperationsInput | string
+    scopeZone?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeTenant?: NullableStringFieldUpdateOperationsInput | string | null
+    documentRefs?: JsonNullValueInput | InputJsonValue
+    snapshotEtag?: NullableStringFieldUpdateOperationsInput | string | null
+    observedVia?: StringFieldUpdateOperationsInput | string
+    sourceCreatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    sourceUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rowVersion?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type HqVerificationDecisionCreateInput = {
+    id?: string
+    productId: string
+    action: string
+    reasonCode: string
+    note: string
+    mode: string
+    status: string
+    expectedVersion: number
+    capabilityId: string
+    commandId: string
+    commandDigest: string
+    actionRequestId?: string | null
+    requesterId: string
+    operationId?: string | null
+    productHttpStatus?: number | null
+    productStatus?: string | null
+    failureReason?: string | null
+    submittedAt?: Date | string | null
+    confirmedStatus?: string | null
+    confirmedVersion?: number | null
+    confirmedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    verificationCase: HqVerificationCaseCreateNestedOneWithoutDecisionsInput
+  }
+
+  export type HqVerificationDecisionUncheckedCreateInput = {
+    id?: string
+    caseId: string
+    productId: string
+    action: string
+    reasonCode: string
+    note: string
+    mode: string
+    status: string
+    expectedVersion: number
+    capabilityId: string
+    commandId: string
+    commandDigest: string
+    actionRequestId?: string | null
+    requesterId: string
+    operationId?: string | null
+    productHttpStatus?: number | null
+    productStatus?: string | null
+    failureReason?: string | null
+    submittedAt?: Date | string | null
+    confirmedStatus?: string | null
+    confirmedVersion?: number | null
+    confirmedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type HqVerificationDecisionUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    reasonCode?: StringFieldUpdateOperationsInput | string
+    note?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    capabilityId?: StringFieldUpdateOperationsInput | string
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    requesterId?: StringFieldUpdateOperationsInput | string
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    productHttpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    productStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    failureReason?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    confirmedStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    confirmedVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    verificationCase?: HqVerificationCaseUpdateOneRequiredWithoutDecisionsNestedInput
+  }
+
+  export type HqVerificationDecisionUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    caseId?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    reasonCode?: StringFieldUpdateOperationsInput | string
+    note?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    capabilityId?: StringFieldUpdateOperationsInput | string
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    requesterId?: StringFieldUpdateOperationsInput | string
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    productHttpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    productStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    failureReason?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    confirmedStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    confirmedVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type HqVerificationDecisionCreateManyInput = {
+    id?: string
+    caseId: string
+    productId: string
+    action: string
+    reasonCode: string
+    note: string
+    mode: string
+    status: string
+    expectedVersion: number
+    capabilityId: string
+    commandId: string
+    commandDigest: string
+    actionRequestId?: string | null
+    requesterId: string
+    operationId?: string | null
+    productHttpStatus?: number | null
+    productStatus?: string | null
+    failureReason?: string | null
+    submittedAt?: Date | string | null
+    confirmedStatus?: string | null
+    confirmedVersion?: number | null
+    confirmedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type HqVerificationDecisionUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    reasonCode?: StringFieldUpdateOperationsInput | string
+    note?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    capabilityId?: StringFieldUpdateOperationsInput | string
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    requesterId?: StringFieldUpdateOperationsInput | string
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    productHttpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    productStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    failureReason?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    confirmedStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    confirmedVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type HqVerificationDecisionUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    caseId?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    reasonCode?: StringFieldUpdateOperationsInput | string
+    note?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    capabilityId?: StringFieldUpdateOperationsInput | string
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    requesterId?: StringFieldUpdateOperationsInput | string
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    productHttpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    productStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    failureReason?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    confirmedStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    confirmedVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -329024,6 +332722,212 @@ export namespace Prisma {
   export type ProductActionRequestSumOrderByAggregateInput = {
     contractRevision?: SortOrder
     executionHttpStatus?: SortOrder
+  }
+
+  export type HqVerificationDecisionListRelationFilter = {
+    every?: HqVerificationDecisionWhereInput
+    some?: HqVerificationDecisionWhereInput
+    none?: HqVerificationDecisionWhereInput
+  }
+
+  export type HqVerificationDecisionOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type HqVerificationCaseProductIdCaseKindCaseReferenceCompoundUniqueInput = {
+    productId: string
+    caseKind: string
+    caseReference: string
+  }
+
+  export type HqVerificationCaseCountOrderByAggregateInput = {
+    id?: SortOrder
+    productId?: SortOrder
+    caseKind?: SortOrder
+    caseReference?: SortOrder
+    sourceService?: SortOrder
+    subjectType?: SortOrder
+    subjectId?: SortOrder
+    organizationId?: SortOrder
+    status?: SortOrder
+    sourceVersion?: SortOrder
+    reasonCode?: SortOrder
+    scopeMarket?: SortOrder
+    scopeOrganization?: SortOrder
+    scopeZone?: SortOrder
+    scopeTenant?: SortOrder
+    documentRefs?: SortOrder
+    snapshotEtag?: SortOrder
+    observedVia?: SortOrder
+    sourceCreatedAt?: SortOrder
+    sourceUpdatedAt?: SortOrder
+    firstObservedAt?: SortOrder
+    lastObservedAt?: SortOrder
+    rowVersion?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type HqVerificationCaseAvgOrderByAggregateInput = {
+    sourceVersion?: SortOrder
+    rowVersion?: SortOrder
+  }
+
+  export type HqVerificationCaseMaxOrderByAggregateInput = {
+    id?: SortOrder
+    productId?: SortOrder
+    caseKind?: SortOrder
+    caseReference?: SortOrder
+    sourceService?: SortOrder
+    subjectType?: SortOrder
+    subjectId?: SortOrder
+    organizationId?: SortOrder
+    status?: SortOrder
+    sourceVersion?: SortOrder
+    reasonCode?: SortOrder
+    scopeMarket?: SortOrder
+    scopeOrganization?: SortOrder
+    scopeZone?: SortOrder
+    scopeTenant?: SortOrder
+    snapshotEtag?: SortOrder
+    observedVia?: SortOrder
+    sourceCreatedAt?: SortOrder
+    sourceUpdatedAt?: SortOrder
+    firstObservedAt?: SortOrder
+    lastObservedAt?: SortOrder
+    rowVersion?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type HqVerificationCaseMinOrderByAggregateInput = {
+    id?: SortOrder
+    productId?: SortOrder
+    caseKind?: SortOrder
+    caseReference?: SortOrder
+    sourceService?: SortOrder
+    subjectType?: SortOrder
+    subjectId?: SortOrder
+    organizationId?: SortOrder
+    status?: SortOrder
+    sourceVersion?: SortOrder
+    reasonCode?: SortOrder
+    scopeMarket?: SortOrder
+    scopeOrganization?: SortOrder
+    scopeZone?: SortOrder
+    scopeTenant?: SortOrder
+    snapshotEtag?: SortOrder
+    observedVia?: SortOrder
+    sourceCreatedAt?: SortOrder
+    sourceUpdatedAt?: SortOrder
+    firstObservedAt?: SortOrder
+    lastObservedAt?: SortOrder
+    rowVersion?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type HqVerificationCaseSumOrderByAggregateInput = {
+    sourceVersion?: SortOrder
+    rowVersion?: SortOrder
+  }
+
+  export type HqVerificationCaseScalarRelationFilter = {
+    is?: HqVerificationCaseWhereInput
+    isNot?: HqVerificationCaseWhereInput
+  }
+
+  export type HqVerificationDecisionCountOrderByAggregateInput = {
+    id?: SortOrder
+    caseId?: SortOrder
+    productId?: SortOrder
+    action?: SortOrder
+    reasonCode?: SortOrder
+    note?: SortOrder
+    mode?: SortOrder
+    status?: SortOrder
+    expectedVersion?: SortOrder
+    capabilityId?: SortOrder
+    commandId?: SortOrder
+    commandDigest?: SortOrder
+    actionRequestId?: SortOrder
+    requesterId?: SortOrder
+    operationId?: SortOrder
+    productHttpStatus?: SortOrder
+    productStatus?: SortOrder
+    failureReason?: SortOrder
+    submittedAt?: SortOrder
+    confirmedStatus?: SortOrder
+    confirmedVersion?: SortOrder
+    confirmedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type HqVerificationDecisionAvgOrderByAggregateInput = {
+    expectedVersion?: SortOrder
+    productHttpStatus?: SortOrder
+    confirmedVersion?: SortOrder
+  }
+
+  export type HqVerificationDecisionMaxOrderByAggregateInput = {
+    id?: SortOrder
+    caseId?: SortOrder
+    productId?: SortOrder
+    action?: SortOrder
+    reasonCode?: SortOrder
+    note?: SortOrder
+    mode?: SortOrder
+    status?: SortOrder
+    expectedVersion?: SortOrder
+    capabilityId?: SortOrder
+    commandId?: SortOrder
+    commandDigest?: SortOrder
+    actionRequestId?: SortOrder
+    requesterId?: SortOrder
+    operationId?: SortOrder
+    productHttpStatus?: SortOrder
+    productStatus?: SortOrder
+    failureReason?: SortOrder
+    submittedAt?: SortOrder
+    confirmedStatus?: SortOrder
+    confirmedVersion?: SortOrder
+    confirmedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type HqVerificationDecisionMinOrderByAggregateInput = {
+    id?: SortOrder
+    caseId?: SortOrder
+    productId?: SortOrder
+    action?: SortOrder
+    reasonCode?: SortOrder
+    note?: SortOrder
+    mode?: SortOrder
+    status?: SortOrder
+    expectedVersion?: SortOrder
+    capabilityId?: SortOrder
+    commandId?: SortOrder
+    commandDigest?: SortOrder
+    actionRequestId?: SortOrder
+    requesterId?: SortOrder
+    operationId?: SortOrder
+    productHttpStatus?: SortOrder
+    productStatus?: SortOrder
+    failureReason?: SortOrder
+    submittedAt?: SortOrder
+    confirmedStatus?: SortOrder
+    confirmedVersion?: SortOrder
+    confirmedAt?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type HqVerificationDecisionSumOrderByAggregateInput = {
+    expectedVersion?: SortOrder
+    productHttpStatus?: SortOrder
+    confirmedVersion?: SortOrder
   }
 
   export type AdminSessionCreateNestedManyWithoutAdminUserInput = {
@@ -345276,6 +349180,62 @@ export namespace Prisma {
     upsert?: MailMessageUpsertWithoutProviderIdInput
     connect?: MailMessageWhereUniqueInput
     update?: XOR<XOR<MailMessageUpdateToOneWithWhereWithoutProviderIdInput, MailMessageUpdateWithoutProviderIdInput>, MailMessageUncheckedUpdateWithoutProviderIdInput>
+  }
+
+  export type HqVerificationDecisionCreateNestedManyWithoutVerificationCaseInput = {
+    create?: XOR<HqVerificationDecisionCreateWithoutVerificationCaseInput, HqVerificationDecisionUncheckedCreateWithoutVerificationCaseInput> | HqVerificationDecisionCreateWithoutVerificationCaseInput[] | HqVerificationDecisionUncheckedCreateWithoutVerificationCaseInput[]
+    connectOrCreate?: HqVerificationDecisionCreateOrConnectWithoutVerificationCaseInput | HqVerificationDecisionCreateOrConnectWithoutVerificationCaseInput[]
+    createMany?: HqVerificationDecisionCreateManyVerificationCaseInputEnvelope
+    connect?: HqVerificationDecisionWhereUniqueInput | HqVerificationDecisionWhereUniqueInput[]
+  }
+
+  export type HqVerificationDecisionUncheckedCreateNestedManyWithoutVerificationCaseInput = {
+    create?: XOR<HqVerificationDecisionCreateWithoutVerificationCaseInput, HqVerificationDecisionUncheckedCreateWithoutVerificationCaseInput> | HqVerificationDecisionCreateWithoutVerificationCaseInput[] | HqVerificationDecisionUncheckedCreateWithoutVerificationCaseInput[]
+    connectOrCreate?: HqVerificationDecisionCreateOrConnectWithoutVerificationCaseInput | HqVerificationDecisionCreateOrConnectWithoutVerificationCaseInput[]
+    createMany?: HqVerificationDecisionCreateManyVerificationCaseInputEnvelope
+    connect?: HqVerificationDecisionWhereUniqueInput | HqVerificationDecisionWhereUniqueInput[]
+  }
+
+  export type HqVerificationDecisionUpdateManyWithoutVerificationCaseNestedInput = {
+    create?: XOR<HqVerificationDecisionCreateWithoutVerificationCaseInput, HqVerificationDecisionUncheckedCreateWithoutVerificationCaseInput> | HqVerificationDecisionCreateWithoutVerificationCaseInput[] | HqVerificationDecisionUncheckedCreateWithoutVerificationCaseInput[]
+    connectOrCreate?: HqVerificationDecisionCreateOrConnectWithoutVerificationCaseInput | HqVerificationDecisionCreateOrConnectWithoutVerificationCaseInput[]
+    upsert?: HqVerificationDecisionUpsertWithWhereUniqueWithoutVerificationCaseInput | HqVerificationDecisionUpsertWithWhereUniqueWithoutVerificationCaseInput[]
+    createMany?: HqVerificationDecisionCreateManyVerificationCaseInputEnvelope
+    set?: HqVerificationDecisionWhereUniqueInput | HqVerificationDecisionWhereUniqueInput[]
+    disconnect?: HqVerificationDecisionWhereUniqueInput | HqVerificationDecisionWhereUniqueInput[]
+    delete?: HqVerificationDecisionWhereUniqueInput | HqVerificationDecisionWhereUniqueInput[]
+    connect?: HqVerificationDecisionWhereUniqueInput | HqVerificationDecisionWhereUniqueInput[]
+    update?: HqVerificationDecisionUpdateWithWhereUniqueWithoutVerificationCaseInput | HqVerificationDecisionUpdateWithWhereUniqueWithoutVerificationCaseInput[]
+    updateMany?: HqVerificationDecisionUpdateManyWithWhereWithoutVerificationCaseInput | HqVerificationDecisionUpdateManyWithWhereWithoutVerificationCaseInput[]
+    deleteMany?: HqVerificationDecisionScalarWhereInput | HqVerificationDecisionScalarWhereInput[]
+  }
+
+  export type HqVerificationDecisionUncheckedUpdateManyWithoutVerificationCaseNestedInput = {
+    create?: XOR<HqVerificationDecisionCreateWithoutVerificationCaseInput, HqVerificationDecisionUncheckedCreateWithoutVerificationCaseInput> | HqVerificationDecisionCreateWithoutVerificationCaseInput[] | HqVerificationDecisionUncheckedCreateWithoutVerificationCaseInput[]
+    connectOrCreate?: HqVerificationDecisionCreateOrConnectWithoutVerificationCaseInput | HqVerificationDecisionCreateOrConnectWithoutVerificationCaseInput[]
+    upsert?: HqVerificationDecisionUpsertWithWhereUniqueWithoutVerificationCaseInput | HqVerificationDecisionUpsertWithWhereUniqueWithoutVerificationCaseInput[]
+    createMany?: HqVerificationDecisionCreateManyVerificationCaseInputEnvelope
+    set?: HqVerificationDecisionWhereUniqueInput | HqVerificationDecisionWhereUniqueInput[]
+    disconnect?: HqVerificationDecisionWhereUniqueInput | HqVerificationDecisionWhereUniqueInput[]
+    delete?: HqVerificationDecisionWhereUniqueInput | HqVerificationDecisionWhereUniqueInput[]
+    connect?: HqVerificationDecisionWhereUniqueInput | HqVerificationDecisionWhereUniqueInput[]
+    update?: HqVerificationDecisionUpdateWithWhereUniqueWithoutVerificationCaseInput | HqVerificationDecisionUpdateWithWhereUniqueWithoutVerificationCaseInput[]
+    updateMany?: HqVerificationDecisionUpdateManyWithWhereWithoutVerificationCaseInput | HqVerificationDecisionUpdateManyWithWhereWithoutVerificationCaseInput[]
+    deleteMany?: HqVerificationDecisionScalarWhereInput | HqVerificationDecisionScalarWhereInput[]
+  }
+
+  export type HqVerificationCaseCreateNestedOneWithoutDecisionsInput = {
+    create?: XOR<HqVerificationCaseCreateWithoutDecisionsInput, HqVerificationCaseUncheckedCreateWithoutDecisionsInput>
+    connectOrCreate?: HqVerificationCaseCreateOrConnectWithoutDecisionsInput
+    connect?: HqVerificationCaseWhereUniqueInput
+  }
+
+  export type HqVerificationCaseUpdateOneRequiredWithoutDecisionsNestedInput = {
+    create?: XOR<HqVerificationCaseCreateWithoutDecisionsInput, HqVerificationCaseUncheckedCreateWithoutDecisionsInput>
+    connectOrCreate?: HqVerificationCaseCreateOrConnectWithoutDecisionsInput
+    upsert?: HqVerificationCaseUpsertWithoutDecisionsInput
+    connect?: HqVerificationCaseWhereUniqueInput
+    update?: XOR<XOR<HqVerificationCaseUpdateToOneWithWhereWithoutDecisionsInput, HqVerificationCaseUpdateWithoutDecisionsInput>, HqVerificationCaseUncheckedUpdateWithoutDecisionsInput>
   }
 
   export type NestedStringFilter<$PrismaModel = never> = {
@@ -432100,6 +436060,242 @@ export namespace Prisma {
     quarantineDecisions?: MailQuarantineDecisionUncheckedUpdateManyWithoutMessageNestedInput
   }
 
+  export type HqVerificationDecisionCreateWithoutVerificationCaseInput = {
+    id?: string
+    productId: string
+    action: string
+    reasonCode: string
+    note: string
+    mode: string
+    status: string
+    expectedVersion: number
+    capabilityId: string
+    commandId: string
+    commandDigest: string
+    actionRequestId?: string | null
+    requesterId: string
+    operationId?: string | null
+    productHttpStatus?: number | null
+    productStatus?: string | null
+    failureReason?: string | null
+    submittedAt?: Date | string | null
+    confirmedStatus?: string | null
+    confirmedVersion?: number | null
+    confirmedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type HqVerificationDecisionUncheckedCreateWithoutVerificationCaseInput = {
+    id?: string
+    productId: string
+    action: string
+    reasonCode: string
+    note: string
+    mode: string
+    status: string
+    expectedVersion: number
+    capabilityId: string
+    commandId: string
+    commandDigest: string
+    actionRequestId?: string | null
+    requesterId: string
+    operationId?: string | null
+    productHttpStatus?: number | null
+    productStatus?: string | null
+    failureReason?: string | null
+    submittedAt?: Date | string | null
+    confirmedStatus?: string | null
+    confirmedVersion?: number | null
+    confirmedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type HqVerificationDecisionCreateOrConnectWithoutVerificationCaseInput = {
+    where: HqVerificationDecisionWhereUniqueInput
+    create: XOR<HqVerificationDecisionCreateWithoutVerificationCaseInput, HqVerificationDecisionUncheckedCreateWithoutVerificationCaseInput>
+  }
+
+  export type HqVerificationDecisionCreateManyVerificationCaseInputEnvelope = {
+    data: HqVerificationDecisionCreateManyVerificationCaseInput | HqVerificationDecisionCreateManyVerificationCaseInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type HqVerificationDecisionUpsertWithWhereUniqueWithoutVerificationCaseInput = {
+    where: HqVerificationDecisionWhereUniqueInput
+    update: XOR<HqVerificationDecisionUpdateWithoutVerificationCaseInput, HqVerificationDecisionUncheckedUpdateWithoutVerificationCaseInput>
+    create: XOR<HqVerificationDecisionCreateWithoutVerificationCaseInput, HqVerificationDecisionUncheckedCreateWithoutVerificationCaseInput>
+  }
+
+  export type HqVerificationDecisionUpdateWithWhereUniqueWithoutVerificationCaseInput = {
+    where: HqVerificationDecisionWhereUniqueInput
+    data: XOR<HqVerificationDecisionUpdateWithoutVerificationCaseInput, HqVerificationDecisionUncheckedUpdateWithoutVerificationCaseInput>
+  }
+
+  export type HqVerificationDecisionUpdateManyWithWhereWithoutVerificationCaseInput = {
+    where: HqVerificationDecisionScalarWhereInput
+    data: XOR<HqVerificationDecisionUpdateManyMutationInput, HqVerificationDecisionUncheckedUpdateManyWithoutVerificationCaseInput>
+  }
+
+  export type HqVerificationDecisionScalarWhereInput = {
+    AND?: HqVerificationDecisionScalarWhereInput | HqVerificationDecisionScalarWhereInput[]
+    OR?: HqVerificationDecisionScalarWhereInput[]
+    NOT?: HqVerificationDecisionScalarWhereInput | HqVerificationDecisionScalarWhereInput[]
+    id?: UuidFilter<"HqVerificationDecision"> | string
+    caseId?: UuidFilter<"HqVerificationDecision"> | string
+    productId?: StringFilter<"HqVerificationDecision"> | string
+    action?: StringFilter<"HqVerificationDecision"> | string
+    reasonCode?: StringFilter<"HqVerificationDecision"> | string
+    note?: StringFilter<"HqVerificationDecision"> | string
+    mode?: StringFilter<"HqVerificationDecision"> | string
+    status?: StringFilter<"HqVerificationDecision"> | string
+    expectedVersion?: IntFilter<"HqVerificationDecision"> | number
+    capabilityId?: StringFilter<"HqVerificationDecision"> | string
+    commandId?: UuidFilter<"HqVerificationDecision"> | string
+    commandDigest?: StringFilter<"HqVerificationDecision"> | string
+    actionRequestId?: UuidNullableFilter<"HqVerificationDecision"> | string | null
+    requesterId?: StringFilter<"HqVerificationDecision"> | string
+    operationId?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    productHttpStatus?: IntNullableFilter<"HqVerificationDecision"> | number | null
+    productStatus?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    failureReason?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    submittedAt?: DateTimeNullableFilter<"HqVerificationDecision"> | Date | string | null
+    confirmedStatus?: StringNullableFilter<"HqVerificationDecision"> | string | null
+    confirmedVersion?: IntNullableFilter<"HqVerificationDecision"> | number | null
+    confirmedAt?: DateTimeNullableFilter<"HqVerificationDecision"> | Date | string | null
+    createdAt?: DateTimeFilter<"HqVerificationDecision"> | Date | string
+    updatedAt?: DateTimeFilter<"HqVerificationDecision"> | Date | string
+  }
+
+  export type HqVerificationCaseCreateWithoutDecisionsInput = {
+    id?: string
+    productId: string
+    caseKind: string
+    caseReference: string
+    sourceService: string
+    subjectType: string
+    subjectId?: string | null
+    organizationId?: string | null
+    status: string
+    sourceVersion?: number | null
+    reasonCode?: string | null
+    scopeMarket: string
+    scopeOrganization: string
+    scopeZone?: string | null
+    scopeTenant?: string | null
+    documentRefs?: JsonNullValueInput | InputJsonValue
+    snapshotEtag?: string | null
+    observedVia: string
+    sourceCreatedAt?: Date | string | null
+    sourceUpdatedAt?: Date | string | null
+    firstObservedAt: Date | string
+    lastObservedAt: Date | string
+    rowVersion?: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type HqVerificationCaseUncheckedCreateWithoutDecisionsInput = {
+    id?: string
+    productId: string
+    caseKind: string
+    caseReference: string
+    sourceService: string
+    subjectType: string
+    subjectId?: string | null
+    organizationId?: string | null
+    status: string
+    sourceVersion?: number | null
+    reasonCode?: string | null
+    scopeMarket: string
+    scopeOrganization: string
+    scopeZone?: string | null
+    scopeTenant?: string | null
+    documentRefs?: JsonNullValueInput | InputJsonValue
+    snapshotEtag?: string | null
+    observedVia: string
+    sourceCreatedAt?: Date | string | null
+    sourceUpdatedAt?: Date | string | null
+    firstObservedAt: Date | string
+    lastObservedAt: Date | string
+    rowVersion?: number
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type HqVerificationCaseCreateOrConnectWithoutDecisionsInput = {
+    where: HqVerificationCaseWhereUniqueInput
+    create: XOR<HqVerificationCaseCreateWithoutDecisionsInput, HqVerificationCaseUncheckedCreateWithoutDecisionsInput>
+  }
+
+  export type HqVerificationCaseUpsertWithoutDecisionsInput = {
+    update: XOR<HqVerificationCaseUpdateWithoutDecisionsInput, HqVerificationCaseUncheckedUpdateWithoutDecisionsInput>
+    create: XOR<HqVerificationCaseCreateWithoutDecisionsInput, HqVerificationCaseUncheckedCreateWithoutDecisionsInput>
+    where?: HqVerificationCaseWhereInput
+  }
+
+  export type HqVerificationCaseUpdateToOneWithWhereWithoutDecisionsInput = {
+    where?: HqVerificationCaseWhereInput
+    data: XOR<HqVerificationCaseUpdateWithoutDecisionsInput, HqVerificationCaseUncheckedUpdateWithoutDecisionsInput>
+  }
+
+  export type HqVerificationCaseUpdateWithoutDecisionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    caseKind?: StringFieldUpdateOperationsInput | string
+    caseReference?: StringFieldUpdateOperationsInput | string
+    sourceService?: StringFieldUpdateOperationsInput | string
+    subjectType?: StringFieldUpdateOperationsInput | string
+    subjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    reasonCode?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeMarket?: StringFieldUpdateOperationsInput | string
+    scopeOrganization?: StringFieldUpdateOperationsInput | string
+    scopeZone?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeTenant?: NullableStringFieldUpdateOperationsInput | string | null
+    documentRefs?: JsonNullValueInput | InputJsonValue
+    snapshotEtag?: NullableStringFieldUpdateOperationsInput | string | null
+    observedVia?: StringFieldUpdateOperationsInput | string
+    sourceCreatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    sourceUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rowVersion?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type HqVerificationCaseUncheckedUpdateWithoutDecisionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    caseKind?: StringFieldUpdateOperationsInput | string
+    caseReference?: StringFieldUpdateOperationsInput | string
+    sourceService?: StringFieldUpdateOperationsInput | string
+    subjectType?: StringFieldUpdateOperationsInput | string
+    subjectId?: NullableStringFieldUpdateOperationsInput | string | null
+    organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    status?: StringFieldUpdateOperationsInput | string
+    sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    reasonCode?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeMarket?: StringFieldUpdateOperationsInput | string
+    scopeOrganization?: StringFieldUpdateOperationsInput | string
+    scopeZone?: NullableStringFieldUpdateOperationsInput | string | null
+    scopeTenant?: NullableStringFieldUpdateOperationsInput | string | null
+    documentRefs?: JsonNullValueInput | InputJsonValue
+    snapshotEtag?: NullableStringFieldUpdateOperationsInput | string | null
+    observedVia?: StringFieldUpdateOperationsInput | string
+    sourceCreatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    sourceUpdatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    lastObservedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    rowVersion?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type AdminSessionCreateManyAdminUserInput = {
     id?: string
     mode: string
@@ -449876,6 +454072,110 @@ export namespace Prisma {
     currency?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     computedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type HqVerificationDecisionCreateManyVerificationCaseInput = {
+    id?: string
+    productId: string
+    action: string
+    reasonCode: string
+    note: string
+    mode: string
+    status: string
+    expectedVersion: number
+    capabilityId: string
+    commandId: string
+    commandDigest: string
+    actionRequestId?: string | null
+    requesterId: string
+    operationId?: string | null
+    productHttpStatus?: number | null
+    productStatus?: string | null
+    failureReason?: string | null
+    submittedAt?: Date | string | null
+    confirmedStatus?: string | null
+    confirmedVersion?: number | null
+    confirmedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type HqVerificationDecisionUpdateWithoutVerificationCaseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    reasonCode?: StringFieldUpdateOperationsInput | string
+    note?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    capabilityId?: StringFieldUpdateOperationsInput | string
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    requesterId?: StringFieldUpdateOperationsInput | string
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    productHttpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    productStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    failureReason?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    confirmedStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    confirmedVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type HqVerificationDecisionUncheckedUpdateWithoutVerificationCaseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    reasonCode?: StringFieldUpdateOperationsInput | string
+    note?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    capabilityId?: StringFieldUpdateOperationsInput | string
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    requesterId?: StringFieldUpdateOperationsInput | string
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    productHttpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    productStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    failureReason?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    confirmedStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    confirmedVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type HqVerificationDecisionUncheckedUpdateManyWithoutVerificationCaseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    productId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    reasonCode?: StringFieldUpdateOperationsInput | string
+    note?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    status?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    capabilityId?: StringFieldUpdateOperationsInput | string
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    requesterId?: StringFieldUpdateOperationsInput | string
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    productHttpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    productStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    failureReason?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    confirmedStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    confirmedVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
 

@@ -444,7 +444,7 @@ test("app.js mounts the gateway disabled by default without changing existing ro
   }
 });
 
-test("gateway has no direct database or bridge access and the legacy dispatch router stays unmounted", () => {
+test("gateway has no direct database or bridge access and the legacy dispatch module is gone", () => {
   const root = path.join(__dirname, "..", "src", "modules", "product-gateway");
   const files = fs.readdirSync(root).filter((f) => f.endsWith(".js"));
   assert.ok(files.length >= 5);
@@ -457,22 +457,18 @@ test("gateway has no direct database or bridge access and the legacy dispatch ro
     }
   }
   const appSource = fs.readFileSync(path.join(__dirname, "..", "src", "app.js"), "utf8");
-  assert.ok(!/modules\/karrygo/.test(appSource), "legacy direct-DB dispatch router must not be mounted without a reviewed change");
+  assert.ok(!/modules\/karrygo/.test(appSource), "no legacy Karryam router");
   assert.ok(!/dispatchDatabase|dispatchPrisma/.test(appSource));
-  const routes = fs.readFileSync(path.join(__dirname, "..", "src", "modules", "karrygo", "dispatch", "dispatch.routes.js"), "utf8");
-  assert.ok(/legacyDirectDbTelemetry\("karrygo-dispatch"\)/.test(routes), "legacy router carries routing telemetry");
-});
-
-test("legacy dispatch telemetry logs coarse route data only", () => {
-  const { legacyDirectDbTelemetry } = require("../src/modules/karrygo/dispatch/legacy-telemetry");
-  const logged = [];
-  const mw = legacyDirectDbTelemetry("karrygo-dispatch", { log: { warn: (msg, meta) => logged.push({ msg, meta }) } });
-  let called = false;
-  mw({ path: "/providers/2b1c-secret-id/verify/approve", method: "POST", correlationId: "c-1" }, {}, () => { called = true; });
-  assert.ok(called);
-  assert.equal(logged[0].msg, "legacy_direct_db_route");
-  assert.deepEqual(logged[0].meta, { event: "legacy_direct_db_route", route: "karrygo-dispatch", resource: "providers", method: "POST", correlation_id: "c-1" });
-  assert.ok(!JSON.stringify(logged).includes("secret-id"));
+  // HQ3: the unmounted direct-database Karryam dispatch module, its Prisma
+  // schema/client and its database secret were removed. HQ reaches Karryam
+  // only through Product Integration Core and the Karryam Admin.
+  for (const rel of ["src/modules/karrygo", "src/shared/config/dispatchDatabase.js", "prisma/dispatch.schema.prisma", "prisma.dispatch.config.ts", "src/generated/dispatch-client"]) {
+    assert.equal(fs.existsSync(path.join(__dirname, "..", rel)), false, rel + " must not exist");
+  }
+  for (const rel of [".env.example", "Dockerfile", "package.json"]) {
+    const file = path.join(__dirname, "..", rel);
+    if (fs.existsSync(file)) assert.ok(!/DISPATCH_DATABASE_URL|prisma\.dispatch/.test(fs.readFileSync(file, "utf8")), rel + " must not configure the Karryam dispatch database");
+  }
 });
 
 // ── Read-only product grant views (/api/products/{id}/grants) ────────────

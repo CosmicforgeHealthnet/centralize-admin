@@ -14,12 +14,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../.
 const require = createRequire(import.meta.url);
 const R = require(path.join(ROOT, "services/karryam-admin/src/bridge/contracts/registry"));
 
-test("inventory covers exactly the routes declared by the legacy router", () => {
-  const src = fs.readFileSync(path.join(ROOT, INVENTORY.legacy_module, "dispatch.routes.js"), "utf8");
-  const declared = [...src.matchAll(/router\.(get|post|put|patch|delete)\(\s*"([^"]+)"/g)].map((m) => `${m[1].toUpperCase()} ${m[2]}`).sort();
-  const inventoried = INVENTORY.routes.map((r) => `${r.method} ${r.path}`).sort();
-  assert.ok(declared.length >= 12);
-  assert.deepEqual(inventoried, declared);
+test("the legacy router and its direct database access are removed; the inventory still records all its routes", () => {
+  assert.equal(fs.existsSync(path.join(ROOT, INVENTORY.legacy_module)), false, "legacy karrygo/dispatch module is gone");
+  for (const f of ["services/central-admin-api/src/shared/config/dispatchDatabase.js", "services/central-admin-api/prisma/dispatch.schema.prisma", "services/central-admin-api/prisma.dispatch.config.ts", "services/central-admin-api/src/generated/dispatch-client"]) {
+    assert.equal(fs.existsSync(path.join(ROOT, f)), false, f + " is removed");
+  }
+  assert.ok(INVENTORY.routes.length >= 12);
+  assert.equal(new Set(INVENTORY.routes.map((r) => `${r.method} ${r.path}`)).size, INVENTORY.routes.length);
 });
 
 test("every route maps to a pinned capability of the matching kind; writes need approval capabilities", () => {
@@ -37,10 +38,10 @@ test("every route maps to a pinned capability of the matching kind; writes need 
   }
 });
 
-test("the legacy router is still not mounted by the API", () => {
+test("the API mounts no legacy dispatch router", () => {
   const app = fs.readFileSync(path.join(ROOT, "services/central-admin-api/src/app.js"), "utf8");
-  assert.equal(/karrygo\/dispatch|dispatch\.routes|dispatchRoutes/.test(app), false);
-  assert.equal(INVENTORY.legacy_mount, "NOT_MOUNTED");
+  assert.equal(/karrygo\/dispatch|dispatch\.routes|dispatchRoutes|dispatchDatabase/.test(app), false);
+  assert.equal(INVENTORY.legacy_mount, "REMOVED");
 });
 
 test("parity: equal fields match; differences, missing captures and more permissive replacements fail", () => {

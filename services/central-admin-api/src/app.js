@@ -90,6 +90,7 @@ function loadRoutes() {
     hrmRoutes: require("./modules/hrm").router,
     productGateway: require("./modules/product-gateway"),
     productActionRequests: require("./modules/product-action-requests"),
+    verificationInbox: require("./modules/verification/inbox"),
   };
 }
 
@@ -236,6 +237,10 @@ app.use(
   app.use("/api/profile", routes.profileRouter);
   app.use("/api/notifications", routes.notificationRoutes);
   app.use("/api/audit", routes.auditRoutes);
+  // HQ product action requests (approvals for governed product commands)
+  // and the product-neutral HQ verification inbox that decides through them.
+  const productActionRequests = routes.productActionRequests.createProductActionRequests({ picClient: productGateway.picClient });
+  app.use("/api/verification/inbox", routes.verificationInbox.createVerificationInbox({ picClient: productGateway.picClient, actionRequests: productActionRequests.service }).router);
   app.use("/api/verification", routes.verificationRoutes);
   app.use("/api/telemedicine", routes.telemedicineRoutes);
   app.use("/api/rtc", routes.rtcRoutes);
@@ -262,7 +267,7 @@ app.use(
   app.use("/api/hrm", routes.hrmRoutes);
   // HQ product action requests (approvals for governed product commands);
   // mounted before /api/products so the gateway allowlist stays untouched.
-  app.use("/api/product-action-requests", routes.productActionRequests.createProductActionRequests({ picClient: productGateway.picClient }).router);
+  app.use("/api/product-action-requests", productActionRequests.router);
   app.use("/api/products", productGateway.productsRouter);
   app.use("/api/admin/product-integrations", productGateway.adminRouter);
   app.use("/api/admin/product-integration-grants", productGateway.adminRouter);

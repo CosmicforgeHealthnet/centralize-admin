@@ -3222,6 +3222,61 @@ exports.Prisma.ProductActionRequestScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.HqVerificationCaseScalarFieldEnum = {
+  id: 'id',
+  productId: 'productId',
+  caseKind: 'caseKind',
+  caseReference: 'caseReference',
+  sourceService: 'sourceService',
+  subjectType: 'subjectType',
+  subjectId: 'subjectId',
+  organizationId: 'organizationId',
+  status: 'status',
+  sourceVersion: 'sourceVersion',
+  reasonCode: 'reasonCode',
+  scopeMarket: 'scopeMarket',
+  scopeOrganization: 'scopeOrganization',
+  scopeZone: 'scopeZone',
+  scopeTenant: 'scopeTenant',
+  documentRefs: 'documentRefs',
+  snapshotEtag: 'snapshotEtag',
+  observedVia: 'observedVia',
+  sourceCreatedAt: 'sourceCreatedAt',
+  sourceUpdatedAt: 'sourceUpdatedAt',
+  firstObservedAt: 'firstObservedAt',
+  lastObservedAt: 'lastObservedAt',
+  rowVersion: 'rowVersion',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.HqVerificationDecisionScalarFieldEnum = {
+  id: 'id',
+  caseId: 'caseId',
+  productId: 'productId',
+  action: 'action',
+  reasonCode: 'reasonCode',
+  note: 'note',
+  mode: 'mode',
+  status: 'status',
+  expectedVersion: 'expectedVersion',
+  capabilityId: 'capabilityId',
+  commandId: 'commandId',
+  commandDigest: 'commandDigest',
+  actionRequestId: 'actionRequestId',
+  requesterId: 'requesterId',
+  operationId: 'operationId',
+  productHttpStatus: 'productHttpStatus',
+  productStatus: 'productStatus',
+  failureReason: 'failureReason',
+  submittedAt: 'submittedAt',
+  confirmedStatus: 'confirmedStatus',
+  confirmedVersion: 'confirmedVersion',
+  confirmedAt: 'confirmedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -4029,7 +4084,12 @@ exports.AuditAction = exports.$Enums.AuditAction = {
   PRODUCT_ACTION_REQUEST_CANCELLED: 'PRODUCT_ACTION_REQUEST_CANCELLED',
   PRODUCT_ACTION_REQUEST_EXECUTED: 'PRODUCT_ACTION_REQUEST_EXECUTED',
   PRODUCT_ACTION_REQUEST_EXECUTION_FAILED: 'PRODUCT_ACTION_REQUEST_EXECUTION_FAILED',
-  PRODUCT_OPERATION_SUBMITTED: 'PRODUCT_OPERATION_SUBMITTED'
+  PRODUCT_OPERATION_SUBMITTED: 'PRODUCT_OPERATION_SUBMITTED',
+  VERIFICATION_INBOX_SYNCED: 'VERIFICATION_INBOX_SYNCED',
+  VERIFICATION_CASE_DECISION_REQUESTED: 'VERIFICATION_CASE_DECISION_REQUESTED',
+  VERIFICATION_CASE_DECISION_SUBMITTED: 'VERIFICATION_CASE_DECISION_SUBMITTED',
+  VERIFICATION_CASE_DECISION_FAILED: 'VERIFICATION_CASE_DECISION_FAILED',
+  VERIFICATION_CASE_DECISION_READBACK: 'VERIFICATION_CASE_DECISION_READBACK'
 };
 
 exports.SectionAccessMode = exports.$Enums.SectionAccessMode = {
@@ -4630,7 +4690,9 @@ exports.Prisma.ModelName = {
   MailStorageDeletion: 'MailStorageDeletion',
   MailQuarantineDecision: 'MailQuarantineDecision',
   MailMessageProviderId: 'MailMessageProviderId',
-  ProductActionRequest: 'ProductActionRequest'
+  ProductActionRequest: 'ProductActionRequest',
+  HqVerificationCase: 'HqVerificationCase',
+  HqVerificationDecision: 'HqVerificationDecision'
 };
 
 /**

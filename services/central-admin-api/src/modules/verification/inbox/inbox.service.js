@@ -1,0 +1,467 @@
+"use strict";
+
+// HQ verification inbox (Karryam admin-bridge build plan C6, Wave 2 HQ3).
+//
+//   sync     a Verification staff member mirrors one product's cases into
+//            HQ: Product Integration Core resource reads (unified case
+//            collection, else each case family), as that staff member, in
+//            an exact scope. Observed facts only; never moves a case back to
+//            an older version.
+//   list/get one queue across products, filtered by product, source service,
+//            subject type, family and status; visible per product section.
+//   decide   APPROVE / REJECT / REQUEST_MORE_INFO / SUSPEND with a reason. The
+//            typed command is built here from the case. APPROVE and SUSPEND
+//            always need a second reviewer (HQ product action requests); any
+//            other action needs one too when the product contract says so.
+//            Otherwise it is submitted directly through PIC.
+//   execute  the requester runs an approved decision once (through the
+//            product action request, which carries the approval claim).
+//   readback the product's record of the submitted operation, plus a fresh
+//            observation of the case.
+//
+// A decision never writes a case. It is CONFIRMED only when a later
+// observation (sync, outcome feed or readback re-read) shows the case at a
+// newer source version than the one the command targeted.
+
+const ApiError = require("../../../shared/utils/ApiError");
+const { digestOf } = require("../../product-gateway/command-digest");
+const S = require("./sources");
+const { buildDecisionCommand, CommandError } = require("./command");
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const SCOPE_VALUE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+const FILTER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const DAY_MS = 24 * 3600 * 1000;
+const PAGE_LIMIT = 100;
+const MAX_PAGES = 20;
+const PURPOSE = "verification_inbox";
+// A unified-collection refusal that means "not served here": fall back to
+// the case family collections. Anything else (scope, grant, outage) stops.
+const FALLBACK_REASON = /^(?:UNKNOWN_COLLECTION|UNKNOWN_CAPABILITY|COLLECTION_NOT_FOUND|NOT_FOUND|SOURCE_[A-Z_]+|CAPABILITY_[A-Z_]+|NO_READABLE_SOURCE_CAPABILITY)$/;
+const FAILED_PRODUCT_STATUSES = new Set(["FAILED", "REJECTED"]);
+
+const fail = (status, code, message, extra = {}) => new ApiError(status, message, [{ code, retryable: status === 503, ...extra }]);
+
+function cleanText(value, { min = 3, max = 1000, field }) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (text.length < min || text.length > max) throw fail(400, "VALIDATION_FAILED", `${field} must be ${min}-${max} characters`);
+  return text;
+}
+
+function filterValue(value, field) {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string" || !FILTER.test(value)) throw fail(400, "VALIDATION_FAILED", `Invalid ${field}`);
+  return value;
+}
+
+const iso = (d) => (d ? new Date(d).toISOString() : null);
+
+function caseView(row) {
+  const source = S.sourceFor(row.productId);
+  return {
+    id: row.id, product_id: row.productId, source_service: row.sourceService, subject_type: row.subjectType, subject_id: row.subjectId,
+    organization_id: row.organizationId, case_kind: row.caseKind, case_reference: row.caseReference, status: row.status,
+    source_version: row.sourceVersion, reason_code: row.reasonCode, document_refs: row.documentRefs,
+    scope: { market: row.scopeMarket, organization: row.scopeOrganization, zone: row.scopeZone, tenant: row.scopeTenant },
+    decidable: Boolean(source && source.decidableKinds.includes(row.caseKind)),
+    observed_via: row.observedVia, source_created_at: iso(row.sourceCreatedAt), source_updated_at: iso(row.sourceUpdatedAt),
+    first_observed_at: iso(row.firstObservedAt), last_observed_at: iso(row.lastObservedAt), row_version: row.rowVersion,
+  };
+}
+
+function decisionView(d) {
+  return {
+    id: d.id, case_id: d.caseId, product_id: d.productId, action: d.action, reason_code: d.reasonCode, note: d.note, mode: d.mode, status: d.status,
+    expected_version: d.expectedVersion, capability_id: d.capabilityId, command_id: d.commandId, command_digest: d.commandDigest,
+    action_request_id: d.actionRequestId, requester_id: d.requesterId, operation_id: d.operationId, product_http_status: d.productHttpStatus,
+    product_status: d.productStatus, failure_reason: d.failureReason, submitted_at: iso(d.submittedAt),
+    confirmed_status: d.confirmedStatus, confirmed_version: d.confirmedVersion, confirmed_at: iso(d.confirmedAt),
+    outcome_known: d.status === "CONFIRMED" || d.status === "FAILED", created_at: iso(d.createdAt),
+  };
+}
+
+function parseScopeText(text) {
+  const out = {};
+  for (const part of String(text || "").split(/[;,]/)) {
+    const [k, v] = part.split("=").map((x) => (x || "").trim());
+    if (k && v) out[k] = v;
+  }
+  return out;
+}
+
+// { status, json } from PIC -> { ok, status, reason, result }
+function outcomeOf(res) {
+  const json = res && res.json && typeof res.json === "object" ? res.json : {};
+  const ok = res && res.status >= 200 && res.status < 300 && !json.error;
+  const reason = ok ? null : String((json.error && (json.error.reason || json.error.code)) || "REFUSED").slice(0, 128);
+  return { ok, status: res ? res.status : 0, reason, result: json.result && typeof json.result === "object" ? json.result : null };
+}
+
+/**
+ * deps:
+ *   store           inbox.store.js
+ *   pic             { readResource, readOperation, submitOperation, commandRequirement, governanceFor }
+ *   actionRequests  product action request service { create, get, execute, cancel }
+ *   governance      (productId) -> { module, sections, owners } | null
+ *   access          { effectiveGrants(user, module), grantsAllow }
+ *   audit           createAuditLog-compatible
+ *   env, now
+ */
+function createInboxService({ store, pic, actionRequests, governance, access, audit, env = process.env, now = Date.now }) {
+  function sourced(productId) {
+    const source = typeof productId === "string" ? S.sourceFor(productId) : null;
+    const g = source ? governance(productId) : null;
+    if (!source || !g) throw fail(404, "PRODUCT_NOT_GOVERNED", "This product has no HQ verification source");
+    return { source, g };
+  }
+
+  async function allows(user, productId, mode) {
+    const { source, g } = sourced(productId);
+    return access.grantsAllow(await access.effectiveGrants(user, g.module), g.module, source.section, mode);
+  }
+
+  async function requireMode(user, productId, mode) {
+    if (!(await allows(user, productId, mode))) throw fail(403, mode === "EDIT" ? "SECTION_EDIT_REQUIRED" : "SECTION_VIEW_REQUIRED", `You need ${mode} on this product's verification section`);
+  }
+
+  async function visibleProducts(user, mode = "VIEW") {
+    const out = [];
+    for (const p of S.sourcedProducts()) {
+      if (governance(p) && (await allows(user, p, mode))) out.push(p);
+    }
+    return out;
+  }
+
+  const record = (req, actor, action, targetType, targetId, metadata) => audit({ adminUserId: actor.id, action, targetType, targetId, req, metadata });
+
+  function syncScope(productId, raw) {
+    const fallback = parseScopeText(env["VERIFICATION_INBOX_SCOPE_" + productId.toUpperCase().replace(/-/g, "_")]);
+    const given = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const scope = {};
+    for (const dim of ["market", "organization", "zone", "tenant"]) {
+      const value = given[dim] !== undefined ? given[dim] : fallback[dim];
+      if (value === undefined || value === "") continue;
+      if (typeof value !== "string" || !SCOPE_VALUE.test(value)) throw fail(400, "SCOPE_INVALID", `scope.${dim} is invalid`);
+      scope[dim] = value;
+    }
+    return scope;
+  }
+
+  // Scope of one read result (the Product Admin echoes the exact scope it
+  // served); the requested scope otherwise.
+  function servedScope(result, requested) {
+    const s = result && result.scope && typeof result.scope === "object" ? result.scope : {};
+    const pick = (dim) => (typeof s[dim] === "string" && SCOPE_VALUE.test(s[dim]) ? s[dim] : requested[dim]);
+    return { market: pick("market"), organization: pick("organization"), zone: pick("zone"), tenant: pick("tenant") };
+  }
+
+  async function readAll(req, productId, source, collection, query) {
+    const items = [];
+    let continuation;
+    let scope = null;
+    let pages = 0;
+    do {
+      const res = outcomeOf(await pic.readResource(req, productId, source.readCapability, collection, { ...query, ...(continuation ? { continuation } : {}) }));
+      if (!res.ok) return { ok: false, status: res.status, reason: res.reason, items, pages };
+      pages += 1;
+      scope = scope || servedScope(res.result, query);
+      const data = res.result && res.result.data && typeof res.result.data === "object" ? res.result.data : {};
+      if (Array.isArray(data.items)) items.push(...data.items);
+      continuation = typeof res.result.continuation === "string" && res.result.continuation ? res.result.continuation : undefined;
+    } while (continuation && pages < MAX_PAGES);
+    return { ok: true, items, pages, scope, truncated: Boolean(continuation) };
+  }
+
+  // Confirms or supersedes the decisions of a case against its observed state.
+  async function reconcile(row, observed = { status: row.status, sourceVersion: row.sourceVersion }) {
+    let confirmed = 0;
+    if (!Number.isInteger(observed.sourceVersion)) return 0;
+    for (const d of await store.openDecisions(row.id)) {
+      if (observed.sourceVersion <= d.expectedVersion) continue;
+      const at = new Date(now());
+      if (d.status === "SUBMITTED") {
+        confirmed += await store.transitionDecision(d.id, "SUBMITTED", { status: "CONFIRMED", confirmedStatus: observed.status, confirmedVersion: observed.sourceVersion, confirmedAt: at });
+      } else if (d.status === "AWAITING_APPROVAL") {
+        // The case moved on; the drafted command targets an old version.
+        await store.transitionDecision(d.id, "AWAITING_APPROVAL", { status: "SUPERSEDED", failureReason: "CASE_VERSION_ADVANCED" });
+        await actionRequests.cancel({ actor: { id: d.requesterId }, req: null, id: d.actionRequestId }).catch(() => {});
+      }
+    }
+    return confirmed;
+  }
+
+  // Brings an approval-mode decision in line with its action request (the
+  // requester may also have executed through /api/product-action-requests).
+  async function refreshFromRequest(actor, d) {
+    if (d.mode !== "APPROVAL" || d.status !== "AWAITING_APPROVAL") return d;
+    let request;
+    try { request = await actionRequests.get({ actor, id: d.actionRequestId }); } catch { return d; }
+    let data = null;
+    if (["REJECTED", "CANCELLED", "EXPIRED"].includes(request.status)) data = { status: "CANCELLED", failureReason: "APPROVAL_" + request.status };
+    else if (request.status === "EXECUTED") data = { status: "SUBMITTED", operationId: request.operation_id, productHttpStatus: request.execution_http_status, submittedAt: request.executed_at ? new Date(request.executed_at) : new Date(now()) };
+    else if (request.status === "EXECUTION_FAILED") data = { status: "FAILED", productHttpStatus: request.execution_http_status, failureReason: request.execution_reason || "EXECUTION_FAILED" };
+    if (!data) return d;
+    await store.transitionDecision(d.id, "AWAITING_APPROVAL", data);
+    return { ...d, ...data };
+  }
+
+  async function loadCase(id) {
+    if (!UUID.test(String(id))) throw fail(404, "NOT_FOUND", "Verification case not found");
+    const row = await store.findCase(id);
+    if (!row) throw fail(404, "NOT_FOUND", "Verification case not found");
+    return row;
+  }
+
+  async function loadDecision(id) {
+    if (!UUID.test(String(id))) throw fail(404, "NOT_FOUND", "Decision not found");
+    const d = await store.findDecision(id);
+    if (!d) throw fail(404, "NOT_FOUND", "Decision not found");
+    return d;
+  }
+
+  // Records the product's answer to a submission; never touches the case.
+  async function recordSubmission(req, actor, d, res, fromStatus) {
+    const out = outcomeOf(res);
+    const productStatus = out.result && typeof out.result.status === "string" ? out.result.status.slice(0, 64) : null;
+    const failed = !out.ok || FAILED_PRODUCT_STATUSES.has(productStatus);
+    const operation = out.result && (out.result.operation_id || out.result.operationId);
+    const data = {
+      status: failed ? "FAILED" : "SUBMITTED", productHttpStatus: out.status || null, productStatus,
+      failureReason: failed ? (out.reason || (out.result && out.result.reason_code) || productStatus || "REFUSED").slice(0, 128) : null,
+      operationId: operation ? String(operation).slice(0, 128) : d.commandId, submittedAt: new Date(now()),
+    };
+    await store.transitionDecision(d.id, fromStatus, data);
+    const updated = { ...d, ...data };
+    await record(req, actor, failed ? "VERIFICATION_CASE_DECISION_FAILED" : "VERIFICATION_CASE_DECISION_SUBMITTED", "hq_verification_decision", d.id,
+      { case_id: d.caseId, product_id: d.productId, action: d.action, mode: d.mode, command_digest: d.commandDigest, http_status: data.productHttpStatus, product_status: productStatus, reason: data.failureReason });
+    return updated;
+  }
+
+  return {
+    async meta({ actor }) {
+      const products = await visibleProducts(actor);
+      return {
+        products: products.map((p) => ({ product_id: p, case_families: Object.keys(S.sourceFor(p).families), decidable_families: S.sourceFor(p).decidableKinds })),
+        subject_types: S.SUBJECT_TYPES, actions: S.ACTIONS, second_reviewer_actions: S.HQ_SECOND_REVIEWER_ACTIONS,
+        counts: products.length ? (await store.countByStatus(products)).map((r) => ({ product_id: r.productId, status: r.status, count: r._count._all })) : [],
+      };
+    },
+
+    async list({ actor, query = {} }) {
+      const visible = await visibleProducts(actor);
+      const product = filterValue(query.product_id, "product_id");
+      const products = product ? visible.filter((p) => p === product) : visible;
+      if (product && !products.length) throw fail(403, "SECTION_VIEW_REQUIRED", "You need VIEW on this product's verification section");
+      const limit = query.limit === undefined ? 50 : Number(query.limit);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw fail(400, "VALIDATION_FAILED", "limit must be 1-100");
+      const cursor = query.cursor === undefined ? undefined : String(query.cursor);
+      if (cursor !== undefined && !UUID.test(cursor)) throw fail(400, "VALIDATION_FAILED", "Invalid cursor");
+      const subjectType = filterValue(query.subject_type, "subject_type");
+      if (subjectType && !S.SUBJECT_TYPES.includes(subjectType)) throw fail(400, "VALIDATION_FAILED", "Unknown subject_type");
+      if (!products.length) return { items: [], next_cursor: null };
+      const rows = await store.listCases({
+        products, sourceService: filterValue(query.source_service, "source_service"), subjectType,
+        status: query.status ? filterValue(String(query.status).toUpperCase(), "status") : undefined, caseKind: filterValue(query.case_kind, "case_kind"), limit, cursor,
+      });
+      const page = rows.slice(0, limit);
+      return { items: page.map(caseView), next_cursor: rows.length > limit ? page[page.length - 1].id : null };
+    },
+
+    async get({ actor, id }) {
+      const row = await loadCase(id);
+      if (!(await allows(actor, row.productId, "VIEW"))) throw fail(404, "NOT_FOUND", "Verification case not found");
+      const decisions = [];
+      for (const d of await store.listDecisions(row.id)) decisions.push(await refreshFromRequest(actor, d));
+      return { case: caseView(row), decisions: decisions.map(decisionView) };
+    },
+
+    async sync({ actor, req, body = {} }) {
+      const productId = body.product_id;
+      const { source } = sourced(productId);
+      await requireMode(actor, productId, "VIEW");
+      const scope = syncScope(productId, body.scope);
+      if (!scope.market || !scope.organization || (source.zoneTenantRequired && (!scope.zone || !scope.tenant))) {
+        throw fail(400, "SCOPE_REQUIRED", source.zoneTenantRequired ? "scope needs market, organization, zone and tenant" : "scope needs market and organization");
+      }
+      const windowDays = body.window_days === undefined ? 30 : Number(body.window_days);
+      if (!Number.isInteger(windowDays) || windowDays < 1 || windowDays > 90) throw fail(400, "VALIDATION_FAILED", "window_days must be 1-90");
+      const at = now();
+      const query = { ...scope, purpose: PURPOSE, start: new Date(at - windowDays * DAY_MS).toISOString(), end: new Date(at).toISOString(), limit: PAGE_LIMIT };
+
+      // 1. The unified case collection; else every case family.
+      const reads = [];
+      let mode = "UNIFIED";
+      const unified = await readAll(req, productId, source, source.unified, query);
+      if (unified.ok) reads.push({ collection: source.unified, kind: null, ...unified });
+      else if (unified.status === 404 || FALLBACK_REASON.test(unified.reason || "")) {
+        mode = "FAMILIES";
+        for (const [kind, collection] of Object.entries(source.families)) reads.push({ collection, kind, ...(await readAll(req, productId, source, collection, query)) });
+      } else {
+        throw fail(unified.status >= 400 && unified.status < 600 ? unified.status : 502, unified.reason || "PRODUCT_READ_REFUSED", "The product refused the verification case read");
+      }
+      if (!reads.some((r) => r.ok)) throw fail(502, "PRODUCT_READ_REFUSED", "No verification case collection could be read", { reasons: reads.map((r) => ({ collection: r.collection, reason: r.reason })) });
+
+      // 2. Upsert observed cases and reconcile their decisions.
+      const counts = { observed: 0, inserted: 0, updated: 0, unchanged: 0, stale: 0, skipped: 0, decisions_confirmed: 0 };
+      const observedAt = new Date(at);
+      for (const r of reads.filter((x) => x.ok)) {
+        for (const item of r.items) {
+          const fields = S.normalizeItem(productId, source, item, r.kind);
+          if (!fields) { counts.skipped += 1; continue; }
+          counts.observed += 1;
+          const outcome = await store.upsertObserved(productId, fields, r.scope || scope, `resource:${r.collection}`.slice(0, 160), observedAt);
+          counts[outcome.toLowerCase()] += 1;
+          if (outcome !== "STALE") {
+            const row = await store.findCaseByKey(productId, fields.caseKind, fields.caseReference);
+            if (row) counts.decisions_confirmed += await reconcile(row);
+          }
+        }
+      }
+
+      // 3. Outcome feed (best effort): confirms decisions on cases whose
+      // newest state came through the feed.
+      let outcomes = "NOT_READ";
+      if (source.outcomes) {
+        const feed = await readAll(req, productId, source, source.outcomes, query);
+        outcomes = feed.ok ? "READ" : "UNAVAILABLE:" + (feed.reason || feed.status);
+        if (feed.ok) {
+          for (const item of feed.items) {
+            const o = S.normalizeOutcome(productId, item);
+            if (!o) continue;
+            const row = await store.findCaseByKey(productId, o.caseKind, o.caseReference);
+            if (row) counts.decisions_confirmed += await reconcile(row, o);
+          }
+        }
+      }
+      const summary = {
+        product_id: productId, mode, scope, window_days: windowDays, outcomes,
+        collections: reads.map((r) => ({ collection: r.collection, read: r.ok, pages: r.pages || 0, items: r.items.length, truncated: Boolean(r.truncated), reason: r.ok ? null : r.reason })),
+        ...counts, observed_at: observedAt.toISOString(),
+      };
+      await record(req, actor, "VERIFICATION_INBOX_SYNCED", "hq_verification_inbox", productId, summary);
+      return summary;
+    },
+
+    async decide({ actor, req, id, body = {} }) {
+      const row = await loadCase(id);
+      const { source } = sourced(row.productId);
+      if (!(await allows(actor, row.productId, "VIEW"))) throw fail(404, "NOT_FOUND", "Verification case not found");
+      await requireMode(actor, row.productId, "EDIT");
+      const action = typeof body.action === "string" ? body.action.toUpperCase() : "";
+      const reasonCode = typeof body.reason_code === "string" ? body.reason_code.trim().toUpperCase() : "";
+      const note = cleanText(body.note, { field: "note" });
+      for (const d of await store.openDecisions(row.id)) {
+        const fresh = await refreshFromRequest(actor, d);
+        if (store.OPEN_DECISION_STATUSES.includes(fresh.status)) throw fail(409, "DECISION_ALREADY_OPEN", "This case already has an open decision");
+      }
+      let command;
+      try { command = buildDecisionCommand({ row, source, action, reasonCode, params: body.params || {}, now: now() }); }
+      catch (err) { if (err instanceof CommandError) throw fail(400, err.code, err.message); throw err; }
+      const requirement = outcomeOf(await pic.commandRequirement(req, row.productId, command.capability_id));
+      if (!requirement.ok || !requirement.result) throw fail(requirement.status >= 400 ? requirement.status : 502, requirement.reason || "REQUIREMENT_UNAVAILABLE", "The product did not confirm the verification command");
+      const productRequires = requirement.result.hq_approval_required === true;
+      const needsSecond = S.HQ_SECOND_REVIEWER_ACTIONS.includes(action) || productRequires;
+      const base = {
+        caseId: row.id, productId: row.productId, action, reasonCode, note, expectedVersion: row.sourceVersion, capabilityId: command.capability_id,
+        commandId: command.command_id, commandDigest: digestOf(command), requesterId: String(actor.id),
+      };
+      const metadata = { case_id: row.id, product_id: row.productId, case_kind: row.caseKind, case_reference: row.caseReference, source_service: row.sourceService, subject_type: row.subjectType,
+        action, reason_code: reasonCode, expected_version: row.sourceVersion, command_digest: base.commandDigest };
+
+      if (needsSecond) {
+        const request = await actionRequests.create({ actor, req, body: { product_id: row.productId, section: source.section, capability_id: command.capability_id, command, reason: `${action} ${row.caseKind}/${row.caseReference}: ${note}`.slice(0, 1000) } });
+        let decision;
+        try {
+          decision = await store.createDecision({ ...base, mode: "APPROVAL", status: "AWAITING_APPROVAL", actionRequestId: request.id });
+        } catch (err) {
+          await actionRequests.cancel({ actor, req, id: request.id }).catch(() => {});
+          if (err && err.code === "P2002") throw fail(409, "DECISION_ALREADY_OPEN", "This case already has an open decision");
+          throw err;
+        }
+        await record(req, actor, "VERIFICATION_CASE_DECISION_REQUESTED", "hq_verification_decision", decision.id, { ...metadata, mode: "APPROVAL", action_request_id: request.id, product_requires_approval: productRequires });
+        return {
+          decision: decisionView(decision), action_request: request,
+          next: { approve: `/api/product-action-requests/${request.id}/approve`, execute: `/api/verification/inbox/decisions/${decision.id}/execute`,
+            rule: "A different leader of an owning department (or a Super/Executive account) with EDIT on the verification section approves with a recent MFA step-up; then the requester executes." },
+        };
+      }
+
+      let decision;
+      try { decision = await store.createDecision({ ...base, mode: "DIRECT", status: "SUBMITTING" }); }
+      catch (err) { if (err && err.code === "P2002") throw fail(409, "DECISION_ALREADY_OPEN", "This case already has an open decision"); throw err; }
+      await record(req, actor, "VERIFICATION_CASE_DECISION_REQUESTED", "hq_verification_decision", decision.id, { ...metadata, mode: "DIRECT" });
+      let res;
+      try {
+        const claims = await pic.governanceFor(req, row.productId);
+        if (!Array.isArray(claims.sections) || !claims.sections.some((s) => s.s === source.section && s.m === "EDIT")) throw fail(403, "SECTION_EDIT_REQUIRED", "You need EDIT on this product's verification section");
+        res = await pic.submitOperation(req, row.productId, command, claims);
+      } catch (err) {
+        res = { status: err.statusCode || 503, json: { error: { reason: (err.errors && err.errors[0] && err.errors[0].code) || err.code || "PRODUCT_INTEGRATION_UNAVAILABLE" } } };
+      }
+      return { decision: decisionView(await recordSubmission(req, actor, decision, res, "SUBMITTING")), action_request: null };
+    },
+
+    async execute({ actor, req, id }) {
+      const d = await loadDecision(id);
+      if (!(await allows(actor, d.productId, "VIEW"))) throw fail(404, "NOT_FOUND", "Decision not found");
+      if (d.mode !== "APPROVAL") throw fail(409, "NOT_AN_APPROVAL_DECISION", "Direct decisions are submitted when they are made");
+      if (d.requesterId !== String(actor.id)) throw fail(403, "REQUESTER_ONLY", "Only the requester can execute this decision");
+      const fresh = await refreshFromRequest(actor, d);
+      if (fresh.status !== "AWAITING_APPROVAL") throw fail(409, "DECISION_NOT_EXECUTABLE", `This decision is ${fresh.status}`);
+      if ((await store.transitionDecision(d.id, "AWAITING_APPROVAL", { status: "SUBMITTING" })) !== 1) throw fail(409, "DECISION_NOT_EXECUTABLE", "This decision is already being executed");
+      let result;
+      try {
+        result = await actionRequests.execute({ actor, req, id: d.actionRequestId });
+      } catch (err) {
+        // Refused before anything was sent (not approved yet, expired, ...).
+        await store.transitionDecision(d.id, "SUBMITTING", { status: "AWAITING_APPROVAL" });
+        throw err;
+      }
+      const updated = await recordSubmission(req, actor, { ...d, status: "SUBMITTING" }, { status: result.product_status, json: result.product_response || {} }, "SUBMITTING");
+      return { decision: decisionView(updated), action_request: result.request };
+    },
+
+    async readback({ actor, req, id }) {
+      const d0 = await loadDecision(id);
+      if (!(await allows(actor, d0.productId, "VIEW"))) throw fail(404, "NOT_FOUND", "Decision not found");
+      const d = await refreshFromRequest(actor, d0);
+      const row = await store.findCase(d.caseId);
+      const { source } = sourced(d.productId);
+      const result = { operation: null, case_observation: null };
+      if (d.operationId && ["SUBMITTED", "CONFIRMED", "FAILED"].includes(d.status)) {
+        const op = outcomeOf(await pic.readOperation(req, d.productId, d.operationId).catch((err) => ({ status: err.statusCode || 503, json: { error: { reason: "PRODUCT_INTEGRATION_UNAVAILABLE" } } })));
+        result.operation = { read: op.ok, status: op.ok && op.result ? op.result.status || null : null, reason: op.reason };
+        if (op.ok && op.result && typeof op.result.status === "string") {
+          const productStatus = op.result.status.slice(0, 64);
+          if (d.status === "SUBMITTED") {
+            const data = FAILED_PRODUCT_STATUSES.has(productStatus) ? { status: "FAILED", productStatus, failureReason: String(op.result.reason_code || productStatus).slice(0, 128) } : { productStatus };
+            await store.transitionDecision(d.id, "SUBMITTED", data);
+          }
+        }
+      }
+      // Re-observe the case itself (detail read in the scope it was seen in).
+      const detail = source.details && source.details[row.caseKind];
+      if (detail) {
+        const at = now();
+        const query = { market: row.scopeMarket, organization: row.scopeOrganization, ...(row.scopeZone ? { zone: row.scopeZone } : {}), ...(row.scopeTenant ? { tenant: row.scopeTenant } : {}),
+          purpose: PURPOSE, start: new Date(at - 90 * DAY_MS).toISOString(), end: new Date(at).toISOString() };
+        const res = outcomeOf(await pic.readResource(req, d.productId, source.readCapability, detail, query, row.caseReference).catch((err) => ({ status: err.statusCode || 503, json: { error: { reason: "PRODUCT_INTEGRATION_UNAVAILABLE" } } })));
+        const data = res.ok && res.result && res.result.data ? res.result.data : null;
+        const item = data && Array.isArray(data.items) ? data.items[0] : data;
+        const fields = item ? S.normalizeItem(d.productId, source, item, row.caseKind) : null;
+        if (fields && fields.caseReference === row.caseReference) {
+          const outcome = await store.upsertObserved(d.productId, fields, { market: row.scopeMarket, organization: row.scopeOrganization, zone: row.scopeZone, tenant: row.scopeTenant }, `resource:${detail}`.slice(0, 160), new Date(at));
+          await reconcile(await store.findCase(row.id));
+          result.case_observation = { read: true, outcome, status: fields.status, source_version: fields.sourceVersion };
+        } else {
+          result.case_observation = { read: false, reason: res.reason || "CASE_NOT_RETURNED" };
+        }
+      }
+      const updated = await store.findDecision(d.id);
+      await record(req, actor, "VERIFICATION_CASE_DECISION_READBACK", "hq_verification_decision", d.id, { case_id: d.caseId, product_id: d.productId, status: updated.status, operation: result.operation, case_observation: result.case_observation });
+      return { decision: decisionView(updated), ...result };
+    },
+  };
+}
+
+module.exports = { createInboxService, caseView, decisionView, parseScopeText, outcomeOf, FALLBACK_REASON };
