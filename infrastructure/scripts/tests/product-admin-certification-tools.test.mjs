@@ -170,8 +170,14 @@ test("CF Meet contract audit: DRAFT defaults to the HQ draft checkout; bridge ch
 
 test("committed policy covers CF Meet Admin like Karryam Admin", () => {
   assert.ok(POLICY.projects.some((p) => p.dir === "services/cfmeet-admin" && p.database_env === "CFMEET_ADMIN_TEST_DATABASE_URL"));
+  // Karryam is HQ-governed (PIC_HQ_GOVERNED_PRODUCTS): its permissions come
+  // from HQ sections, a module CF Meet does not have. Such Karryam-only
+  // modules are named here explicitly and must still exist in the policy, so
+  // the parity check cannot silently drop anything else.
+  const KARRYAM_ONLY = new Set(["src/security/sections.js"]);
   const karryam = POLICY.modules.filter((m) => m.path.startsWith("services/karryam-admin/")).map((m) => m.path.replace("services/karryam-admin/", "").replace("/karrygo-", "/cfmeet-"));
   const cfmeet = new Set(POLICY.modules.filter((m) => m.path.startsWith("services/cfmeet-admin/")).map((m) => m.path.replace("services/cfmeet-admin/", "")));
-  for (const p of karryam) assert.ok(cfmeet.has(p), "CF Meet policy is missing " + p);
+  for (const p of KARRYAM_ONLY) assert.ok(karryam.includes(p), "Karryam-only module is not in the policy: " + p);
+  for (const p of karryam) if (!KARRYAM_ONLY.has(p)) assert.ok(cfmeet.has(p), "CF Meet policy is missing " + p);
   assert.ok(cfmeet.has("src/sync/dataset-puller.js"));
 });

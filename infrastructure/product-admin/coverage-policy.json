@@ -228,18 +228,11 @@
       "branches": 76
     },
     {
-      "path": "services/karryam-admin/src/db/approvals.js",
-      "category": "approval",
-      "purpose": "Bound independent approvals (intent digest, separation of duties)",
+      "path": "services/karryam-admin/src/security/sections.js",
+      "category": "permission_evaluation",
+      "purpose": "HQ section grants (VIEW/EDIT) to per-capability Bridge permissions; replaces the removed local approvals and certification modules, whose HQ approval checks now live in operations/service.js",
       "lines": 100,
-      "branches": 77
-    },
-    {
-      "path": "services/karryam-admin/src/db/certifications.js",
-      "category": "approval",
-      "purpose": "High-risk certification in force",
-      "lines": 100,
-      "branches": 100
+      "branches": 89
     },
     {
       "path": "services/product-integration-core/src/onboarding/state-machine.js",
