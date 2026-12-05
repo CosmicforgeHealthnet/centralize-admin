@@ -28,7 +28,16 @@ test("all CF Meet reports are cataloged with source, grain, units and definition
   }
   // Abuse reports and incidents come from several owners; each owner is its own source.
   assert.equal(REPORTS.find((r) => r.id === "safety_queue").sources.length, 4);
-  assert.equal(REPORTS.find((r) => r.id === "incidents").sources.length, 5);
+  assert.equal(REPORTS.find((r) => r.id === "incidents").sources.length, 4, "the pinned incident owners: messaging, calling, meeting-service, developer-platform");
+  // A local report groups only by fields every adapter of its sources declares (the feed has no kind or severity).
+  const adapters = require("../src/bridge/contracts/cfmeet-event-adapters.v1.json").adapters;
+  for (const r of REPORTS.filter((x) => x.kind === "LOCAL" && x.sources)) {
+    for (const src of r.sources) {
+      const a = adapters.find((x) => x.source_service === src.source_service && x.entity_type === src.entity_type);
+      assert.ok(a, r.id + " " + src.source_service);
+      for (const f of r.fields) assert.ok(a.fields[f], r.id + " groups by " + f + ", which " + src.source_service + " does not declare");
+    }
+  }
 });
 
 test("summary reports: one row per source cell, scope and window passed exactly, never summed", { skip }, async (t) => {

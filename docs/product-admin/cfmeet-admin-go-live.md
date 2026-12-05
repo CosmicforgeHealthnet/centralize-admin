@@ -48,7 +48,7 @@ as sealed files.
 | Tenant | `CFMEET_ADMIN_TENANTS=<first-party Platform Access tenant UUID>`, lowercase. Staging refuses anything else | `ADMIN_BRIDGE_ENROLLED_TENANTS=<the same UUID>`, lowercase enforced. The operator reads it from Platform Access (the FIRST_PARTY tenant) at S3 |
 | Assurance | `CFMEET_ADMIN_ACR=urn:cosmicforge:acr:mfa`; feed `CFMEET_BRIDGE_FEED_ACR=urn:cosmicforge:acr:workload` | `ADMIN_BRIDGE_STRONG_ACR`, `ADMIN_BRIDGE_WORKLOAD_ACR` with the same values |
 | Roles | `CFMEET_ADMIN_ROLE_MAP` is the identity map over `cfmeet.viewer`, `cfmeet.support`, `cfmeet.trust_safety`, `cfmeet.verification.reviewer`, `cfmeet.partner_ops`, `cfmeet.finance`, `cfmeet.pricing.editor`, `cfmeet.pricing.approver`, `cfmeet.platform_ops`, `cfmeet.security_admin`, `cfmeet.release_manager`; worker `CFMEET_BRIDGE_FEED_ROLE=cfmeet.source_sync` | the same 11 staff roles plus `cfmeet.source_sync` in the signed access policy |
-| Worker | `CFMEET_BRIDGE_FEED_SUBJECT=hq-cfmeet-worker`; `CFMEET_BRIDGE_FEED_CONSUMER=<any approved name>` (it only matters for ACK, from A7) | the subject is not pinned |
+| Worker | `CFMEET_BRIDGE_FEED_SUBJECT=hq-cfmeet-worker`; `CFMEET_BRIDGE_FEED_CONSUMER=<approved name>` (lower case `a-z0-9._-`, at most 40 characters: the ACK consumer is `<name>.p-<digest>`); `CFMEET_BRIDGE_FEED_SCOPES` holds exactly one scope | the subject is not pinned |
 
 ## Steps
 
@@ -227,7 +227,14 @@ evidence, then `complete-stage S3`.
 Set `CFMEET_BRIDGE_FEED_ENABLED=true` with the worker settings above, including
 an approved `CFMEET_BRIDGE_FEED_CONSUMER` (the feed's ACK uses it). Contract
 2.0.0 serves the event feed and its ACK, so the worker syncs events and pulls
-the 8 datasets. A dataset shows real figures only once CF Meet's collector has
+the 8 datasets. The worker reads the pinned `HqEventPage` (paging by
+`next_cursor`) and projects each verified item; an item it cannot verify is
+quarantined and holds the feed (see the service README, Events).
+
+**Prove S4:** the `sync_lag` report shows the partition's committed cursor and
+ACK at the Bridge head with no hold; `quarantine_reconciliation` shows no open
+quarantine; after a reconcile run, a local projection report (for example
+`partner_workspaces`) shows counts with COMPLETE coverage. A dataset shows real figures only once CF Meet's collector has
 written days for it; until then it shows coverage NONE with null metrics, never
 zero. If a pin ever stops serving the feed, the worker logs
 `bridge_event_feed_not_served` and only pulls datasets.

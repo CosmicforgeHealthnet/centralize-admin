@@ -15,6 +15,7 @@ const { ConfigError } = K;
 const OPAQUE = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$/;
 const PRODUCT_ROLE = /^[a-z][a-z0-9_.-]{1,95}$/;
 const BRIDGE_ROLE = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$/;
+const FEED_CONSUMER = /^[a-z][a-z0-9._-]{0,39}$/;
 const FINGERPRINT = /^[0-9a-f]{64}$/;
 const PRODUCT_ID = "cfmeet";
 
@@ -311,20 +312,22 @@ function loadFeedConfig(env, bridge, environment) {
     throw new ConfigError("CFMEET_BRIDGE_FEED_SCOPES_INVALID");
   }
   if (!Array.isArray(scopes) || scopes.length === 0 || scopes.length > 32) throw new ConfigError("CFMEET_BRIDGE_FEED_SCOPES_INVALID");
-  const seen = new Set();
+  // The pinned feed item (HqEvent) carries no scope: every scoped query reads
+  // the same product feed, so a second partition would see (and conflict on)
+  // the first one's events. One feed scope per worker.
+  if (scopes.length > 1) throw new ConfigError("CFMEET_BRIDGE_FEED_SINGLE_SCOPE");
   for (const s of scopes) {
     if (!s || typeof s !== "object" || Object.keys(s).sort().join(",") !== "market,organization,tenant,zone") throw new ConfigError("CFMEET_BRIDGE_FEED_SCOPES_INVALID");
     if (s.market !== bridge.market || s.organization !== bridge.organization || !bridge.zones.includes(s.zone) || !bridge.tenants.includes(s.tenant)) throw new ConfigError("CFMEET_BRIDGE_FEED_SCOPE_NOT_ENROLLED");
     // Stage B publishes partition scopes to HQ, whose scope values are stricter.
     if (!SCOPE_VALUE.test(s.market) || !SCOPE_VALUE.test(s.organization)) throw new ConfigError("CFMEET_BRIDGE_FEED_SCOPE_NOT_HQ_REPRESENTABLE");
-    const key = [s.market, s.organization, s.zone, s.tenant].join("|");
-    if (seen.has(key)) throw new ConfigError("CFMEET_BRIDGE_FEED_SCOPES_DUPLICATE");
-    seen.add(key);
   }
   return Object.freeze({
     enabled: true,
     scopes: Object.freeze(scopes.map((s) => Object.freeze({ ...s }))),
-    consumer: required(env, "CFMEET_BRIDGE_FEED_CONSUMER", OPAQUE),
+    // The Bridge's consumer name rule (^[a-z][a-z0-9._-]{0,63}$) leaves room
+    // for the per-partition suffix ".p-<20 hex>".
+    consumer: required(env, "CFMEET_BRIDGE_FEED_CONSUMER", FEED_CONSUMER),
     subject: required(env, "CFMEET_BRIDGE_FEED_SUBJECT", OPAQUE),
     role: required(env, "CFMEET_BRIDGE_FEED_ROLE", BRIDGE_ROLE),
     acr: required(env, "CFMEET_BRIDGE_FEED_ACR", OPAQUE),

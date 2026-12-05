@@ -244,6 +244,21 @@ test("the functional suites' target registry regenerates from contract-draft and
   for (const id of ["bridge.capabilities.read", "bridge.health.read", "bridge.datasets.read", "hq.events.feed", "hq.events.ack", "hq.projections.status"]) {
     assert.ok(R.capability(id) && target.some((t) => t.id === id), id);
   }
+  // The HQ event feed is modelled exactly as pinned (HqEventPage of HqEvent
+  // items, cursor paging, the Bridge's consumer rule, ProjectionStatus) and
+  // the target's event adapters are the pinned ones: the functional suites
+  // can never pass on a feed shape the real Bridge does not serve.
+  const targetSchemas = JSON.parse(fs.readFileSync(path.join(TARGET_DIR, "cfmeet-bridge-schemas.v1.json"), "utf8")).components.schemas;
+  const pinnedSchemas = require("../src/bridge/contracts/cfmeet-bridge-schemas.v1.json").components.schemas;
+  for (const id of ["hq.events.feed", "hq.events.ack", "hq.projections.status"]) {
+    const t = target.find((x) => x.id === id);
+    const p = R.capability(id);
+    assert.deepEqual(t.result_schema, p.result_schema, id + " result schema");
+    assert.deepEqual(t.request_body, p.request_body, id + " request body");
+  }
+  for (const name of ["HqEvent", "HqEventPage", "HqEventAckRequest", "HqEventAck", "ProjectionStatus"]) assert.deepEqual(targetSchemas[name], pinnedSchemas[name], name);
+  const targetAdapters = JSON.parse(fs.readFileSync(path.join(TARGET_DIR, "cfmeet-event-adapters.v1.json"), "utf8"));
+  assert.deepEqual(targetAdapters.adapters, require("../src/bridge/contracts/cfmeet-event-adapters.v1.json").adapters, "target event adapters are the pinned adapters");
 });
 
 // The pinned contract's signing profile from the checkout; skipped (or, with

@@ -112,7 +112,9 @@ function createPipelineStore(pool, { serviceInstanceId, productId = "cfmeet", no
       const p = await lockOwned(client, key, workerId, token);
       if (!p) return "LEASE_LOST";
       const sequence = event && Number.isSafeInteger(event.sequence) ? event.sequence : null;
-      await quarantine(client, key, { eventId: event && event.event_id, sequence, eventType: event && event.event_type, reason, digest });
+      // `event` is the raw feed item (HqEvent: `type`) when it failed verification.
+      const eventType = event && (event.event_type !== undefined ? event.event_type : event.type);
+      await quarantine(client, key, { eventId: event && event.event_id, sequence, eventType, reason, digest });
       if (delivery === "FEED") await hold(client, key, sequence, reason);
       await deriveSyncHealth(client, p);
       return delivery === "FEED" ? "QUARANTINED_HELD" : "QUARANTINED";
@@ -194,7 +196,14 @@ function createPipelineStore(pool, { serviceInstanceId, productId = "cfmeet", no
       const last = Number(p.last_sequence);
       const { rows: [existing] } = await client.query(`SELECT event_digest, partition_key, sequence FROM cfmeet_admin.bridge_event_inbox WHERE event_id = $1`, [event.event_id]);
       if (existing) {
-        if (existing.event_digest === verified.digest && existing.partition_key === key) return "DUPLICATE";
+        if (existing.event_digest === verified.digest && existing.partition_key === key) {
+          // The same owner event delivered again (also at a later feed
+          // sequence): applied once; the feed cursor moves past it.
+          if (delivery === "FEED" && event.sequence > last) {
+            await client.query(`UPDATE cfmeet_admin.bridge_feed_partitions SET last_sequence = $2, last_success_at = now(), contract_revision = $3, last_error_code = NULL WHERE partition_key = $1`, [key, event.sequence, contractRevision]);
+          }
+          return "DUPLICATE";
+        }
         // Same event ID, different content: an integrity incident, never a duplicate.
         await quarantine(client, key, { eventId: event.event_id, sequence: event.sequence, eventType: event.event_type, reason: "EVENT_ID_DIGEST_CONFLICT", digest: verified.digest });
         if (delivery === "FEED") await hold(client, key, event.sequence, "EVENT_ID_DIGEST_CONFLICT");

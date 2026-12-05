@@ -27,6 +27,10 @@ const SEGMENT = "^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$";
 const opaque = { type: "string", pattern: OPAQUE, maxLength: 128 };
 const time = { type: "string", format: "date-time" };
 const ref = (name) => ({ $ref: "#/components/schemas/" + name });
+// The pinned CF Meet contract (src/bridge/contracts/) for the parts the
+// target must not diverge from: the HQ event feed and its event adapters.
+const PINNED_SCHEMAS = require("../src/bridge/contracts/cfmeet-bridge-schemas.v1.json").components.schemas;
+const PINNED_ADAPTERS = require("../src/bridge/contracts/cfmeet-event-adapters.v1.json");
 
 // Agreed closed query shapes (exact order is signed).
 const SHAPES = {
@@ -108,22 +112,14 @@ const SCHEMAS = {
       status: { enum: ["PENDING", "SENT", "SUCCEEDED", "FAILED", "UNKNOWN_OUTCOME"] }, source_status: { type: ["string", "null"], maxLength: 64 },
       source_version: { type: ["integer", "null"], minimum: 0 }, settled_at: { type: ["string", "null"], format: "date-time" } } },
   ExportDownloadRequest: { type: "object", additionalProperties: false, required: ["grant_id"], properties: { grant_id: { type: "string", format: "uuid" } } },
-  HQEventAck: { type: "object", additionalProperties: false, required: ["consumer", "sequence"], properties: { consumer: opaque, sequence: { type: "integer", minimum: 0 } } },
-  HQEventAckResult: { type: "object", additionalProperties: false, required: ["consumer", "acknowledged_sequence"], properties: { consumer: opaque, acknowledged_sequence: { type: "integer", minimum: 0 } } },
-  HQEventFeed: { type: "object", additionalProperties: false, required: ["events", "next_sequence", "head_sequence", "as_of"],
-    properties: { events: { type: "array", maxItems: 500, items: { type: "object", additionalProperties: false,
-      required: ["schema", "event_id", "sequence", "event_type", "source_service", "product", "entity_type", "entity_ref", "entity_version", "tombstone", "occurred_at", "emitted_at", "market", "scope", "classification", "correlation_id", "payload"],
-      properties: { schema: { const: "cosmicforge.product-admin-event.v1" }, event_id: { type: "string", format: "uuid" }, sequence: { type: "integer", minimum: 1 }, event_type: opaque, source_service: opaque,
-        product: { const: "cfmeet" }, entity_type: opaque, entity_ref: opaque, entity_version: { type: "integer", minimum: 1 }, tombstone: { type: "boolean" }, occurred_at: time, emitted_at: time,
-        market: { type: "string", maxLength: 128 }, scope: { type: "object", additionalProperties: false, required: ["zone", "organization", "tenant"], properties: { zone: { type: "string", maxLength: 128 }, organization: { type: "string", maxLength: 128 }, tenant: { type: "string", maxLength: 128 } } },
-        classification: { enum: ["PUBLIC", "INTERNAL", "OPERATIONS_MINIMIZED", "FINANCIAL_SENSITIVE", "SAFETY_EVIDENCE"] }, correlation_id: { type: "string", maxLength: 128 }, payload: { type: "object", maxProperties: 32 } } } },
-      next_sequence: { type: "integer", minimum: 0 }, head_sequence: { type: "integer", minimum: 0 }, as_of: time } },
-  HQProjectionStatus: { type: "object", additionalProperties: false, required: ["as_of", "freshness_threshold_seconds", "sources", "quarantined", "head_sequence", "consumer_lag"],
-    properties: { as_of: time, freshness_threshold_seconds: { type: "integer", minimum: 0 },
-      sources: { type: "array", items: { type: "object", additionalProperties: false, required: ["source_service", "entity_type", "projections", "last_received_at", "lag_seconds", "open_gaps", "freshness", "coverage", "last_backfill_status"],
-        properties: { source_service: opaque, entity_type: opaque, projections: { type: "integer", minimum: 0 }, last_received_at: { type: ["string", "null"], format: "date-time" }, lag_seconds: { type: ["integer", "null"], minimum: 0 },
-          open_gaps: { type: "integer", minimum: 0 }, freshness: { enum: ["LIVE", "STALE", "UNKNOWN"] }, coverage: { enum: ["COMPLETE", "PARTIAL_COVERAGE"] }, last_backfill_status: { enum: ["NONE", "RUNNING", "COMPLETE", "PARTIAL_COVERAGE", "FAILED"] } } } },
-      quarantined: { type: "integer", minimum: 0 }, head_sequence: { type: "integer", minimum: 0 }, consumer_lag: { type: "object", additionalProperties: { type: "integer", minimum: 0 } } } },
+  // The HQ event feed, its ACK and projection status are the pinned CF Meet
+  // contract's own schemas (HqEventPage of HqEvent items, cursor paging):
+  // the target never models a feed shape the real Bridge does not serve.
+  HqEvent: PINNED_SCHEMAS.HqEvent,
+  HqEventPage: PINNED_SCHEMAS.HqEventPage,
+  HqEventAckRequest: PINNED_SCHEMAS.HqEventAckRequest,
+  HqEventAck: PINNED_SCHEMAS.HqEventAck,
+  ProjectionStatus: PINNED_SCHEMAS.ProjectionStatus,
 };
 
 // ---------------------------------------------------------------- capabilities
@@ -151,10 +147,10 @@ const two = (id, p, risk = "R3", o = {}) => cmd(id, p, { risk, approval: "TWO_PE
 add("bridge.capabilities.read", "GET", "/capabilities", { shape: "SCOPED", result: ref("CapabilityStates"), risk: "R0", privacy: "INTERNAL", owner: "admin-bridge" });
 add("bridge.health.read", "GET", "/health/aggregate", { shape: "SCOPED", result: ref("Health"), risk: "R0", privacy: "INTERNAL", owner: "admin-bridge" });
 add("bridge.datasets.read", "GET", "/datasets/{dataset_id}", { shape: "SCOPED_WINDOW", result: ref("DatasetSeries"), risk: "R1", privacy: "INTERNAL", owner: "admin-bridge" });
-add("hq.events.feed", "GET", "/hq/events", { shape: "SCOPED_WINDOW", result: ref("HQEventFeed"), risk: "R1", owner: "admin-bridge", permission: "hq.events.read" });
-add("hq.events.ack", "POST", "/hq/event-acknowledgements", { shape: "SCOPED", body: ref("HQEventAck"), result: ref("HQEventAckResult"), risk: "R1", owner: "admin-bridge", svr: false, idem: false });
+add("hq.events.feed", "GET", "/hq/events", { shape: "SCOPED_WINDOW", result: ref("HqEventPage"), risk: "R1", owner: "admin-bridge", permission: "hq.events.read" });
+add("hq.events.ack", "POST", "/hq/event-acknowledgements", { shape: "SCOPED", body: ref("HqEventAckRequest"), result: ref("HqEventAck"), risk: "R1", owner: "admin-bridge", svr: false, idem: false });
 add("bridge.operations.read", "GET", "/hq/operations/{idempotency_key}", { shape: "SCOPED", result: ref("OperationStatus"), risk: "R1", privacy: "INTERNAL", owner: "admin-bridge" });
-add("hq.projections.status", "GET", "/hq/projections/status", { shape: "SCOPED", result: ref("HQProjectionStatus"), risk: "R0", privacy: "INTERNAL", owner: "admin-bridge", permission: "hq.projections.read" });
+add("hq.projections.status", "GET", "/hq/projections/status", { shape: "SCOPED", result: ref("ProjectionStatus"), risk: "R0", privacy: "INTERNAL", owner: "admin-bridge", permission: "hq.projections.read" });
 
 // accounts
 list("accounts.users.list", "/accounts/users", { shape: "SCOPED_SEARCH", risk: "R2", privacy: "PERSONAL_MINIMIZED", permission: "accounts.users.read" });
@@ -422,30 +418,17 @@ function matrix() {
   }));
 }
 
-// Event adapters for the provisional HQ datasets (karryam adapter shape).
+// Event adapters: the pinned CF Meet adapters (contract 2.2.0 declared form).
 const EVENTS = {
   contract: "cfmeet.admin-events.v1",
   export_schema: "cosmicforge.product-admin-event.v1",
   max_event_bytes: 16384,
   source_files_hash: "sha256 of the file with line endings normalized to LF",
   source_files: {},
-  exportable_classifications: ["PUBLIC", "INTERNAL", "OPERATIONS_MINIMIZED", "FINANCIAL_SENSITIVE", "SAFETY_EVIDENCE"],
-  // Track A A0 export types (fields are provisional until A7). One adapter per
-  // (source_service, export_type): a type emitted by several owners repeats.
-  adapters: [
-    ...["developer-platform"].map((svc) => ({ source_service: svc, export_type: "partner.workspace.changed.v1", entity_type: "partner_workspace", classification: "OPERATIONS_MINIMIZED",
-      fields: { state: { kind: "ENUM", required: true, enum: ["ACTIVE", "RESTRICTED", "SUSPENDED", "CLOSED"] }, live: { kind: "BOOL", required: true }, support_tier: { kind: "OPAQUE_NULLABLE" }, updated_at: { kind: "TIME", required: true } } })),
-    ...["developer-platform"].map((svc) => ({ source_service: svc, export_type: "app.review.changed.v1", entity_type: "app", classification: "OPERATIONS_MINIMIZED",
-      fields: { state: { kind: "ENUM", required: true, enum: ["DRAFT", "IN_REVIEW", "PUBLISHED", "SUSPENDED", "REJECTED"] }, updated_at: { kind: "TIME", required: true } } })),
-    ...["developer-platform"].map((svc) => ({ source_service: svc, export_type: "verification.case.changed.v1", entity_type: "verification_case", classification: "OPERATIONS_MINIMIZED",
-      fields: { kind: { kind: "ENUM", required: true, enum: ["PARTNER_GO_LIVE", "APP_REVIEW", "APP_PUBLISH"] }, state: { kind: "ENUM", required: true, enum: ["OPEN", "CLAIMED", "APPROVED", "REJECTED", "SUSPENDED", "PUBLISHED"] }, assignee: { kind: "OPAQUE_NULLABLE" }, submitted_at: { kind: "TIME", required: true } } })),
-    ...["messaging", "calling", "communications", "meeting-service"].map((svc) => ({ source_service: svc, export_type: "abuse.report.changed.v1", entity_type: "abuse_report", classification: "SAFETY_EVIDENCE",
-      fields: { status: { kind: "ENUM", required: true, enum: ["OPEN", "UNDER_REVIEW", "ACTIONED", "DISMISSED", "ESCALATED"] }, severity: { kind: "ENUM", required: true, enum: ["LOW", "MEDIUM", "HIGH", "CRITICAL"] }, assignee: { kind: "OPAQUE_NULLABLE" }, created_at: { kind: "TIME", required: true } } })),
-    ...["messaging", "calling", "notifications", "meeting-service", "developer-platform"].map((svc) => ({ source_service: svc, export_type: "incident.changed.v1", entity_type: "incident", classification: "OPERATIONS_MINIMIZED",
-      fields: { status: { kind: "ENUM", required: true, enum: ["OPEN", "MITIGATED", "RESOLVED"] }, severity: { kind: "ENUM", required: true, enum: ["SEV1", "SEV2", "SEV3", "SEV4"] }, opened_at: { kind: "TIME", required: true }, resolved_at: { kind: "TIME_NULLABLE" } } })),
-    { source_service: "developer-platform", export_type: "pricing.version.changed.v1", entity_type: "price_version", classification: "FINANCIAL_SENSITIVE",
-      fields: { state: { kind: "ENUM", required: true, enum: ["DRAFT", "SUBMITTED", "APPROVED", "REJECTED", "ACTIVE", "ROLLED_BACK", "FROZEN"] }, plan: { kind: "ENUM", required: true, enum: ["FREE", "PRO", "BUSINESS"] }, updated_at: { kind: "TIME", required: true } } },
-  ],
+  exportable_classifications: PINNED_ADAPTERS.exportable_classifications,
+  // The pinned adapters (declared fields read from hq.events.feed item
+  // members): one adapter per (source_service, export_type).
+  adapters: PINNED_ADAPTERS.adapters,
 };
 
 function signingProfile() {

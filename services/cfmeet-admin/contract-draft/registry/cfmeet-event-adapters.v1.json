@@ -5,7 +5,6 @@
  "source_files_hash": "sha256 of the file with line endings normalized to LF",
  "source_files": {},
  "exportable_classifications": [
-  "PUBLIC",
   "INTERNAL",
   "OPERATIONS_MINIMIZED",
   "FINANCIAL_SENSITIVE",
@@ -14,89 +13,29 @@
  "adapters": [
   {
    "source_service": "developer-platform",
-   "export_type": "partner.workspace.changed.v1",
-   "entity_type": "partner_workspace",
-   "classification": "OPERATIONS_MINIMIZED",
-   "fields": {
-    "state": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "ACTIVE",
-      "RESTRICTED",
-      "SUSPENDED",
-      "CLOSED"
-     ]
-    },
-    "live": {
-     "kind": "BOOL",
-     "required": true
-    },
-    "support_tier": {
-     "kind": "OPAQUE_NULLABLE"
-    },
-    "updated_at": {
-     "kind": "TIME",
-     "required": true
-    }
-   }
-  },
-  {
-   "source_service": "developer-platform",
-   "export_type": "app.review.changed.v1",
-   "entity_type": "app",
-   "classification": "OPERATIONS_MINIMIZED",
-   "fields": {
-    "state": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "DRAFT",
-      "IN_REVIEW",
-      "PUBLISHED",
-      "SUSPENDED",
-      "REJECTED"
-     ]
-    },
-    "updated_at": {
-     "kind": "TIME",
-     "required": true
-    }
-   }
-  },
-  {
-   "source_service": "developer-platform",
    "export_type": "verification.case.changed.v1",
    "entity_type": "verification_case",
    "classification": "OPERATIONS_MINIMIZED",
    "fields": {
-    "kind": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "PARTNER_GO_LIVE",
-      "APP_REVIEW",
-      "APP_PUBLISH"
-     ]
+    "case_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+     "source": "subject.id"
     },
     "state": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "OPEN",
-      "CLAIMED",
-      "APPROVED",
-      "REJECTED",
-      "SUSPENDED",
-      "PUBLISHED"
-     ]
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
     },
-    "assignee": {
-     "kind": "OPAQUE_NULLABLE"
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
     },
-    "submitted_at": {
-     "kind": "TIME",
-     "required": true
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
     }
    }
   },
@@ -106,33 +45,25 @@
    "entity_type": "abuse_report",
    "classification": "SAFETY_EVIDENCE",
    "fields": {
-    "status": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "OPEN",
-      "UNDER_REVIEW",
-      "ACTIONED",
-      "DISMISSED",
-      "ESCALATED"
-     ]
+    "report_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+     "source": "subject.id"
     },
-    "severity": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "LOW",
-      "MEDIUM",
-      "HIGH",
-      "CRITICAL"
-     ]
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
     },
-    "assignee": {
-     "kind": "OPAQUE_NULLABLE"
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
     },
-    "created_at": {
-     "kind": "TIME",
-     "required": true
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
     }
    }
   },
@@ -142,33 +73,25 @@
    "entity_type": "abuse_report",
    "classification": "SAFETY_EVIDENCE",
    "fields": {
-    "status": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "OPEN",
-      "UNDER_REVIEW",
-      "ACTIONED",
-      "DISMISSED",
-      "ESCALATED"
-     ]
+    "report_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+     "source": "subject.id"
     },
-    "severity": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "LOW",
-      "MEDIUM",
-      "HIGH",
-      "CRITICAL"
-     ]
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
     },
-    "assignee": {
-     "kind": "OPAQUE_NULLABLE"
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
     },
-    "created_at": {
-     "kind": "TIME",
-     "required": true
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
     }
    }
   },
@@ -178,33 +101,25 @@
    "entity_type": "abuse_report",
    "classification": "SAFETY_EVIDENCE",
    "fields": {
-    "status": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "OPEN",
-      "UNDER_REVIEW",
-      "ACTIONED",
-      "DISMISSED",
-      "ESCALATED"
-     ]
+    "report_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+     "source": "subject.id"
     },
-    "severity": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "LOW",
-      "MEDIUM",
-      "HIGH",
-      "CRITICAL"
-     ]
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
     },
-    "assignee": {
-     "kind": "OPAQUE_NULLABLE"
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
     },
-    "created_at": {
-     "kind": "TIME",
-     "required": true
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
     }
    }
   },
@@ -214,33 +129,81 @@
    "entity_type": "abuse_report",
    "classification": "SAFETY_EVIDENCE",
    "fields": {
-    "status": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "OPEN",
-      "UNDER_REVIEW",
-      "ACTIONED",
-      "DISMISSED",
-      "ESCALATED"
-     ]
+    "report_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+     "source": "subject.id"
     },
-    "severity": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "LOW",
-      "MEDIUM",
-      "HIGH",
-      "CRITICAL"
-     ]
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
     },
-    "assignee": {
-     "kind": "OPAQUE_NULLABLE"
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
     },
-    "created_at": {
-     "kind": "TIME",
-     "required": true
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
+    }
+   }
+  },
+  {
+   "source_service": "developer-platform",
+   "export_type": "partner.workspace.changed.v1",
+   "entity_type": "partner_workspace",
+   "classification": "OPERATIONS_MINIMIZED",
+   "fields": {
+    "workspace_id": {
+     "type": "string",
+     "format": "uuid",
+     "source": "subject.id"
+    },
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
+    },
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
+    },
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
+    }
+   }
+  },
+  {
+   "source_service": "developer-platform",
+   "export_type": "app.review.changed.v1",
+   "entity_type": "app",
+   "classification": "OPERATIONS_MINIMIZED",
+   "fields": {
+    "app_id": {
+     "type": "string",
+     "format": "uuid",
+     "source": "subject.id"
+    },
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
+    },
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
+    },
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
     }
    }
   },
@@ -250,31 +213,25 @@
    "entity_type": "incident",
    "classification": "OPERATIONS_MINIMIZED",
    "fields": {
-    "status": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "OPEN",
-      "MITIGATED",
-      "RESOLVED"
-     ]
+    "incident_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+     "source": "subject.id"
     },
-    "severity": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "SEV1",
-      "SEV2",
-      "SEV3",
-      "SEV4"
-     ]
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
     },
-    "opened_at": {
-     "kind": "TIME",
-     "required": true
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
     },
-    "resolved_at": {
-     "kind": "TIME_NULLABLE"
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
     }
    }
   },
@@ -284,65 +241,25 @@
    "entity_type": "incident",
    "classification": "OPERATIONS_MINIMIZED",
    "fields": {
-    "status": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "OPEN",
-      "MITIGATED",
-      "RESOLVED"
-     ]
+    "incident_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+     "source": "subject.id"
     },
-    "severity": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "SEV1",
-      "SEV2",
-      "SEV3",
-      "SEV4"
-     ]
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
     },
-    "opened_at": {
-     "kind": "TIME",
-     "required": true
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
     },
-    "resolved_at": {
-     "kind": "TIME_NULLABLE"
-    }
-   }
-  },
-  {
-   "source_service": "notifications",
-   "export_type": "incident.changed.v1",
-   "entity_type": "incident",
-   "classification": "OPERATIONS_MINIMIZED",
-   "fields": {
-    "status": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "OPEN",
-      "MITIGATED",
-      "RESOLVED"
-     ]
-    },
-    "severity": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "SEV1",
-      "SEV2",
-      "SEV3",
-      "SEV4"
-     ]
-    },
-    "opened_at": {
-     "kind": "TIME",
-     "required": true
-    },
-    "resolved_at": {
-     "kind": "TIME_NULLABLE"
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
     }
    }
   },
@@ -352,31 +269,25 @@
    "entity_type": "incident",
    "classification": "OPERATIONS_MINIMIZED",
    "fields": {
-    "status": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "OPEN",
-      "MITIGATED",
-      "RESOLVED"
-     ]
+    "incident_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+     "source": "subject.id"
     },
-    "severity": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "SEV1",
-      "SEV2",
-      "SEV3",
-      "SEV4"
-     ]
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
     },
-    "opened_at": {
-     "kind": "TIME",
-     "required": true
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
     },
-    "resolved_at": {
-     "kind": "TIME_NULLABLE"
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
     }
    }
   },
@@ -386,31 +297,25 @@
    "entity_type": "incident",
    "classification": "OPERATIONS_MINIMIZED",
    "fields": {
-    "status": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "OPEN",
-      "MITIGATED",
-      "RESOLVED"
-     ]
+    "incident_id": {
+     "type": "string",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$",
+     "source": "subject.id"
     },
-    "severity": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "SEV1",
-      "SEV2",
-      "SEV3",
-      "SEV4"
-     ]
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
     },
-    "opened_at": {
-     "kind": "TIME",
-     "required": true
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
     },
-    "resolved_at": {
-     "kind": "TIME_NULLABLE"
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
     }
    }
   },
@@ -420,31 +325,81 @@
    "entity_type": "price_version",
    "classification": "FINANCIAL_SENSITIVE",
    "fields": {
+    "price_version_id": {
+     "type": "string",
+     "format": "uuid",
+     "source": "subject.id"
+    },
     "state": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "DRAFT",
-      "SUBMITTED",
-      "APPROVED",
-      "REJECTED",
-      "ACTIVE",
-      "ROLLED_BACK",
-      "FROZEN"
-     ]
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
     },
-    "plan": {
-     "kind": "ENUM",
-     "required": true,
-     "enum": [
-      "FREE",
-      "PRO",
-      "BUSINESS"
-     ]
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
     },
-    "updated_at": {
-     "kind": "TIME",
-     "required": true
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
+    }
+   }
+  },
+  {
+   "source_service": "developer-platform",
+   "export_type": "partner.account.changed.v1",
+   "entity_type": "partner_account",
+   "classification": "OPERATIONS_MINIMIZED",
+   "fields": {
+    "account_id": {
+     "type": "string",
+     "format": "uuid",
+     "source": "subject.id"
+    },
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
+    },
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
+    },
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
+    }
+   }
+  },
+  {
+   "source_service": "developer-platform",
+   "export_type": "partner.ticket.changed.v1",
+   "entity_type": "support_ticket",
+   "classification": "OPERATIONS_MINIMIZED",
+   "fields": {
+    "ticket_id": {
+     "type": "string",
+     "format": "uuid",
+     "source": "subject.id"
+    },
+    "state": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9_]{0,63}$",
+     "source": "state"
+    },
+    "version": {
+     "type": "integer",
+     "minimum": 1,
+     "source": "version"
+    },
+    "occurred_at": {
+     "type": "string",
+     "format": "date-time",
+     "source": "occurred_at"
     }
    }
   }

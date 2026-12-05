@@ -172,44 +172,38 @@ test("declared fields: values are checked by type, pattern, format and minimum; 
   assert.equal(checkField(f.version, "3"), false);
   assert.equal(checkField(f.occurred_at, "2026-12-04T10:00:00Z"), true);
   assert.equal(checkField(f.occurred_at, "yesterday"), false);
-  assert.equal(checkField({ type: ["string", "null"], pattern: "^[A-Z]{2}$" }, null), true, "nullable");
-  // HQ's draft form keeps its own rules.
-  assert.equal(checkField({ kind: "OPAQUE_NULLABLE" }, null), true);
-  assert.equal(checkField({ kind: "ENUM", required: true, enum: ["A"] }, "B"), false);
+  assert.equal(checkField({ type: ["string", "null"], pattern: "^[A-Z]{2}$", source: "state" }, null), true, "nullable");
+  // HQ's former draft form ({kind, required}) is no longer a field: refused.
+  assert.equal(checkField({ kind: "OPAQUE_NULLABLE" }, null), false);
+  assert.equal(checkField({ kind: "ENUM", required: true, enum: ["A"] }, "A"), false);
 });
 
-function accountEvent(over = {}) {
-  const now = new Date().toISOString();
-  const id = randomUUID();
-  return {
-    product: "cfmeet", schema: "cosmicforge.product-admin-event.v1", event_id: randomUUID(), sequence: 1, entity_version: 2,
-    event_type: "partner.account.changed.v1", source_service: "developer-platform", entity_type: "partner_account", entity_ref: id,
-    classification: ACCOUNT_ADAPTER.classification, correlation_id: "corr-1", tombstone: false,
-    market: SCOPE.market, scope: { zone: SCOPE.zone, organization: SCOPE.organization, tenant: SCOPE.tenant },
-    occurred_at: now, emitted_at: now,
-    payload: { account_id: id, state: "SUSPENDED", version: 2, occurred_at: now },
-    ...over,
-  };
+// A real hq.events.feed item (HqEvent).
+function feedItem(over = {}) {
+  const now = new Date(Math.floor(Date.now() / 1000) * 1000 - 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  return { sequence: 1, event_id: randomUUID(), type: "partner.account.changed.v1", producer: "developer-platform", subject: { kind: "partner_account", id: randomUUID() }, state: "SUSPENDED", version: 2, occurred_at: now, appended_at: now, ...over };
 }
 
-test("projections accept partner account and ticket events with their declared payload; anything else is quarantined", () => {
+test("projections accept partner account and ticket items with their declared payload; anything else is quarantined", () => {
   const partition = { ...SCOPE };
-  const ok = verifyEvent(accountEvent(), partition);
+  const item = feedItem();
+  const ok = verifyEvent(item, partition);
   assert.equal(ok.ok, true, ok.reason);
-  assert.equal(ok.payload.state, "SUSPENDED");
+  assert.deepEqual(ok.payload, { account_id: item.subject.id, state: "SUSPENDED", version: 2, occurred_at: item.occurred_at });
+  assert.equal(ok.event.entity_type, "partner_account");
+  assert.equal(ok.event.entity_ref, item.subject.id);
 
-  const now = new Date().toISOString();
-  const ticket = randomUUID();
-  const t = verifyEvent(accountEvent({ event_type: "partner.ticket.changed.v1", entity_type: "support_ticket", classification: TICKET_ADAPTER.classification, entity_ref: ticket,
-    payload: { ticket_id: ticket, state: "WAITING_ON_CF_MEET", version: 4, occurred_at: now } }), partition);
+  const ticket = feedItem({ type: "partner.ticket.changed.v1", subject: { kind: "support_ticket", id: randomUUID() }, state: "WAITING_ON_CF_MEET", version: 4 });
+  const t = verifyEvent(ticket, partition);
   assert.equal(t.ok, true, t.reason);
+  assert.deepEqual(t.payload, { ticket_id: ticket.subject.id, state: "WAITING_ON_CF_MEET", version: 4, occurred_at: ticket.occurred_at });
 
-  const e = accountEvent();
-  assert.equal(verifyEvent({ ...e, payload: { ...e.payload, state: "gone" } }, partition).reason, "PAYLOAD_FIELD_INVALID");
-  assert.equal(verifyEvent({ ...e, payload: { ...e.payload, version: undefined } }, partition).reason, "PAYLOAD_FIELD_MISSING");
-  assert.equal(verifyEvent({ ...e, payload: { ...e.payload, email: "a@b.c" } }, partition).reason, "PAYLOAD_FIELD_UNKNOWN");
-  assert.equal(verifyEvent({ ...e, source_service: "messaging" }, partition).reason, "SOURCE_MISMATCH");
-  assert.equal(verifyEvent({ ...e, entity_type: "partner_workspace" }, partition).reason, "ENTITY_TYPE_MISMATCH");
+  const e = feedItem();
+  assert.equal(verifyEvent({ ...e, state: "gone" }, partition).reason, "PAYLOAD_FIELD_INVALID");
+  assert.equal(verifyEvent({ ...e, subject: { kind: "partner_account", id: "acct-1" } }, partition).reason, "PAYLOAD_FIELD_INVALID", "account ids are UUIDs");
+  assert.equal(verifyEvent({ ...e, email: "a@b.c" }, partition).reason, "EVENT_SHAPE_INVALID", "the item is closed");
+  assert.equal(verifyEvent({ ...e, producer: "messaging" }, partition).reason, "SOURCE_MISMATCH");
+  assert.equal(verifyEvent({ ...e, subject: { kind: "partner_workspace", id: e.subject.id } }, partition).reason, "ENTITY_TYPE_MISMATCH");
 });
 
 test("declaredPayload maps an hq.events.feed item through each field's source member", () => {
@@ -218,8 +212,9 @@ test("declaredPayload maps an hq.events.feed item through each field's source me
   assert.deepEqual(declaredPayload(ACCOUNT_ADAPTER, item), { account_id: account, state: "CLOSED", version: 5, occurred_at: "2026-12-04T10:00:00Z" });
   // A missing member maps to null (then refused as missing by verifyEvent), never invented.
   assert.equal(declaredPayload(ACCOUNT_ADAPTER, { ...item, subject: {} }).account_id, null);
-  // An adapter in HQ's draft form has no declared source: nothing is mapped.
+  // An adapter field without a declared source maps nothing (never guessed).
   assert.equal(declaredPayload({ fields: { state: { kind: "ENUM", required: true, enum: ["A"] } } }, item), null);
+  assert.equal(declaredPayload({ fields: {} }, item), null);
 });
 
 test("partner_accounts is a LOCAL report over partner.account.changed.v1 projections, blocked until the feed is enabled", () => {

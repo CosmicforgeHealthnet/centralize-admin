@@ -256,7 +256,12 @@ test("configuration: client certificate URI/expiry/revocation, command allowlist
   const feed = { ...env, CFMEET_BRIDGE_FEED_ENABLED: "true", CFMEET_BRIDGE_FEED_SCOPES: JSON.stringify([SCOPE]), CFMEET_BRIDGE_FEED_CONSUMER: "cfmeet-admin-test", CFMEET_BRIDGE_FEED_SUBJECT: "svc-cfmeet-admin", CFMEET_BRIDGE_FEED_ROLE: "hq.cfmeet.events", CFMEET_BRIDGE_FEED_ACR: "workload" };
   assert.equal(F.loadConfig(feed).feed.scopes.length, 1);
   assert.throws(() => F.loadConfig({ ...feed, CFMEET_BRIDGE_FEED_SCOPES: JSON.stringify([{ ...SCOPE, zone: "abuja" }]) }), reason("CFMEET_BRIDGE_FEED_SCOPE_NOT_ENROLLED"));
-  assert.throws(() => F.loadConfig({ ...feed, CFMEET_BRIDGE_FEED_SCOPES: JSON.stringify([SCOPE, SCOPE]) }), reason("CFMEET_BRIDGE_FEED_SCOPES_DUPLICATE"));
+  // The pinned feed item carries no scope: one feed scope per worker.
+  assert.throws(() => F.loadConfig({ ...feed, CFMEET_BRIDGE_FEED_SCOPES: JSON.stringify([SCOPE, SCOPE]) }), reason("CFMEET_BRIDGE_FEED_SINGLE_SCOPE"));
+  assert.throws(() => F.loadConfig({ ...feed, CFMEET_BRIDGE_FEED_SCOPES: JSON.stringify([SCOPE, { ...SCOPE, tenant: "tenant-b" }]) }), reason("CFMEET_BRIDGE_FEED_SINGLE_SCOPE"));
+  // The consumer name must leave room for the per-partition ACK suffix within the Bridge's rule.
+  assert.throws(() => F.loadConfig({ ...feed, CFMEET_BRIDGE_FEED_CONSUMER: "CFMeet:admin" }), reason("CFMEET_BRIDGE_FEED_CONSUMER_INVALID"));
+  assert.throws(() => F.loadConfig({ ...feed, CFMEET_BRIDGE_FEED_CONSUMER: "c".repeat(41) }), reason("CFMEET_BRIDGE_FEED_CONSUMER_INVALID"));
   assert.throws(() => F.loadConfig({ ...feed, CFMEET_BRIDGE_FEED_SUBJECT: "" }), reason("CFMEET_BRIDGE_FEED_SUBJECT_REQUIRED"));
   assert.throws(() => F.loadConfig({ ...F.enabledEnv(m), CFMEET_BRIDGE_FEED_ENABLED: "true" }), reason("CFMEET_BRIDGE_FEED_REQUIRES_BRIDGE"));
   // The cursor key is its own trust boundary.
