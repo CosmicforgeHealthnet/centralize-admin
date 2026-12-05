@@ -21,9 +21,11 @@ test("the committed API catalog equals the catalog generated from the code (drif
 
 test("every Section 10.1 family maps to existing protocol endpoints and exact pinned capabilities", () => {
   const catalog = buildCatalog();
-  assert.equal(catalog.families.length, 11);
+  assert.equal(catalog.families.length, 13);
   for (const f of catalog.families) {
-    assert.ok(f.endpoints.length > 0, f.family);
+    // Only the retired Bridge-local approvals family maps to no endpoint.
+    const retired = Object.keys(f.exposure_states_unenrolled).every((s) => s === "RETIRED");
+    assert.ok(f.endpoints.length > 0 || retired, f.family);
     for (const e of f.endpoints) assert.ok(F.contracts.ENDPOINTS[e.protocol_endpoint], f.family + " " + e.protocol_endpoint);
     for (const b of f.bridge_capabilities || []) {
       const cap = R.capability(b.bridge_capability_id);
@@ -36,6 +38,9 @@ test("every Section 10.1 family maps to existing protocol endpoints and exact pi
   const states = catalog.families.flatMap((f) => Object.keys(f.exposure_states_unenrolled));
   assert.equal(states.includes("AVAILABLE"), false);
   assert.equal(states.includes("READ_ONLY"), false);
+  const retired = catalog.families.find((f) => f.family === "Retired Bridge-local approvals");
+  assert.equal(retired.bridge_capability_count, 22);
+  assert.deepEqual(retired.exposure_states_unenrolled, { RETIRED: 22 });
 });
 
 test("Section 10.2: the 17 HQ Bridge contracts keep their pinned method and path; finance stays POST", () => {

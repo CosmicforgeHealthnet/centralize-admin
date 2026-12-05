@@ -38,6 +38,13 @@ const MODULE_BY_READ = new Map(MODULES.filter((m) => m.read).map((m) => [m.read,
 const blocker = (code, detail) => ({ code, detail: String(detail).slice(0, 240) });
 const BRIDGE_TRUST = blocker("BRIDGE_TRUST_NOT_ENROLLED", "Bridge mTLS identity, HMAC key and staff signing key are not enrolled for this environment");
 
+// Bridge-local approval routes (<domain>.command.approval.propose|decide,
+// hq.approvals.propose|decide) answer 410 approval_moved_to_hq: approvals are
+// decided in HQ and travel on the delegation (operations/service.js). They
+// stay in the inventory, pinned as kind RETIRED, and are never carried.
+const APPROVAL_MOVED_TO_HQ = blocker("APPROVAL_MOVED_TO_HQ", "Bridge-local approvals are retired (410 approval_moved_to_hq); HQ approvals replace them");
+const RETIRED_EXPOSURE = Object.freeze({ state: "RETIRED", blockers: [APPROVAL_MOVED_TO_HQ] });
+
 function sourceBlocker(cap) {
   return blocker("SOURCE_" + cap.matrix_state, cap.blocker || "Source capability is " + cap.matrix_state);
 }
@@ -66,6 +73,7 @@ function readExposure(cap, config) {
 // The Bridge and the owner service still give their own answer.
 function commandExposure(cap, config) {
   const id = "karryam." + cap.id;
+  if (cap.kind === "RETIRED") return RETIRED_EXPOSURE;
   if (cap.matrix_state === "BLOCKED_DEPENDENCY" || cap.matrix_state === "DISABLED") return { state: "DISABLED", blockers: [sourceBlocker(cap)] };
   if (!config.bridge.enabled) return { state: "DISABLED", blockers: [BRIDGE_TRUST] };
   if (!config.enabledCommands.includes(id)) return { state: "DISABLED", blockers: [blocker("COMMAND_NOT_ENABLED", "Not enabled by the operator for this environment (KARRYAM_ADMIN_ENABLED_COMMANDS)")] };
@@ -116,15 +124,15 @@ function manifestCapabilities(config) {
   return { reads, commands };
 }
 
-// Full 435-entry mapping, served through capability discovery.
+// Full inventory mapping (every pinned Bridge capability), served through capability discovery.
 function capabilityMap(config) {
   return R.CAPABILITIES.map((cap) => {
     const module = MODULE_BY_ID.get(cap.module);
-    const exposure = cap.kind === "READ" ? readExposure(cap, config) : cap.kind === "SYNC" ? { state: "INTERNAL_SYNC_ONLY", blockers: [] } : commandExposure(cap, config);
+    const exposure = cap.kind === "READ" ? readExposure(cap, config) : cap.kind === "SYNC" ? { state: "INTERNAL_SYNC_ONLY", blockers: [] } : cap.kind === "RETIRED" ? RETIRED_EXPOSURE : commandExposure(cap, config);
     return {
       bridge_capability_id: cap.id,
       module: cap.module,
-      karryam_capability_id: cap.kind === "READ" ? (module.read || null) : cap.kind === "SYNC" ? null : "karryam." + cap.id,
+      karryam_capability_id: cap.kind === "READ" ? (module.read || null) : (cap.kind === "SYNC" || cap.kind === "RETIRED") ? null : "karryam." + cap.id,
       kind: cap.kind,
       owner: cap.owner,
       method: cap.method,

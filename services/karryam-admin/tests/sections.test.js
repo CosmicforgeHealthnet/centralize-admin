@@ -23,14 +23,17 @@ test("every module and every source capability is covered by at least one HQ sec
   let covered = 0;
   for (const cap of R.CAPABILITIES) {
     if (cap.kind === "SYNC") continue; // workload feed only, never staff
+    if (cap.kind === "RETIRED") continue; // 410 approval_moved_to_hq, never granted
     const sections = cap.kind === "READ" ? X.readSections(cap) : X.commandSections(cap);
     assert.ok(sections.length >= 1, cap.id);
     covered += 1;
   }
-  assert.equal(covered, R.CAPABILITIES.filter((c) => c.kind !== "SYNC").length);
+  assert.equal(covered, R.CAPABILITIES.filter((c) => c.kind !== "SYNC" && c.kind !== "RETIRED").length);
   // Every staff-usable source capability is reachable by holding EDIT everywhere.
   const all = X.grantedPermissions(grant(...X.SECTIONS.map((s) => [s, "EDIT"])));
-  for (const cap of R.CAPABILITIES.filter((c) => c.kind !== "SYNC")) for (const p of R.permissionsFor(cap)) assert.ok(all.has(p), cap.id);
+  for (const cap of R.CAPABILITIES.filter((c) => c.kind !== "SYNC" && c.kind !== "RETIRED")) for (const p of R.permissionsFor(cap)) assert.ok(all.has(p), cap.id);
+  // Retired Bridge-local approval decisions are never granted, even with EDIT everywhere.
+  for (const p of ["verification.admin.command.approve", "wallet.admin.command.approve", "referral.admin.command.approve", "hq.approvals.propose", "hq.approvals.decide"]) assert.equal(all.has(p), false, p);
 });
 
 test("VIEW grants a module's reads (with related collections), EDIT adds its commands; nothing else", () => {
@@ -40,7 +43,7 @@ test("VIEW grants a module's reads (with related collections), EDIT adds its com
   for (const p of verificationReads) assert.ok(view.has(p), p);
   assert.equal(view.has("verification.admin.command.execute"), false);
   assert.ok(edit.has("verification.admin.command.execute"));
-  assert.ok(edit.has("verification.admin.command.approve"));
+  assert.equal(edit.has("verification.admin.command.approve"), false, "bridge-local approval decisions moved to HQ");
   assert.equal(edit.has("wallet.admin.command.execute"), false, "no permission outside the section");
   assert.ok(view.has("bridge.capabilities.read"), "metadata discovery for anyone holding a section");
   // A related collection is readable through the module that serves it.
@@ -54,6 +57,34 @@ test("VIEW grants a module's reads (with related collections), EDIT adds its com
   // Several sections cover the provider modules.
   assert.ok(X.grantedPermissions(grant(["providers", "EDIT"])).has("dispatch.admin.command.execute"));
   assert.ok(X.grantedPermissions(grant(["operations", "EDIT"])).has("fleet.admin.command.execute"));
+});
+
+test("new referral campaign and verification inbox capabilities belong to their HQ sections", () => {
+  const ids = (re) => R.CAPABILITIES.filter((c) => re.test(c.id));
+  const referral = ids(/^referral\.resources\.(?:programmes|campaigns|campaign-leaderboards)\./);
+  assert.equal(referral.length, 6);
+  for (const cap of referral) assert.deepEqual(X.readSections(cap), ["referral"], cap.id);
+  const verification = ids(/^verification\.resources\.(?:provider-cases|provider-case-documents|provider-case-history|verification-cases|verification-outcomes)\./);
+  assert.equal(verification.length, 10);
+  for (const cap of verification) assert.deepEqual(X.readSections(cap), ["verification"], cap.id);
+  // Marketing (referral EDIT) submits campaign owner actions; nobody else does.
+  const marketing = X.grantedPermissions(grant(["referral", "EDIT"]));
+  for (const cap of referral) assert.ok(marketing.has(cap.permission), cap.id);
+  assert.ok(marketing.has("referral.admin.command.execute"));
+  assert.equal(X.grantedPermissions(grant(["campaigns", "EDIT"])).has("referral.admin.command.execute"), false);
+  assert.deepEqual(X.commandSections(R.capability("referral.command.submit")), ["referral"]);
+  // Verification decisions on vendor cases, organization submissions and provider cases.
+  assert.deepEqual(X.commandSections(R.capability("verification.command.submit")), ["verification"]);
+  const reviewerView = X.grantedPermissions(grant(["verification", "VIEW"]));
+  for (const cap of verification) assert.ok(reviewerView.has(cap.permission), cap.id);
+  assert.equal(reviewerView.has("verification.admin.command.execute"), false);
+  // HQ support chats are Customer Care's.
+  for (const id of ["hq.chats.find", "hq.chats.read", "hq.chats.file", "hq.chats.join", "hq.chats.leave", "hq.chats.hold"]) {
+    assert.ok(X.commandSections(R.capability(id)).includes("support"), id);
+    assert.ok(X.grantedPermissions(grant(["support", "EDIT"])).has(R.capability(id).permission), id);
+  }
+  assert.equal(R.capability("hq.chats.read").kind, "RETRIEVAL");
+  assert.equal(R.capability("hq.chats.join").kind, "COMMAND");
 });
 
 test("malformed or unknown grants never widen access; the karryam/ prefix is accepted", () => {
@@ -115,4 +146,34 @@ test("the staff assertion carries role hq_staff, the request permissions and the
   assert.deepEqual(claims.hq_approval, a.claim);
   const plain = JSON.parse(Buffer.from(S.staffAssertion({ privateKey, kid: "k", issuer: "i", audience: "a", staff: { ...staff, hqApproval: undefined }, method: "GET", uri: "/x", now: nowS }).split(".")[1], "base64url"));
   assert.equal(Object.prototype.hasOwnProperty.call(plain, "hq_approval"), false);
+});
+
+test("the emitted staff assertion (with and without hq_approval, with and without zones) validates against the pinned Bridge schemas", () => {
+  const { compileBridgeSchema } = require("../src/bridge/contracts/schema");
+  const components = require("../src/bridge/contracts/karrygo-bridge-schemas.v1.json").components.schemas;
+  // The pinned contract carries the optional hq_approval claim (KarryGo C5).
+  for (const name of ["StaffAssertion", "StaffAssertionZones"]) {
+    const props = components[name].properties.hq_approval;
+    assert.ok(props, name + " pins hq_approval");
+    assert.deepEqual([...props.required].sort(), ["approval_id", "approved_at", "approver_ref", "command_digest", "expires_at", "requester_ref"]);
+    assert.equal(components[name].required.includes("hq_approval"), false, "hq_approval stays optional");
+  }
+  const validate = { StaffAssertion: compileBridgeSchema({ $ref: "#/components/schemas/StaffAssertion" }, components), StaffAssertionZones: compileBridgeSchema({ $ref: "#/components/schemas/StaffAssertionZones" }, components) };
+  const { privateKey } = generateKeyPairSync("ed25519");
+  const a = verifyHqApproval(approval(), { delegation, command, source: SOURCE, nowS });
+  const base = { sub: "staff-17", sessionId: "s-1", authTime: nowS - 10, acr: "mfa", role: X.HQ_ROLE, market: "NG", organization: "karryam" };
+  for (const zones of [false, true]) {
+    for (const hqApproval of [a.claim, undefined]) {
+      const staff = { ...base, hqApproval, ...(zones ? { zone: "lagos", tenant: "t-1" } : {}) };
+      const jwt = S.staffAssertion({ privateKey, kid: "k", issuer: "cosmicforge-hq", audience: "karryam-bridge", staff, method: "POST", uri: "/x", body: Buffer.from("{}"), permissions: ["wallet.admin.command.execute"], now: nowS });
+      const claims = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url"));
+      const result = validate[zones ? "StaffAssertionZones" : "StaffAssertion"](claims);
+      assert.deepEqual(result.errors, [], JSON.stringify({ zones, approval: Boolean(hqApproval) }));
+      assert.equal(result.valid, true);
+    }
+  }
+  // An unknown field inside hq_approval is refused by the pinned schema.
+  const jwt = S.staffAssertion({ privateKey, kid: "k", issuer: "i", audience: "a", staff: { ...base, hqApproval: a.claim }, method: "POST", uri: "/x", body: Buffer.from("{}"), permissions: ["p"], now: nowS });
+  const claims = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url"));
+  assert.equal(validate.StaffAssertion({ ...claims, hq_approval: { ...claims.hq_approval, section: "finance" } }).valid, false);
 });

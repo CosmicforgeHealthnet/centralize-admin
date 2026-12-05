@@ -22,11 +22,23 @@ const scopeQuery = (extra = {}) => ({ market: SCOPE.market, organization: SCOPE.
 test("module catalog: every inventory capability belongs to exactly one module and counts match the source", () => {
   const counts = {};
   for (const c of R.CAPABILITIES) counts[c.module] = (counts[c.module] || 0) + 1;
-  assert.deepEqual(counts, { platform: 10, support: 17, finance: 1, verification: 15, analytics: 14, marketing: 2, taxi: 22, customer: 20, dispatch: 34, hauling: 26, fleet: 64, media: 3, pricing: 16, vendor: 80, wallet: 70, referral: 24, governance: 17 });
-  assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), 435);
+  assert.deepEqual(counts, { platform: 10, support: 17, finance: 1, verification: 25, analytics: 14, marketing: 2, taxi: 22, customer: 20, dispatch: 34, hauling: 26, fleet: 64, media: 3, pricing: 16, vendor: 80, wallet: 70, referral: 30, governance: 23 });
+  assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), 457);
   const map = capabilityMap({ bridge: { enabled: false }, enabledCommands: [] });
-  assert.equal(map.length, 435);
-  assert.equal(new Set(map.map((e) => e.bridge_capability_id)).size, 435);
+  assert.equal(map.length, 457);
+  assert.equal(new Set(map.map((e) => e.bridge_capability_id)).size, 457);
+  // Retired Bridge-local approvals: inventoried, never carried, never a Karryam capability.
+  const retired = map.filter((e) => e.kind === "RETIRED");
+  assert.equal(retired.length, 22);
+  assert.ok(retired.every((e) => e.exposure_state === "RETIRED" && e.karryam_capability_id === null && e.blocker_codes.includes("APPROVAL_MOVED_TO_HQ")));
+  assert.ok(retired.every((e) => /^(?:[a-z]+\.command\.approval|hq\.approvals)\.(?:propose|decide)$/.test(e.bridge_capability_id)));
+  // Even an enrolled Bridge with every command enabled never carries them.
+  const enrolled = capabilityMap({ bridge: { enabled: true, zones: ["z"], tenants: ["t"] }, enabledCommands: R.CAPABILITIES.map((c) => "karryam." + c.id) });
+  assert.ok(enrolled.filter((e) => e.kind === "RETIRED").every((e) => e.exposure_state === "RETIRED"));
+  // The new referral and verification collections are module reads.
+  const collectionIds = (id) => collectionsOf(MODULES.find((m) => m.id === id)).map((c) => c.id);
+  for (const id of ["referral.resources.programmes.list", "referral.resources.campaigns.list", "referral.resources.campaigns.detail", "referral.resources.campaign-leaderboards.list"]) assert.ok(collectionIds("referral").includes(id), id);
+  for (const id of ["verification.resources.provider-cases.list", "verification.resources.provider-case-documents.detail", "verification.resources.provider-case-history.list", "verification.resources.verification-cases.list", "verification.resources.verification-outcomes.list", "verification.resources.verification-outcomes.detail"]) assert.ok(collectionIds("verification").includes(id), id);
   // Source AVAILABLE never becomes executable here without enrollment and enablement.
   assert.ok(map.filter((e) => e.source_state === "AVAILABLE").every((e) => e.exposure_state !== "AVAILABLE"));
   assert.ok(map.filter((e) => e.kind === "SYNC").every((e) => e.karryam_capability_id === null && e.exposure_state === "INTERNAL_SYNC_ONLY"));

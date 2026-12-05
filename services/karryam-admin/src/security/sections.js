@@ -51,10 +51,18 @@ const SECTION_MODULES = Object.freeze({
 
 // Capability-level refinements inside the HQ-operations (governance) module:
 // HQ notification campaigns are Marketing's, so campaign submit/cancel are
-// also granted by the campaigns section. Additive only.
+// also granted by the campaigns section; HQ support chats (lookup,
+// transcript, file link, join, leave, legal hold) are Customer Care's, so
+// they are also granted by the support section. Additive only.
 const CAPABILITY_SECTIONS = Object.freeze({
   "hq.campaigns.submit": Object.freeze(["campaigns"]),
   "hq.campaigns.cancel": Object.freeze(["campaigns"]),
+  "hq.chats.find": Object.freeze(["support"]),
+  "hq.chats.read": Object.freeze(["support"]),
+  "hq.chats.file": Object.freeze(["support"]),
+  "hq.chats.join": Object.freeze(["support"]),
+  "hq.chats.leave": Object.freeze(["support"]),
+  "hq.chats.hold": Object.freeze(["support"]),
 });
 
 // Every staff member holding at least one section may run metadata discovery.

@@ -81,7 +81,9 @@ test("manifest is signed, verifies for product 'karryam' and advertises honest s
   assert.deepEqual(usable.map((c) => c.id).sort(), ["karryam.report.connector_health"]);
   assert.equal(verified.manifest.capabilities.some((c) => c.id.startsWith("karryam.governance.approval.")), false);
   const sourceCommands = verified.manifest.capabilities.filter((c) => c.kind === "COMMAND");
-  assert.equal(sourceCommands.length, 58);
+  // 37 COMMAND + 5 RETRIEVAL; the 22 retired Bridge-local approvals are never advertised.
+  assert.equal(sourceCommands.length, 42);
+  assert.equal(sourceCommands.some((c) => /\.approval\.(?:propose|decide)$|^karryam\.hq\.approvals\.(?:propose|decide)$/.test(c.id)), false);
   assert.ok(sourceCommands.every((c) => c.state === "DISABLED" && c.blockers.length >= 1 && c.request_schema === null));
   assert.ok(sourceCommands.filter((c) => c.risk === "R3" || c.risk === "R4").every((c) => c.requires_independent_approval && c.blockers.some((b) => ["BRIDGE_TRUST_NOT_ENROLLED", "SOURCE_DISABLED", "SOURCE_BLOCKED_DEPENDENCY"].includes(b.code))));
   assert.ok(verified.manifest.capabilities.length <= 256);
@@ -105,8 +107,8 @@ test("capabilities include the pinned bridge contract; bridge is a blocked depen
   const res = await client.getCapabilities();
   assert.equal(res.status, 200);
   const r = res.json.result;
-  assert.equal(r.bridge_contract.capability_matrix.total, 435);
-  assert.deepEqual(r.bridge_contract.capability_matrix.by_state, { READ_ONLY: 370, AVAILABLE: 52, BLOCKED_DEPENDENCY: 7, DISABLED: 6 });
+  assert.equal(r.bridge_contract.capability_matrix.total, 457);
+  assert.deepEqual(r.bridge_contract.capability_matrix.by_state, { READ_ONLY: 389, AVAILABLE: 55, BLOCKED_DEPENDENCY: 7, DISABLED: 6 });
   assert.match(r.bridge_contract.authorization_rule, /never runtime authorization/);
   assert.deepEqual(r.bridge_live, { state: "BLOCKED_DEPENDENCY", reason: "BRIDGE_TRUST_NOT_ENROLLED" });
   assert.equal(r.capabilities.find((c) => c.id === "karryam.bridge.capabilities.read").state, "BLOCKED_DEPENDENCY");

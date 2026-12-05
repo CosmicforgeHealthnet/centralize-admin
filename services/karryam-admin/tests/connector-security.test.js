@@ -265,6 +265,11 @@ test("configuration: client certificate URI/expiry/revocation, command allowlist
   assert.equal(require("../src/config").describeConfig(legacy).role_map, "IGNORED_RETIRED");
   assert.throws(() => F.loadConfig({ ...env, KARRYAM_ADMIN_ENABLED_COMMANDS: "karryam.customer.resources.customers.list" }), reason("KARRYAM_ADMIN_ENABLED_COMMANDS_INVALID"));
   assert.throws(() => F.loadConfig({ ...env, KARRYAM_ADMIN_ENABLED_COMMANDS: "karryam.bridge.operations.submit" }), reason("KARRYAM_ADMIN_ENABLED_COMMANDS_INVALID"), "source-disabled commands cannot be enabled");
+  // Retired Bridge-local approvals (410 approval_moved_to_hq) can never be enabled, and "*" never lists them.
+  for (const id of ["karryam.wallet.command.approval.propose", "karryam.verification.command.approval.decide", "karryam.hq.approvals.decide"]) {
+    assert.throws(() => F.loadConfig({ ...env, KARRYAM_ADMIN_ENABLED_COMMANDS: id }), reason("KARRYAM_ADMIN_ENABLED_COMMANDS_INVALID"), id);
+    assert.equal(all.includes(id), false, id);
+  }
   assert.throws(() => F.loadConfig({ ...F.enabledEnv(m), KARRYAM_ADMIN_ENABLED_COMMANDS: "karryam.customer.review.submit" }), reason("KARRYAM_ADMIN_ENABLED_COMMANDS_REQUIRE_BRIDGE"));
   // Feed: explicit enrolled scopes and an operator-approved consumer principal.
   const feed = { ...env, KARRYAM_BRIDGE_FEED_ENABLED: "true", KARRYAM_BRIDGE_FEED_SCOPES: JSON.stringify([SCOPE]), KARRYAM_BRIDGE_FEED_CONSUMER: "karryam-admin-test", KARRYAM_BRIDGE_FEED_SUBJECT: "svc-karryam-admin", KARRYAM_BRIDGE_FEED_ROLE: "hq.karryam.events", KARRYAM_BRIDGE_FEED_ACR: "workload" };

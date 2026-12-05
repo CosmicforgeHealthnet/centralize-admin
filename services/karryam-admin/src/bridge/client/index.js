@@ -118,6 +118,9 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
     let bytes = Buffer.alloc(0);
     try {
       cap = R.requireCapability(capabilityId);
+      // Retired Bridge-local approval routes (410 approval_moved_to_hq) are
+      // never sent: HQ approvals replace them.
+      if (cap.kind === "RETIRED") throw new R.ContractError("APPROVAL_MOVED_TO_HQ");
       uri = R.buildUri(cap, { query, pathParams, now: nowMs() });
       if (cap.request_body) {
         if (!R.validateBody(cap, body).valid) throw new R.ContractError("REQUEST_BODY_INVALID");
