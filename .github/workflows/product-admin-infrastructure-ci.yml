@@ -54,13 +54,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Infrastructure unit tests (checker, release state machine, evidence, certification tools)
+      - name: Infrastructure unit tests (checker, release state machine, evidence, certification tools, CF Meet Admin bootstrap)
         run: node --test infrastructure/scripts/tests/*.test.mjs
       - name: Shell syntax and lint
         run: |
           set -euo pipefail
-          for f in infrastructure/product-admin/release/pa-staging-ops.sh infrastructure/product-admin/firewall/docker-user-rules.sh; do bash -n "$f"; done
-          shellcheck -S warning infrastructure/product-admin/release/pa-staging-ops.sh infrastructure/product-admin/firewall/docker-user-rules.sh
+          for f in infrastructure/product-admin/release/pa-staging-ops.sh infrastructure/product-admin/firewall/docker-user-rules.sh infrastructure/product-admin/staging/bootstrap-cfmeet-admin.sh; do bash -n "$f"; done
+          shellcheck -S warning infrastructure/product-admin/release/pa-staging-ops.sh infrastructure/product-admin/firewall/docker-user-rules.sh infrastructure/product-admin/staging/bootstrap-cfmeet-admin.sh
       - name: Empty placeholder env files at the real host paths (disposable runner; compose requires them to exist)
         run: |
           sudo install -d /etc/cosmicforge/staging

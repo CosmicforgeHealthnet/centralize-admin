@@ -12,6 +12,7 @@ API image, Mail and source-owned Karryam services are never touched.
 | [`docker-compose.yml`](docker-compose.yml) | Project `cf-product-admin-staging`: PIC, Karryam Admin, Stage A worker, DB-B |
 | [`db-a-roles.sql`](db-a-roles.sql), [`db-b-roles.sql`](db-b-roles.sql) | Operator role templates for DB-A (HQ) and DB-B (Karryam Admin) |
 | [`cfmeet-admin-db-roles.sql`](cfmeet-admin-db-roles.sql), [`cfmeet-admin.env.template`](cfmeet-admin.env.template) | CF Meet Admin database roles and configuration template (see [section 7](#7-cf-meet-admin-cfmeet)) |
+| [`bootstrap-cfmeet-admin.sh`](bootstrap-cfmeet-admin.sh) | One-command, idempotent root bootstrap of the CF Meet Admin host files, PIC registration and `prepare-host` (see [section 7](#one-command-bootstrap)) |
 | `*.env.template` | Sanitized configuration templates (no values) |
 | [`../nginx/internal-deny.conf`](../nginx/internal-deny.conf) | Public-ingress guard to `include` in the API server block |
 | [`../firewall/docker-user-rules.sh`](../firewall/docker-user-rules.sh) | DOCKER-USER host rules (UFW alone does not filter published Docker ports) |
@@ -246,6 +247,107 @@ keys) in `endpoints.json`, and signer `cfmeet-staging-manifest-2026-11` in
 [`../cfmeet-admin-keys.example.json`](../cfmeet-admin-keys.example.json).
 Every CF Meet key is at least 32 random bytes and differs from every Karryam
 and HQ key.
+
+### One-command bootstrap
+
+On the staging VPS the files above, the PIC registration and the CF Meet
+networks are provisioned by one idempotent command, run **once as root** by an
+authorized operator from a checkout of `staging` (coding agents never run it):
+
+```sh
+sudo bash <checkout>/infrastructure/product-admin/staging/bootstrap-cfmeet-admin.sh
+```
+
+Options: `--checkout DIR` (default: the checkout holding the script), `--image
+ghcr.io/cosmicforgehealthnet/cfmeet-admin@sha256:<digest>` (run the Node checks
+in the published image when the host has no Node 22+), `--key-days N` (expiry
+of the new keys and signer, default 365), `--production-denylist LIST`
+(default `admin-server-db-1`) and `--dry-run` (validate and print the plan,
+write nothing).
+
+It needs the CF Meet Bridge enrolment to be complete (the six `bridge-*` files
+in `secrets/cfmeet-admin/`) and CF Meet's leaf
+`/opt/cfmeet-core/admin-bridge/tls/server.crt`. Those are only read. In order:
+
+1. **Checks, read only.** `bridge-enrollment.js verify` on the enrolment files.
+   It derives `CFMEET_BRIDGE_SERVER_FINGERPRINTS` (sha256 of the leaf) and
+   requires the SAN `admin-bridge.cfmeet.internal`, current validity and
+   issuance by `bridge-ca.pem`. It then checks every existing piece for
+   consistency (see "Refuses" below).
+2. **Stage.** Only what is missing is generated, in a root-only temp
+   directory under `/etc/cosmicforge/staging`:
+   - `cfmeet-admin.env` (0600), from the template with the agreed values of
+     [`cfmeet-admin-go-live.md`](../../../docs/product-admin/cfmeet-admin-go-live.md).
+     Every flag is `false`, `CFMEET_ADMIN_ENABLED_COMMANDS` is empty, and the
+     runtime role password is generated;
+   - `cfmeet-admin.migrate.env` (0600), with its own migrator password;
+   - in `secrets/cfmeet-admin/` (dir 0750 root:10003, files 0440):
+     `hq-service-keys.json` (kid `pic-cfmeet-staging-k1`),
+     `delegation-keys.json` (kid `pic-cfmeet-staging-d1`), `manifest-signer.pem`
+     (Ed25519, kid `cfmeet-staging-manifest-2026-11`) and `cursor-key`;
+   - `secrets/cfmeet-admin-db/postgres-password` (dir 0750 root:70, file 0440).
+3. **Validate.** cfmeet-admin's own config loader checks the resulting
+   configuration twice: as staging, and with Bridge and feed enabled the way
+   S3/S4 will enable them. Nothing is written if it refuses.
+4. **Commit.** Each new file is hard-linked into place, which never replaces
+   an existing file. Two PIC files are then edited atomically:
+   `endpoints.json` gains `cfmeet-staging` (`transport: unix`,
+   `socket_path: /run/cosmicforge/cfmeet/cfmeet-admin.sock`, inline service and
+   delegation keys, the same bytes as the two key files above), and
+   `trusted-signers.json` gains `cfmeet-staging-manifest-2026-11`
+   (`public_key_file: /run/secrets/product-integration-core/cfmeet-staging-manifest-signer.pub.pem`,
+   written 0440 root:10002). Existing entries are never changed. A root-only
+   backup goes to `/etc/cosmicforge/staging/bootstrap-backups/<UTC>/<file>.bak-<UTC>`
+   (0440), outside every container mount. `hq-delegation-keys.json` is not
+   touched: it is HQ-wide (API ↔ PIC) and has no per-product entry. The
+   existing enrolment files are never rewritten; only their owner and mode
+   are normalized to root:10003 0440 (`prepare` leaves the CSR 0444, which
+   preflight refuses).
+5. **`prepare-host`.** The script runs `pa-staging-ops.sh prepare-host` with
+   `PA_CM_BRIDGE_MODE=same-host PA_CM_BRIDGE_ADDRESS=10.231.14.2 PA_CM_BRIDGE_PORT=8460`.
+   It uses the installed capability bundle
+   (`/opt/cosmicforge/product-admin-staging/bundle`) when that bundle knows
+   CF Meet, otherwise the checkout's copy, and prints which. This step
+   creates `cf-staging-cfmeet-bridge` (internal, `10.231.14.0/28`) and
+   `cf-staging-cfmeet-admin-db` (internal, `10.231.15.0/28`), plus
+   `run/cfmeet-admin` (10003:10003 0750) and the same-host DOCKER-USER rules.
+   It is exactly what `auto-deploy` runs. The bootstrap does not create the
+   networks itself, so their parameters have one owner. Once
+   `cf-staging-cfmeet-bridge` exists, CF Meet can attach its relay.
+6. **Verify.** It checks every owner and mode the capability checks, plus both
+   networks (`internal=true`, subnet, gateway `.1`). If
+   `bridge-credentials/install.sh` exists in the checkout, it runs it last.
+   Then it prints the next step.
+
+Output is `CREATED` / `KEPT` / `MODE-FIXED` / `UPDATED` per path, plus
+fingerprints and public keys. It never prints a password, key or private key.
+
+**Refuses (exit 1, nothing written)** when:
+
+- an enrolment file is missing;
+- the leaf does not match the CA or name;
+- the HQ key group (`hq-service-keys.json`, `delegation-keys.json`, the
+  `cfmeet-staging` endpoint) or the signer group (`manifest-signer.pem`, the
+  signer entry, its public key file) is only partly present or does not match;
+- only one of the two env files exists;
+- an existing env names a stale leaf or fails the loader;
+- `cf-staging-cfmeet-admin-db-data` or the `cfmeet-admin-db` container
+  already exists without env files or without its password file;
+- a cfmeet endpoint or signer exists under another name.
+
+**Exit 3:** files were written, but `prepare-host` or the final verification
+reported a problem. Fix it and re-run. A re-run keeps every existing file.
+
+After a PASS, PIC's trust store has changed. A running PIC therefore fails
+closed (`TRUST_STORE_CHANGED`) until the next deploy restarts it, so deploy
+right away. Re-run the failed `Product Admin staging operations` push run if
+its commit is still the `staging` head; otherwise push to `staging`.
+`auto-deploy` then creates `cfmeet-admin-db`, the roles (from the two env
+files, via `pa-staging-db-bootstrap.py cfmeet`), backs up, migrates and
+deploys CF Meet Admin disabled.
+Covered in CI by
+[`product-admin-cfmeet-bootstrap.test.mjs`](../../scripts/tests/product-admin-cfmeet-bootstrap.test.mjs)
+(disposable root via `BOOTSTRAP_ROOT`, stubbed Docker and `prepare-host`).
 
 The service starts **disabled** (ready 503) until the operator enables it
 after S1. Stages S0–S7 are the same as for Karryam (design section 9). As

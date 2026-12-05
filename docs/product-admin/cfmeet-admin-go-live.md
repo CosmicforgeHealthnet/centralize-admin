@@ -91,6 +91,24 @@ files, prepare the database roles, `preflight`, `migrate-apply`, `deploy`,
 `CFMEET_ADMIN_ENABLED=false`, `CFMEET_BRIDGE_ENABLED=false` and
 `CFMEET_BRIDGE_FEED_ENABLED=false`.
 
+**One command on the HQ host.** Once the S3 enrolment files are in
+`secrets/cfmeet-admin/` (step 4), the HQ operator provisions everything else
+for CF Meet Admin with one idempotent root command. That covers the env
+files, keys, signer, DB password, PIC endpoint and signer registration, and
+`prepare-host` for `cf-staging-cfmeet-bridge`/`cf-staging-cfmeet-admin-db`:
+
+```sh
+sudo bash <checkout>/infrastructure/product-admin/staging/bootstrap-cfmeet-admin.sh
+```
+
+It writes the agreed values above, with every flag `false` and no commands.
+It never overwrites a file and prints no secret. It refuses inconsistent
+states without writing anything. Details:
+`infrastructure/product-admin/staging/README.md`, "One-command bootstrap".
+Then deploy: re-run the failed push run of `Product Admin staging operations`,
+or push to `staging`. With no repository variables set, the defaults are
+correct: automatic delivery on, CF Meet Admin included, same-host transport.
+
 ### 3. CF Meet dark release (CF Meet; gate G2)
 
 Merge cfmeet #133, then run a coordinated release: bridge database, roles,
