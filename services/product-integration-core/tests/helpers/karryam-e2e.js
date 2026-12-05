@@ -65,6 +65,9 @@ async function startKarryamThroughHq(t, { configOverrides = {}, karryamDeps = ()
   t.after(karryam.close);
 
   const h = await startHarness({
+    // Central Admin API sends the HQ sections of every Karryam call (plan C3);
+    // here: every section with EDIT, what SUPER/EXECUTIVE tiers hold.
+    defaultClaims: (p) => (p.startsWith("/products/karryam/") ? { sections: K.ALL_EDIT } : {}),
     extraEndpoints: { "karryam-test": { product_id: "karryam", environment: "test", transport: "http-loopback", origin: "http://127.0.0.1:" + karryam.port, address: "127.0.0.1", service_auth: { key_id: "pic-k1", key_b64url: m.hqKey.toString("base64url") }, delegation: { kid: "d1", key_b64url: m.delegationKey.toString("base64url") } } },
     extraSigners: { "karryam-test-signer-1": { product_id: "karryam", environment: "test", public_key_pem: m.signer.publicKey.export({ type: "spki", format: "pem" }), not_after: new Date(Date.now() + 86400000).toISOString() } },
   });

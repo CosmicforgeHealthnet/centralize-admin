@@ -3,14 +3,17 @@
 // Sections 10.1.4, 11.3 and 15 acceptance (simulated/CI, not a live Bridge):
 //
 //   authenticated HQ staff -> HQ RBAC/MFA/scope (PIC) -> request-bound
-//   product delegation -> Karryam Admin (capability, risk, certification,
-//   runtime availability, approval) -> pinned Bridge adapter -> disposable
+//   product delegation (HQ sections and HQ approval claims) -> Karryam Admin
+//   (sections, capability, risk, runtime availability, HQ approval) ->
+//   pinned Bridge adapter (hq_approval staff-assertion claim) -> disposable
 //   secure Bridge (mTLS, HMAC v2, Ed25519) -> owner result -> Karryam Admin
 //   durable receipt and readback -> authorized HQ response.
 //
-// Covers an R2 command and an R3 command with an independent approval, the
-// HQ product-level operations switch (independent approver), operation and
-// audit reads by the original requester only, and fail-closed refusals.
+// Covers an R2 command and an R3 command approved in HQ (build plan C2-C5:
+// HQ issues the approval, PIC and Karryam Admin verify it, it is consumed
+// once), the HQ product-level operations switch (independent approver),
+// operation and audit reads by the original requester only, and fail-closed
+// refusals.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -19,8 +22,6 @@ const C = require("../../../packages/admin-contracts");
 const { available } = require("./helpers/harness");
 const { startKarryamThroughHq, SCOPE, ALLOWED } = require("./helpers/karryam-e2e");
 const { pgOperations } = require("../../karryam-admin/src/db/operations");
-const { pgApprovals } = require("../../karryam-admin/src/db/approvals");
-const { pgCertifications } = require("../../karryam-admin/src/db/certifications");
 const { pgAudit } = require("../../karryam-admin/src/audit");
 const { pgNonceStore } = require("../../karryam-admin/src/security/nonce-store");
 const { createGovernanceStore } = require("../../karryam-admin/src/db/governance");
@@ -34,21 +35,21 @@ const skip = (!available() && "PIC_TEST_DATABASE_URL not set (disposable Postgre
 
 const R2 = "karryam.customer.review.submit";
 const R3 = "karryam.hq.exports.create";
-const single = { market: SCOPE.market, organization: SCOPE.organization, zone: SCOPE.zone, tenant: SCOPE.tenant };
 
-test("governed commands through HQ: R2 and approved R3, original identity, independent switches, fail closed", { skip, timeout: 240000 }, async (t) => {
+// HQ sections the requester and the approver hold (customer review is
+// "customers", HQ exports are "platform"), as central-admin-api sends them.
+const SECTIONS = Object.freeze([{ s: "customers", m: "EDIT" }, { s: "platform", m: "EDIT" }]);
+
+test("governed commands through HQ: R2 and HQ-approved R3, original identity, independent switches, fail closed", { skip, timeout: 240000 }, async (t) => {
   const env = await startKarryamThroughHq(t, {
-    configOverrides: { enabledCommands: Object.freeze([R2, R3]), highRiskCertified: Object.freeze([R3]) },
-    karryamDeps: (pool) => ({ audit: pgAudit(pool), operations: pgOperations(pool), approvals: pgApprovals(pool), certifications: pgCertifications(pool), governance: createGovernanceStore(pool), nonceStore: pgNonceStore(pool), dbReady: async () => true }),
+    configOverrides: { enabledCommands: Object.freeze([R2, R3]) },
+    karryamDeps: (pool) => ({ audit: pgAudit(pool), operations: pgOperations(pool), governance: createGovernanceStore(pool), nonceStore: pgNonceStore(pool), dbReady: async () => true }),
   });
   const { h, fake, ka, id } = env;
   const hqRows = (sql, params) => h.pool.query(sql, params).then((r) => r.rows);
   const kaRows = (sql, params) => ka.pool.query(sql, params).then((r) => r.rows);
 
-  // Operator certification of the R3 command (migration identity) and the
-  // Bridge's runtime observation that it is available for the staff role.
-  await ka.owner.query(`INSERT INTO karryam_admin.high_risk_certifications (id, capability_id, risk, contract_revision, source_policy_revision, evidence_ref, certified_by, second_reviewer, valid_from, expires_at)
-    VALUES ($1,$2,'R3',$3,'owner-policy-7','cab/2026-11/exports','rev-a','rev-b', now() - interval '1 hour', now() + interval '30 days')`, [randomUUID(), R3, contractRevision()]);
+  // The Bridge's runtime observation that both commands are available.
   await createGovernanceStore(ka.pool).recordCapabilityDiscovery({ registry: R, contractRevision: contractRevision(), staff: { sub: "staff-ops", role: "hq.karryam.read", market: SCOPE.market, organization: SCOPE.organization },
     discovery: { contract_version: "1.0", openapi_sha256: R.summary().source_artifacts.openapi_sha256, capabilities: [{ id: "hq.exports.create", state: "AVAILABLE" }, { id: "customer.review.submit", state: "AVAILABLE" }] } });
 
@@ -73,7 +74,13 @@ test("governed commands through HQ: R2 and approved R3, original identity, indep
   };
   fake.state.handlers["hq.exports.create"] = () => ({ result: { export_id: randomUUID(), row_count: 12, download_token: "Z".repeat(43), expires_at: new Date(Date.now() + 600000).toISOString(), plaintext_sha256: "d".repeat(64) } });
   const sent = (cap) => fake.state.requests.filter((r) => r.capability === cap);
-  const submit = (who, cmd, opts) => h.call(who, "POST", "/products/karryam/operations", cmd, opts);
+  // central-admin-api sends the staff member's HQ sections on every call to a
+  // governed product; an HQ approval travels only with the approved command.
+  const submit = (who, cmd, opts = {}) => h.call(who, "POST", "/products/karryam/operations", cmd, { ...opts, claims: { sections: SECTIONS, ...(opts.claims || {}) } });
+  const nowS = () => Math.floor(h.now() / 1000);
+  // What central-admin-api's product action request execution signs once an
+  // independent HQ leader approved the exact command (plan C2/C3).
+  const hqApproval = (cmd, overrides = {}) => ({ id: randomUUID(), requester: "staff-ops", approver: "staff-ops-2", approved_at: nowS() - 30, expires_at: nowS() - 30 + 86400, command_digest: C.digestOf(cmd), section: "platform", ...overrides });
 
   await t.test("operations stay off until an independent approver switches them on", async () => {
     const off = await submit("staff-ops", reviewCommand());
@@ -116,33 +123,51 @@ test("governed commands through HQ: R2 and approved R3, original identity, indep
     assert.equal((await h.call("staff-ops-2", "GET", "/products/karryam/operations/" + r2.command_id + "/audit")).status, 404);
   });
 
-  await t.test("R3 through HQ: independent approval bound to the exact intent, then a single execution", async () => {
+  await t.test("R3 through HQ: refused without an HQ approval, executed once with it, never reused", async () => {
     const cmd = { command_id: randomUUID(), idempotency_key: "idem-" + randomUUID(), capability_id: R3, target: { type: "export", id: "export-request", expected_version: 3 },
-      params: { body: { approval_id: "5f0a1c2e-3d4b-4a5c-8d6e-7f8091a2b3c4", row_limit: 200 } }, reason_code: "REGULATOR_REQUEST", case_reference: "case-77", scope: ALLOWED };
-    const intent = C.digestOf({ capability: R3, target: cmd.target, body: cmd.params.body, scope: single, staff: "staff-ops" });
-    const local = (who, capability_id, params) => submit(who, { command_id: randomUUID(), idempotency_key: "idem-" + randomUUID(), capability_id, target: { type: "approval", id: "approval", expected_version: null }, params, reason_code: "HIGH_RISK_CHANGE", case_reference: null, scope: ALLOWED });
-    // Without approval: refused, nothing sent.
+      params: { body: { approval_id: "", row_limit: 200 } }, reason_code: "REGULATOR_REQUEST", case_reference: "case-77", scope: ALLOWED };
+    // Without an approval: PIC refuses (HQ_APPROVAL_REQUIRED); nothing reaches Karryam Admin or the Bridge.
     const bare = await submit("staff-ops", cmd);
-    assert.equal(bare.json.error.reason, "INDEPENDENT_APPROVAL_REQUIRED");
-    const proposal = await local("staff-ops", "karryam.governance.approval.propose", { capability_id: R3, intent_digest: intent, ttl_seconds: 600, expected_version: 3 });
-    assert.equal(proposal.json.result.approval.status, "PROPOSED", JSON.stringify(proposal.json));
-    const approvalId = proposal.json.result.approval.approval_id;
-    assert.equal((await local("staff-ops", "karryam.governance.approval.decide", { approval_id: approvalId, decision: "APPROVE" })).json.error.reason, "APPROVER_MUST_BE_INDEPENDENT");
-    const approved = await local("staff-ops-2", "karryam.governance.approval.decide", { approval_id: approvalId, decision: "APPROVE" });
-    assert.equal(approved.json.result.approval.status, "APPROVED", JSON.stringify(approved.json));
-    const [stored] = await kaRows(`SELECT status, requested_by, decided_by, source_policy_revision, certification_id IS NOT NULL AS certified FROM karryam_admin.approval_references WHERE id = $1`, [approvalId]);
-    assert.deepEqual(stored, { status: "APPROVED", requested_by: "staff-ops", decided_by: "staff-ops-2", source_policy_revision: "owner-policy-7", certified: true });
-    cmd.params.approval_ref = approvalId;
-    const res = await submit("staff-ops", cmd);
+    assert.equal(bare.status, 403);
+    assert.equal(bare.json.error.reason, "HQ_APPROVAL_REQUIRED");
+    // Approvals that do not fit this staff member and command are refused.
+    assert.equal((await submit("staff-ops", cmd, { claims: { approval: hqApproval(cmd, { requester: "staff-ops-2", approver: "staff-ops-3" }) } })).json.error.reason, "APPROVAL_REQUESTER_MISMATCH");
+    assert.equal((await submit("staff-ops", cmd, { claims: { approval: hqApproval({ ...cmd, case_reference: "case-78" }) } })).json.error.reason, "APPROVAL_DIGEST_MISMATCH");
+    assert.equal((await submit("staff-ops", cmd, { claims: { sections: [{ s: "platform", m: "VIEW" }], approval: hqApproval(cmd) } })).json.error.reason, "APPROVAL_SECTION_NOT_HELD");
+    assert.equal(sent("hq.exports.create").length, 0);
+    const [{ count: none }] = await kaRows(`SELECT count(*)::int AS count FROM karryam_admin.operation_requests WHERE id = $1`, [cmd.command_id]);
+    assert.equal(none, 0, "no intent recorded for refused commands");
+
+    // HQ issues the approval (an independent leader); the requester executes once.
+    const approval = hqApproval(cmd);
+    const res = await submit("staff-ops", cmd, { claims: { approval } });
+    assert.equal(res.status, 200, JSON.stringify(res.json));
     assert.equal(res.json.result.status, "SUCCEEDED", JSON.stringify(res.json));
     assert.equal(sent("hq.exports.create").length, 1);
-    assert.equal(sent("hq.exports.create")[0].claims.sub, "staff-ops");
+    const dispatched = sent("hq.exports.create")[0];
+    assert.equal(dispatched.claims.sub, "staff-ops");
+    assert.equal(dispatched.claims.hq_approval.approval_id, approval.id, "the HQ approval reaches the Bridge staff assertion");
+    assert.equal(dispatched.claims.hq_approval.requester_ref, "staff-ops");
+    assert.equal(dispatched.claims.hq_approval.approver_ref, "staff-ops-2");
+    assert.equal(dispatched.claims.hq_approval.command_digest, C.digestOf(cmd));
     assert.equal(JSON.stringify(res.json).includes("Z".repeat(43)), false, "single-use download token never returned through HQ");
-    const [consumed] = await kaRows(`SELECT status, consumed_by FROM karryam_admin.approval_references WHERE id = $1`, [approvalId]);
-    assert.deepEqual(consumed, { status: "CONSUMED", consumed_by: cmd.command_id });
-    // The same approval can never authorize a different command.
-    const reuse = { ...cmd, command_id: randomUUID(), idempotency_key: "idem-" + randomUUID() };
-    assert.equal((await submit("staff-ops", reuse)).json.error.reason, "APPROVAL_ALREADY_CONSUMED");
+    const [consumed] = await kaRows(`SELECT operation_id, requester_ref, approver_ref, section, command_digest FROM karryam_admin.hq_approval_consumptions WHERE approval_id = $1`, [approval.id]);
+    assert.deepEqual(consumed, { operation_id: cmd.command_id, requester_ref: "staff-ops", approver_ref: "staff-ops-2", section: "platform", command_digest: C.digestOf(cmd) });
+    const [fwd] = await hqRows(`SELECT outcome, metadata FROM hq_integration.hq_product_admin_security_audit WHERE action = 'operation.submit.forward' ORDER BY id DESC LIMIT 1`);
+    assert.equal(fwd.outcome, "RECORDED");
+    assert.equal(fwd.metadata.command_digest, approval.command_digest);
+
+    // Single use: the same approval never runs again, for this or any other command.
+    const again = await submit("staff-ops", cmd, { claims: { approval } });
+    assert.equal(again.status, 403);
+    assert.equal(again.json.error.reason, "APPROVAL_ALREADY_USED");
+    const other = { ...cmd, command_id: randomUUID(), idempotency_key: "idem-" + randomUUID() };
+    assert.equal((await submit("staff-ops", other, { claims: { approval } })).json.error.reason, "APPROVAL_DIGEST_MISMATCH");
+    assert.equal((await submit("staff-ops", other, { claims: { approval: { ...approval, command_digest: C.digestOf(other) } } })).json.error.reason, "APPROVAL_ALREADY_USED");
+    // The local approval path is gone: an approval_ref in the command is refused by Karryam Admin.
+    const legacy = { ...cmd, command_id: randomUUID(), idempotency_key: "idem-" + randomUUID(), params: { ...cmd.params, approval_ref: randomUUID() } };
+    const refused = await submit("staff-ops", legacy, { claims: { approval: hqApproval(legacy) } });
+    assert.equal(refused.json.error && refused.json.error.reason, "PARAMS_INVALID", JSON.stringify(refused.json));
     assert.equal(sent("hq.exports.create").length, 1);
   });
 

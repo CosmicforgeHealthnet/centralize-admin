@@ -21,7 +21,10 @@ const PLATFORM_ROLES = {
   approver: ["integration.read", "integration.approve", "integration.suspend", "integration.revoke", "integration.subscriptions.manage"],
 };
 
-async function startHarness({ extraEndpoints = {}, extraSigners = {}, migrationsDir, hqGovernedProducts = [] } = {}) {
+// defaultClaims(path) -> extra HQ delegation claims the simulated Central
+// Admin API adds to every call on that path (e.g. the HQ `sections` claim of
+// an HQ-governed product); per-call `claims` override them.
+async function startHarness({ extraEndpoints = {}, extraSigners = {}, migrationsDir, hqGovernedProducts = [], defaultClaims = null } = {}) {
   const database = await db.createDisposableDatabase({ migrationsDir });
   const product = await startSyntheticProductAdmin();
   const endpoints = buildEndpoints({ endpoints: { ...product.endpointConfig(), ...extraEndpoints } }, { environment: "test", allowInsecureLoopback: true });
@@ -54,7 +57,8 @@ async function startHarness({ extraEndpoints = {}, extraSigners = {}, migrations
     const s = typeof who === "string" ? subject(who, { mfa }) : who;
     const payload = body === undefined ? Buffer.alloc(0) : Buffer.from(JSON.stringify(body));
     const fullPath = "/internal/pic/v1" + path;
-    const token = forcedToken || I.signDelegation({ iss: "central-admin-api", aud: "product-integration-core", sub: s.staffId, sid: s.sessionId, auth_time: s.authTime, mfa_at: s.mfaAt, tier: s.tier, ...extraClaims, bnd: I.requestBinding(method, tamper && tamper.path ? "/internal/pic/v1" + tamper.path : fullPath, payload) }, { key: hqKey, kid: "hq-k1", typ: I.TYPES.HQ, now: now() });
+    const claims = { ...(defaultClaims ? defaultClaims(path) : {}), ...extraClaims };
+    const token = forcedToken || I.signDelegation({ iss: "central-admin-api", aud: "product-integration-core", sub: s.staffId, sid: s.sessionId, auth_time: s.authTime, mfa_at: s.mfaAt, tier: s.tier, ...claims, bnd: I.requestBinding(method, tamper && tamper.path ? "/internal/pic/v1" + tamper.path : fullPath, payload) }, { key: hqKey, kid: "hq-k1", typ: I.TYPES.HQ, now: now() });
     return new Promise((resolve, reject) => {
       const headers = { Accept: "application/json" };
       if (!raw) headers["X-CF-HQ-Delegation"] = token;

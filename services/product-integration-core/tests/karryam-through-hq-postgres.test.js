@@ -16,6 +16,9 @@ test("Karryam Admin onboards through the generic registry and remains unavailabl
   const m = K.material();
   const karryam = await K.startApp(K.loadConfig(K.enabledEnv(m)));
   const h = await startHarness({
+    // Central Admin API sends the HQ sections of every Karryam call (plan C3);
+    // here: every section with EDIT, what SUPER/EXECUTIVE tiers hold.
+    defaultClaims: (p) => (p.startsWith("/products/karryam/") ? { sections: K.ALL_EDIT } : {}),
     extraEndpoints: { "karryam-test": { product_id: "karryam", environment: "test", transport: "http-loopback", origin: "http://127.0.0.1:" + karryam.port, address: "127.0.0.1", service_auth: { key_id: "pic-k1", key_b64url: m.hqKey.toString("base64url") }, delegation: { kid: "d1", key_b64url: m.delegationKey.toString("base64url") } } },
     extraSigners: { "karryam-test-signer-1": { product_id: "karryam", environment: "test", public_key_pem: m.signer.publicKey.export({ type: "spki", format: "pem" }), not_after: new Date(Date.now() + 86400000).toISOString() } },
   });
@@ -37,10 +40,11 @@ test("Karryam Admin onboards through the generic registry and remains unavailabl
     assert.equal(contract.status, "VALIDATED");
     const [{ catalog }] = (await h.pool.query("SELECT catalog FROM hq_integration.hq_product_admin_contracts WHERE id = $1", [contract.id])).rows;
     assert.equal(catalog.product_id, "karryam");
-    // Nothing that reaches the source claims to be executable; only the two
-    // local approval-record commands (no source call) are available.
-    assert.deepEqual(catalog.capabilities.filter((c) => c.state === "AVAILABLE").map((c) => c.id).sort(), ["karryam.governance.approval.decide", "karryam.governance.approval.propose", "karryam.governance.approval.revoke"]);
-    assert.ok(catalog.capabilities.filter((c) => c.kind === "COMMAND" && !c.id.startsWith("karryam.governance.")).every((c) => c.state === "DISABLED"));
+    // Nothing claims to be executable before the Bridge certifies it, and
+    // there are no local approval commands any more (approvals come from HQ).
+    assert.deepEqual(catalog.capabilities.filter((c) => c.state === "AVAILABLE").map((c) => c.id), []);
+    assert.ok(!catalog.capabilities.some((c) => c.id.startsWith("karryam.governance.approval.")), "no local approval commands");
+    assert.ok(catalog.capabilities.filter((c) => c.kind === "COMMAND").every((c) => c.state === "DISABLED"));
     assert.ok(catalog.datasets.every((d) => d.readiness === "NOT_CERTIFIED"));
 
     for (const ds of catalog.datasets) {

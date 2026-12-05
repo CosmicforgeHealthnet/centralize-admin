@@ -35,7 +35,7 @@ const JOURNEYS = [
   [6, "Karryam Admin offline"],
   [7, "Headquarters offline"],
   [8, "Two-currency financial reporting"],
-  [9, "Two-person approved source operation"],
+  [9, "Two-person (HQ-approved) source operation"],
   [10, "Unknown command outcome"],
   [11, "Certificate/key revocation during an active session"],
   [12, "Synthetic third Product Admin"],
@@ -534,9 +534,7 @@ const R2 = "karryam.customer.review.submit";
 const R3 = "karryam.hq.exports.create";
 
 async function commandEnv(t, opts = {}) {
-  const env = await startJourneyEnv(t, { enabledCommands: [R2, R3], highRiskCertified: [R3], ...opts });
-  await env.ka.owner.query(`INSERT INTO karryam_admin.high_risk_certifications (id, capability_id, risk, contract_revision, source_policy_revision, evidence_ref, certified_by, second_reviewer, valid_from, expires_at)
-    VALUES ($1,$2,'R3',$3,'owner-policy-7','cab/journeys/exports','rev-a','rev-b', now() - interval '1 hour', now() + interval '30 days')`, [randomUUID(), R3, contractRevision()]);
+  const env = await startJourneyEnv(t, { enabledCommands: [R2, R3], ...opts });
   await env.governance.recordCapabilityDiscovery({ registry: R, contractRevision: contractRevision(), staff: { sub: "staff-ops", role: "hq.karryam.read", market: env.scopes[0].market, organization: env.scopes[0].organization },
     discovery: { contract_version: "1.0", openapi_sha256: R.summary().source_artifacts.openapi_sha256, capabilities: [{ id: "hq.exports.create", state: "AVAILABLE" }, { id: "customer.review.submit", state: "AVAILABLE" }] } });
   for (const staff of ["staff-ops", "staff-ops-2"]) await env.grant(staff, { actions: ["product.view", "operation.submit", "operation.read", "resource.read"], scope: env.productScope });
@@ -568,53 +566,49 @@ journey(9, async (t, a) => {
   fake.state.handlers["hq.exports.create"] = () => ({ result: { export_id: randomUUID(), row_count: 12, download_token: "Z".repeat(43), expires_at: new Date(Date.now() + 600000).toISOString(), plaintext_sha256: "d".repeat(64) } });
   const sent = () => env.bridgeCalls("hq.exports.create");
   const base = () => ({ command_id: randomUUID(), idempotency_key: "idem-" + randomUUID(), capability_id: R3, target: { type: "export", id: "export-request", expected_version: 3 },
-    params: { body: { approval_id: "5f0a1c2e-3d4b-4a5c-8d6e-7f8091a2b3c4", row_limit: 200 } }, reason_code: "REGULATOR_REQUEST", case_reference: "case-77", scope: allowed });
-  const local = (who, capability_id, params, o) => submit(who, { command_id: randomUUID(), idempotency_key: "idem-" + randomUUID(), capability_id, target: { type: "approval", id: "approval", expected_version: null }, params, reason_code: "HIGH_RISK_CHANGE", case_reference: null, scope: allowed }, o);
-  const intent = C.digestOf({ capability: R3, target: base().target, body: base().params.body, scope: s, staff: "staff-ops" });
+    params: { body: { approval_id: "", row_limit: 200 } }, reason_code: "REGULATOR_REQUEST", case_reference: "case-77", scope: allowed });
+  // HQ (Centralized Admin) is the approval authority: an independent HQ
+  // leader approves the exact command, and the requester's execution carries
+  // that approval as a delegation claim bound to the command digest.
+  const nowS = () => Math.floor(h.now() / 1000);
+  const hqApproval = (cmd, overrides = {}) => ({ id: randomUUID(), requester: "staff-ops", approver: "staff-ops-2", approved_at: nowS() - 30, expires_at: nowS() - 30 + 86400, command_digest: C.digestOf(cmd), section: "platform", ...overrides });
+  const withApproval = (who, cmd, approval, o = {}) => submit(who, cmd, { ...o, claims: { approval } });
 
-  a.equal((await submit("staff-ops", base())).json.error.reason, "INDEPENDENT_APPROVAL_REQUIRED", "no execution without an independent approval");
-  a.equal((await submit("staff-ops", base(), { mfa: false })).json.error.reason, "RECENT_MFA_REQUIRED", "requester needs recent strong MFA");
-  const proposal = await local("staff-ops", "karryam.governance.approval.propose", { capability_id: R3, intent_digest: intent, ttl_seconds: 600, expected_version: 3 });
-  a.equal(proposal.json.result.approval.status, "PROPOSED", "requester proposes the exact intent");
-  const approvalId = proposal.json.result.approval.approval_id;
-  a.equal((await local("staff-ops", "karryam.governance.approval.decide", { approval_id: approvalId, decision: "APPROVE" })).json.error.reason, "APPROVER_MUST_BE_INDEPENDENT", "requester cannot approve their own request");
-  a.equal((await local("staff-ops-2", "karryam.governance.approval.decide", { approval_id: approvalId, decision: "APPROVE" }, { mfa: false })).json.error.reason, "RECENT_MFA_REQUIRED", "approver needs recent strong MFA");
-  const approved = await local("staff-ops-2", "karryam.governance.approval.decide", { approval_id: approvalId, decision: "APPROVE" });
-  a.equal(approved.json.result.approval.status, "APPROVED", "independent approver approves");
-  const [stored] = await env.kaq("SELECT status, requested_by, decided_by, intent_digest, source_policy_revision, expected_version FROM karryam_admin.approval_references WHERE id = $1", [approvalId]);
-  a.deepEqual(stored, { status: "APPROVED", requested_by: "staff-ops", decided_by: "staff-ops-2", intent_digest: intent, source_policy_revision: "owner-policy-7", expected_version: "3" }, "approval bound to intent digest, source version and approved source policy");
-
-  const withApproval = (cmd) => { cmd.params.approval_ref = approvalId; return cmd; };
-  const changedIntent = withApproval(base());
-  changedIntent.params.body.row_limit = 5000;
-  a.equal((await submit("staff-ops", changedIntent)).json.error.reason, "APPROVAL_BINDING_MISMATCH", "a different intent cannot use the approval");
-  const changedVersion = withApproval(base());
-  changedVersion.target.expected_version = 4;
-  a.equal((await submit("staff-ops", changedVersion)).json.error.reason, "APPROVAL_BINDING_MISMATCH", "a different source version cannot use the approval");
-  a.equal((await submit("staff-ops-2", withApproval(base()))).json.error.reason, "APPROVAL_BINDING_MISMATCH", "the approver cannot execute the approved action: the intent is bound to the requester (separation of duties)");
-  const outside = withApproval(base());
-  outside.scope = { ...allowed, tenant: ["tenant-b"] };
-  a.equal((await submit("staff-ops", outside)).json.error.reason, "SCOPE_DENIED", "scope binding: other tenant refused");
+  a.equal((await submit("staff-ops", base())).json.error.reason, "HQ_APPROVAL_REQUIRED", "no execution without an HQ approval");
+  const noMfa = base();
+  a.equal((await withApproval("staff-ops", noMfa, hqApproval(noMfa), { mfa: false })).json.error.reason, "RECENT_MFA_REQUIRED", "requester needs recent strong MFA");
+  const changedIntent = base();
+  const approvedIntent = { ...changedIntent, params: { body: { ...changedIntent.params.body, row_limit: 5000 } } };
+  a.equal((await withApproval("staff-ops", changedIntent, hqApproval(approvedIntent))).json.error.reason, "APPROVAL_DIGEST_MISMATCH", "a different intent cannot use the approval");
+  const changedVersion = base();
+  a.equal((await withApproval("staff-ops", changedVersion, hqApproval({ ...changedVersion, target: { ...changedVersion.target, expected_version: 4 } }))).json.error.reason, "APPROVAL_DIGEST_MISMATCH", "a different source version cannot use the approval");
+  const byApprover = base();
+  a.equal((await withApproval("staff-ops-2", byApprover, hqApproval(byApprover))).json.error.reason, "APPROVAL_REQUESTER_MISMATCH", "the approver cannot execute the approved action (separation of duties)");
+  const outside = { ...base(), scope: { ...allowed, tenant: ["tenant-b"] } };
+  a.equal((await withApproval("staff-ops", outside, hqApproval(outside))).json.error.reason, "SCOPE_DENIED", "scope binding: other tenant refused");
   a.equal(sent().length, 0, "no refused attempt reached the owner");
 
-  const cmd = withApproval(base());
-  const res = await submit("staff-ops", cmd);
-  a.equal(res.json.result.status, "SUCCEEDED", "owner executed the approved operation");
+  const cmd = base();
+  const approval = hqApproval(cmd);
+  const res = await withApproval("staff-ops", cmd, approval);
+  a.equal(res.json.result.status, "SUCCEEDED", "owner executed the HQ-approved operation");
   a.equal(sent().length, 1, "exactly one owner dispatch");
   a.equal(sent()[0].claims.sub, "staff-ops", "requester identity reached the owner");
+  a.equal(sent()[0].claims.hq_approval.approval_id, approval.id, "HQ approval reached the owner in the staff assertion");
+  a.equal(sent()[0].claims.hq_approval.approver_ref, "staff-ops-2", "the independent HQ approver is named");
   a.equal(JSON.stringify(res.json).includes("Z".repeat(43)), false, "single-use export token never returned through HQ");
-  const [op] = await env.kaq("SELECT status, staff_ref, dispatch_count, intent_digest, approval_ref FROM karryam_admin.operation_requests WHERE id = $1", [cmd.command_id]);
-  a.deepEqual([op.status, op.staff_ref, op.dispatch_count, op.intent_digest, op.approval_ref], ["SUCCEEDED", "staff-ops", 1, intent, approvalId], "durable receipt with intent and approval");
+  const [op] = await env.kaq("SELECT status, staff_ref, dispatch_count, approval_ref FROM karryam_admin.operation_requests WHERE id = $1", [cmd.command_id]);
+  a.deepEqual([op.status, op.staff_ref, op.dispatch_count, op.approval_ref], ["SUCCEEDED", "staff-ops", 1, approval.id], "durable receipt with the HQ approval");
   const read = await h.call("staff-ops", "GET", "/products/karryam/operations/" + cmd.command_id);
   a.equal(read.json.result.status, "SUCCEEDED", "readback through HQ");
   const audit = await h.call("staff-ops", "GET", "/products/karryam/operations/" + cmd.command_id + "/audit");
   a.deepEqual(audit.json.result.records.map((x) => x.outcome), ["OPERATION_RECORDED", "OPERATION_DISPATCHED", "OPERATION_SUCCEEDED"], "audit history");
   const hqAudit = await env.hq("SELECT metadata FROM hq_integration.hq_product_admin_security_audit WHERE action = 'operation.submit.forward' ORDER BY id");
   a.ok(hqAudit.some((r) => r.metadata.command_digest === C.digestOf(cmd)), "HQ audited the forwarded command digest");
-  const [consumed] = await env.kaq("SELECT status, consumed_by FROM karryam_admin.approval_references WHERE id = $1", [approvalId]);
-  a.deepEqual(consumed, { status: "CONSUMED", consumed_by: cmd.command_id }, "approval consumed by exactly this operation");
+  const [consumed] = await env.kaq("SELECT operation_id, requester_ref, approver_ref FROM karryam_admin.hq_approval_consumptions WHERE approval_id = $1", [approval.id]);
+  a.deepEqual(consumed, { operation_id: cmd.command_id, requester_ref: "staff-ops", approver_ref: "staff-ops-2" }, "approval consumed by exactly this operation");
   const reuse = { ...cmd, command_id: randomUUID(), idempotency_key: "idem-" + randomUUID() };
-  a.equal((await submit("staff-ops", reuse)).json.error.reason, "APPROVAL_ALREADY_CONSUMED", "approval cannot be reused");
+  a.equal((await withApproval("staff-ops", reuse, { ...approval, command_digest: C.digestOf(reuse) })).json.error.reason, "APPROVAL_ALREADY_USED", "approval cannot be reused");
   a.equal(sent().length, 1, "still one dispatch");
 });
 

@@ -29,7 +29,7 @@ const ALL_EDIT = Object.freeze(SECTIONS.map((s) => Object.freeze({ s, m: "EDIT" 
 // reason instead of failing.
 const HQ_CLAIMS = (() => {
   try {
-    identity.signDelegation({ sub: "probe", sections: [], approval: null }, { key: randomBytes(32), kid: "probe", typ: identity.TYPES.PRODUCT });
+    identity.signDelegation({ sub: "probe", sections: [] }, { key: randomBytes(32), kid: "probe", typ: identity.TYPES.PRODUCT });
     return true;
   } catch (err) {
     if (/CLAIM_NOT_ALLOWED/.test(String(err && (err.reason || err.message)))) return false;

@@ -354,13 +354,6 @@ groups:
           severity: warning
         annotations:
           summary: "CF Meet: Authoritative readback of unsettled commands is failing"
-      - alert: KarryamApprovalsExpiring
-        expr: karryam_admin_approvals_expired_unused > 5
-        for: 1h
-        labels:
-          severity: info
-        annotations:
-          summary: "More than 5 approvals expired unused in 24 hours (review the approval workflow)"
       - alert: CfmeetApprovalsExpiring
         expr: cfmeet_admin_approvals_expired_unused > 5
         for: 1h

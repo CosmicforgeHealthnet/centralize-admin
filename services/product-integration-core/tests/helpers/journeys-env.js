@@ -29,9 +29,7 @@ const { createBridgeConsumer } = require("../../../karryam-admin/src/sync/bridge
 const { createBridgeClient } = require("../../../karryam-admin/src/bridge/client");
 const { pgAudit } = require("../../../karryam-admin/src/audit");
 const { pgOperations } = require("../../../karryam-admin/src/db/operations");
-const { pgApprovals } = require("../../../karryam-admin/src/db/approvals");
 const { pgAccessLog } = require("../../../karryam-admin/src/db/access-log");
-const { pgCertifications } = require("../../../karryam-admin/src/db/certifications");
 const { createGovernanceStore } = require("../../../karryam-admin/src/db/governance");
 const { pgNonceStore } = require("../../../karryam-admin/src/security/nonce-store");
 
@@ -125,7 +123,7 @@ async function startJourneyEnv(t, {
   const audit = pgAudit(ka.pool);
   const governance = createGovernanceStore(ka.pool);
   const deps = {
-    audit, operations: pgOperations(ka.pool), approvals: pgApprovals(ka.pool), accessLog: pgAccessLog(ka.pool), certifications: pgCertifications(ka.pool), governance,
+    audit, operations: pgOperations(ka.pool), accessLog: pgAccessLog(ka.pool), governance,
     nonceStore: pgNonceStore(ka.pool), pipeline: store, dbReady: async () => true, bridgeMetrics: {}, logger: () => {},
     bridgeClient: createBridgeClient(bridge, { metrics: {}, ...bridgeClientOptions }),
   };
@@ -155,6 +153,9 @@ async function startJourneyEnv(t, {
 
   const productScope = { market: [MARKET], organization: [ORG], zone: [ZONE], tenant: [...tenants] };
   const h = await startHarness({
+    // Central Admin API sends the HQ sections of every Karryam call (plan C3);
+    // here: every section with EDIT, what SUPER/EXECUTIVE tiers hold.
+    defaultClaims: (p) => (p.startsWith("/products/karryam/") ? { sections: K.ALL_EDIT } : {}),
     extraEndpoints: { "karryam-test": { product_id: "karryam", environment: "test", transport: "http-loopback", origin: "http://127.0.0.1:" + port, address: "127.0.0.1", service_auth: { key_id: "pic-k1", key_b64url: m.hqKey.toString("base64url") }, delegation: { kid: "d1", key_b64url: m.delegationKey.toString("base64url") } } },
     extraSigners: { "karryam-test-signer-1": { product_id: "karryam", environment: "test", public_key_pem: m.signer.publicKey.export({ type: "spki", format: "pem" }), not_after: new Date(Date.now() + 7 * 86400000).toISOString() } },
   });
