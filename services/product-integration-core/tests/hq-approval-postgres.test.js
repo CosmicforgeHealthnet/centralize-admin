@@ -18,6 +18,7 @@ const { startHarness, available } = require("./helpers/harness");
 const skip = !available() && "PIC_TEST_DATABASE_URL not set (disposable PostgreSQL required)";
 const R3 = "synthetic.order.refund";
 const R1 = "synthetic.order.note";
+const PER_ACTION = "synthetic.order.decide"; // R3, but approval decided per params.body.action
 const SCOPE = { market: ["NG"], organization: ["cosmicforge"], tenant: ["tenant-a"] };
 const SECTIONS = [{ s: "finance", m: "EDIT" }, { s: "support", m: "VIEW" }];
 
@@ -27,6 +28,7 @@ function capabilities() {
     { id: "synthetic.metrics.read", version: "1.0.0", kind: "READ", state: "READ_ONLY", risk: "R0", description: "Read approved aggregate metrics", datasets: ["synthetic.daily_activity"], blockers: [], requires_recent_mfa: false, requires_independent_approval: false, request_schema: null },
     { ...base, id: R3, risk: "R3", description: "Refund an order", requires_independent_approval: true },
     { ...base, id: R1, risk: "R1", description: "Note an order", requires_independent_approval: false },
+    { ...base, id: PER_ACTION, risk: "R3", description: "Decide an order case", requires_independent_approval: false, approval_actions: ["APPROVE", "SUSPEND"] },
   ];
 }
 
@@ -109,6 +111,38 @@ test("governed commands: sections required, approval bound, single use, claims p
     const onRead = await h.call("staff-a", "GET", "/products/" + P + "/command-requirements/" + R3, undefined, { claims: { sections: SECTIONS, approval: approval(body) } });
     assert.equal(onRead.status, 400);
     assert.equal(onRead.json.error.reason, "APPROVAL_NOT_ALLOWED_HERE");
+  });
+
+  await t.test("per-action capabilities: the approval follows params.body.action, not the risk", async () => {
+    const req = await h.call("staff-a", "GET", "/products/" + P + "/command-requirements/" + PER_ACTION, undefined, { claims: { sections: SECTIONS } });
+    assert.equal(req.status, 200, JSON.stringify(req.json));
+    assert.equal(req.json.result.approval_mode, "PER_ACTION");
+    assert.deepEqual(req.json.result.approval_actions, ["APPROVE", "SUSPEND"]);
+    assert.equal(req.json.result.hq_approval_required, true, "some actions need one");
+    const r3 = await h.call("staff-a", "GET", "/products/" + P + "/command-requirements/" + R3, undefined, { claims: { sections: SECTIONS } });
+    assert.equal(r3.json.result.approval_mode, "CAPABILITY");
+    assert.equal(r3.json.result.approval_actions, null);
+    const decide = (action) => ({ ...command(PER_ACTION), params: action === undefined ? { body: {} } : { body: { action } } });
+    const before = forwarded.length;
+    const reject = await submit("staff-a", decide("REJECT"), { sections: SECTIONS });
+    assert.equal(reject.status, 200, JSON.stringify(reject.json));
+    assert.equal(forwarded.length, before + 1);
+    assert.ok(!("approval" in forwarded.at(-1).delegation));
+    for (const action of ["APPROVE", "SUSPEND", undefined]) {
+      const res = await submit("staff-a", decide(action), { sections: SECTIONS });
+      assert.equal(res.status, 403, String(action));
+      assert.equal(res.json.error.reason, "HQ_APPROVAL_REQUIRED", String(action));
+    }
+    assert.equal(forwarded.length, before + 1, "refused commands are never forwarded");
+    // A presented approval is still verified and passed through for an action that needs none.
+    const body = decide("REJECT");
+    const a = approval(body);
+    const ok = await submit("staff-a", body, { sections: SECTIONS, approval: a });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    assert.deepEqual(forwarded.at(-1).delegation.approval, a);
+    const approve = decide("APPROVE");
+    const withApproval = await submit("staff-a", approve, { sections: SECTIONS, approval: approval(approve) });
+    assert.equal(withApproval.status, 200, JSON.stringify(withApproval.json));
   });
 
   await t.test("a valid approval runs once and is passed through to the product", async () => {

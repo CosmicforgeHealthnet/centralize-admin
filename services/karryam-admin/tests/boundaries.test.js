@@ -72,6 +72,8 @@ test("pinned KarryGo capability registry, schemas and event adapters regenerate 
   const committed = (file) => fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
   assert.equal(committed(REGISTRY_FILE), serialize(registry), "capability registry drifted: review and re-pin (scripts/pin-bridge-contract.js)");
   assert.equal(committed(SCHEMAS_FILE), serialize(schemas), "Bridge schemas drifted: review and re-pin");
+  const { buildOwnerCommands, OWNER_COMMANDS_FILE } = require("../scripts/pin-bridge-contract");
+  assert.equal(committed(OWNER_COMMANDS_FILE), serialize(buildOwnerCommands(checkout, registry.capabilities)), "owner-command dictionaries drifted (shared/go/admincommand): review and re-pin");
   const adapters = require("../src/bridge/contracts/karrygo-event-adapters.v1.json");
   for (const [rel, sha] of Object.entries(adapters.source_files)) {
     const file = path.join(checkout, rel);
@@ -127,4 +129,33 @@ test("request URIs are built only from the pinned shape with validated values", 
   for (const [query, reason] of bad) assert.throws(() => R.buildUri(cap, { query, pathParams: { [cap.path_params[0].name]: id }, now }), (e) => e.reason === reason, reason);
   for (const value of ["../x", "a/b", "", "%2e%2e"]) assert.throws(() => R.buildUri(cap, { query: base, pathParams: { [cap.path_params[0].name]: value }, now }), (e) => e.reason === "PATH_PARAMETER_INVALID", value);
   assert.throws(() => R.buildUri(cap, { query: base, pathParams: { id, host: "evil" }, now }), (e) => e.reason === "PATH_PARAMETER_NOT_IN_CONTRACT");
+});
+
+test("owner-command dictionary reader: exact RequiresApproval literals, every submit capability bound, nothing guessed", () => {
+  const { parseActions, stripGoComments } = require("../scripts/pin-bridge-contract");
+  const R = require("../src/bridge/contracts/registry");
+  const pinned = require("../src/bridge/contracts/karrygo-owner-commands.v1.json");
+  assert.deepEqual(parseActions(stripGoComments(`
+    "A_ONE": {SubjectKinds: kinds("x"), RequiresApproval: true, Params: map[string]ParamSpec{"p": enum(true, "Y")}}, // note: RequiresApproval: false
+    "B_TWO": {SubjectKinds: kinds("x")},
+    /* "C_GONE": {RequiresApproval: true}, */
+  `)), { A_ONE: { requires_approval: true }, B_TWO: { requires_approval: false } });
+  assert.throws(() => parseActions(`"X": {RequiresApproval: needsIt}`), /OWNER_COMMANDS_APPROVAL_NOT_LITERAL/);
+  assert.throws(() => parseActions(`"X": {RequiresApproval: true, RequiresApproval: false}`), /OWNER_COMMANDS_APPROVAL_NOT_LITERAL/);
+  assert.throws(() => parseActions(`"lower": {}`), /OWNER_COMMANDS_ACTION_INVALID/);
+  assert.throws(() => parseActions(`"X": {}, "X": {}`), /OWNER_COMMANDS_ACTION_DUPLICATE/);
+  assert.throws(() => parseActions(`spread...`), /OWNER_COMMANDS_UNRECOGNISED_ENTRY/);
+  // Every owner submit capability in the pinned registry has its dictionary, and the contract matches the body schema.
+  const submits = R.CAPABILITIES.filter((c) => /^[a-z]+\.command\.submit$/.test(c.id));
+  assert.equal(submits.length, 10);
+  const components = require("../src/bridge/contracts/karrygo-bridge-schemas.v1.json").components.schemas;
+  for (const cap of submits) {
+    const d = pinned.domains[cap.id.split(".")[0]];
+    assert.ok(d && d.submit_capability === cap.id, cap.id);
+    const ref = cap.request_body.$ref.split("/").pop();
+    assert.ok(components[ref].properties.contract_version.enum.includes(d.contract), cap.id);
+    assert.ok(Object.keys(d.actions).length > 0 && Object.keys(d.actions).every((a) => /^[A-Z][A-Z0-9_]{0,63}$/.test(a)), cap.id);
+  }
+  assert.equal(pinned.approval_field, "params.body.action");
+  assert.deepEqual(R.approvalActions("verification.command.submit").filter((a) => ["APPROVE", "REJECT", "REQUEST_MORE_INFO", "SUSPEND"].includes(a)), ["APPROVE", "SUSPEND"]);
 });

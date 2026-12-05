@@ -36,6 +36,8 @@ async function cfmeetDatabase(t) {
   pool.on("error", () => {});
   t.after(async () => {
     await pool.end().catch(() => {});
+    // Same rule as helpers/db.js: shared local clusters never DROP.
+    if (process.env.PIC_TEST_KEEP_DATABASES === "true") { await admin.end(); return; }
     await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`).catch(() => {});
     await admin.query(`DROP ROLE IF EXISTS ${runtime}`).catch(() => {});
     await admin.end();

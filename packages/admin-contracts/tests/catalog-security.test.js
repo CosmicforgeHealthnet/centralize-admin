@@ -97,3 +97,28 @@ test("lookups and catalog digest", () => {
   assert.equal(a, catalogDigest({ ...m, display_name: "Different" }), "display data is not part of the catalog");
   assert.notEqual(a, catalogDigest({ ...m, capabilities: m.capabilities.slice(1) }));
 });
+
+test("per-action approval rule: approval_actions on a COMMAND decides by params.body.action and fails closed", () => {
+  const m = manifest();
+  const [read, cmd] = m.capabilities;
+  const perAction = { ...cmd, requires_independent_approval: false, approval_actions: ["APPROVE", "SUSPEND"] };
+  assert.deepEqual(catalogErrors({ ...m, capabilities: [read, perAction] }), []);
+  assert.ok(has(catalogErrors({ ...m, capabilities: [{ ...read, approval_actions: ["APPROVE"] }, cmd] }), "APPROVAL_ACTIONS_ON_NON_COMMAND:"));
+  assert.ok(has(catalogErrors({ ...m, capabilities: [read, { ...perAction, requires_independent_approval: true }] }), "APPROVAL_ACTIONS_WITH_CAPABILITY_APPROVAL:"));
+  // The published schema accepts the optional list and refuses malformed actions.
+  const validate = C.compile(C.schemas.SCHEMAS["capability.v1"]);
+  assert.equal(validate(perAction).valid, true);
+  assert.equal(validate(cmd).valid, true, "still optional");
+  assert.equal(validate({ ...perAction, approval_actions: ["approve"] }).valid, false);
+  assert.equal(validate({ ...perAction, approval_actions: ["A", "A"] }).valid, false);
+  const command = (action) => ({ params: { body: action === undefined ? {} : { action } } });
+  assert.equal(C.commandApprovalRequired(perAction, command("APPROVE")), true);
+  assert.equal(C.commandApprovalRequired(perAction, command("REJECT")), false, "an unlisted action needs no approval, whatever the risk");
+  assert.equal(C.commandApprovalRequired(perAction, command(undefined)), true, "missing action fails closed");
+  assert.equal(C.commandApprovalRequired(perAction, command(7)), true, "non-string action fails closed");
+  assert.equal(C.commandApprovalRequired(perAction, null), true);
+  // Without approval_actions the capability-level rule applies.
+  assert.equal(C.commandApprovalRequired({ ...cmd, risk: "R3", requires_independent_approval: false }, command("REJECT")), true);
+  assert.equal(C.commandApprovalRequired({ ...cmd, risk: "R2", requires_independent_approval: false }, command("REJECT")), false);
+  assert.equal(C.commandApprovalRequired({ ...cmd, risk: "R1", requires_independent_approval: true }, command("REJECT")), true);
+});

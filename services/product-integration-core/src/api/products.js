@@ -68,11 +68,15 @@ function resourceQueryKeys(isDetail) {
   return isDetail ? C.RESOURCE_QUERY.filter((k) => !LIST_ONLY_QUERY.includes(k)) : C.RESOURCE_QUERY;
 }
 
-// A command needs an HQ approval when the product contract says it needs an
-// independent approval or rates it R3/R4 (build plan C2).
-const HIGH_RISK = Object.freeze(["R3", "R4"]);
-function approvalRequired(capability) {
-  return capability.requires_independent_approval === true || HIGH_RISK.includes(capability.risk);
+// A command needs an HQ approval when the product contract says so (build
+// plan C2). A capability that declares approval_actions decides per
+// product-native action (params.body.action listed, or missing: required);
+// otherwise an independent approval or risk R3/R4 requires one. Without a
+// command (capability-level question) a per-action capability answers true:
+// some of its actions may need one.
+function approvalRequired(capability, command) {
+  if (command === undefined) return Array.isArray(capability.approval_actions) ? capability.approval_actions.length > 0 : C.commandApprovalRequired(capability, null);
+  return C.commandApprovalRequired(capability, command);
 }
 
 // HQ governance claims carried into the product delegation, only when HQ
@@ -367,7 +371,7 @@ function createProducts({ pool, endpoints, environment, trustStore = false, now 
       if (!row.operations_enabled) return refuse(403, "DISABLED", "OPERATIONS_NOT_ENABLED_FOR_PRODUCT");
       if (isGoverned(productId, subject)) {
         if (!Array.isArray(subject.sections)) return refuse(403, "FORBIDDEN", "HQ_SECTIONS_REQUIRED");
-        if (approvalRequired(capability) && !subject.approval) return refuse(403, "FORBIDDEN", "HQ_APPROVAL_REQUIRED");
+        if (approvalRequired(capability, body) && !subject.approval) return refuse(403, "FORBIDDEN", "HQ_APPROVAL_REQUIRED");
       }
       const bytes = Buffer.from(JSON.stringify(body));
       const endpoint = resolveEndpoint(endpoints, row);
@@ -405,6 +409,9 @@ function createProducts({ pool, endpoints, environment, trustStore = false, now 
         capability_id: capability.id, contract_revision: contract.revision, state: capability.state, risk: capability.risk,
         requires_independent_approval: capability.requires_independent_approval === true, requires_recent_mfa: capability.requires_recent_mfa === true,
         hq_approval_required: approvalRequired(capability), hq_governed: isGoverned(productId, subject),
+        // PER_ACTION: the approval rule follows params.body.action (approval_actions).
+        approval_mode: Array.isArray(capability.approval_actions) ? "PER_ACTION" : "CAPABILITY",
+        approval_actions: Array.isArray(capability.approval_actions) ? [...capability.approval_actions] : null,
       } });
     },
 

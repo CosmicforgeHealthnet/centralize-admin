@@ -258,6 +258,24 @@ test("create: EDIT on the section, known section and product, typed command, req
   assert.equal(f.audits.at(-1).action, "PRODUCT_ACTION_REQUEST_CREATED");
 });
 
+test("create: a PER_ACTION product rule decides approval_required from command.params.body.action", async () => {
+  const { approvalRequiredFor } = require("../src/modules/product-action-requests/action-requests.service");
+  const rule = { approval_mode: "PER_ACTION", approval_actions: ["ACTIVATE_CAMPAIGN", "END_CAMPAIGN"], hq_approval_required: true, risk: "R3", contract_revision: 5 };
+  const withAction = (action) => ({ ...command("karryam.referral.command.submit"), params: action === undefined ? { body: {} } : { body: { action } } });
+  assert.equal(approvalRequiredFor(rule, withAction("ACTIVATE_CAMPAIGN")), true);
+  assert.equal(approvalRequiredFor(rule, withAction("PAUSE_CAMPAIGN")), false);
+  assert.equal(approvalRequiredFor(rule, withAction(undefined)), true, "missing action fails closed");
+  assert.equal(approvalRequiredFor({ ...rule, approval_actions: null }, withAction("PAUSE_CAMPAIGN")), true, "malformed rule fails closed");
+  assert.equal(approvalRequiredFor({ hq_approval_required: false }, withAction("ACTIVATE_CAMPAIGN")), false, "capability rule unchanged");
+  assert.equal(approvalRequiredFor({ approval_mode: "CAPABILITY", hq_approval_required: true }, withAction("PAUSE_CAMPAIGN")), true);
+  const f = serviceFixture({ requirement: rule });
+  const marketer = staff("mkt-2", { department: "MARKETING" });
+  const pause = await create(f, marketer, { section: "referral", command: withAction("PAUSE_CAMPAIGN") });
+  assert.equal(pause.approval_required, false);
+  const activate = await create(f, marketer, { section: "referral", command: withAction("ACTIVATE_CAMPAIGN") });
+  assert.equal(activate.approval_required, true);
+});
+
 test("decide: independent leader of an owning department or SUPER/EXECUTIVE tier, EDIT on the section", async () => {
   const f = serviceFixture();
   const requester = staff("req-1", { isTeamLead: true });

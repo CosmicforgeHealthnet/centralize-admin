@@ -80,10 +80,24 @@ function commandExposure(cap, config) {
   return { state: "AVAILABLE", blockers: [] };
 }
 
-// R3/R4 or an owner-declared independent approval: the delegation must
-// carry an HQ approval bound to the exact command.
+// Owner-command submits (<domain>.command.submit) decide per action: an HQ
+// approval is required exactly when the pinned owner dictionary marks
+// params.body.action RequiresApproval (approvalActions). Every other command
+// needs one when it is R3/R4. Either way the delegation must then carry an
+// HQ approval bound to the exact command.
 function requiresApproval(cap) {
+  if (R.ownerDictionary(cap.id)) return false;
   return cap.risk === "R3" || cap.risk === "R4";
+}
+
+// Approval need of one exact command (params.body.action for owner submits).
+// An action outside the owner dictionary is refused before this is asked.
+function commandNeedsApproval(cap, body) {
+  const dictionary = R.ownerDictionary(cap.id);
+  if (!dictionary) return requiresApproval(cap);
+  const action = body && typeof body === "object" ? body.action : undefined;
+  const spec = typeof action === "string" && Object.prototype.hasOwnProperty.call(dictionary.actions, action) ? dictionary.actions[action] : null;
+  return spec ? spec.requires_approval === true : true;
 }
 
 // Closed request schema: the exact Bridge body travels in params.body and is
@@ -115,6 +129,7 @@ function commandCapability(cap, config) {
     datasets: [], blockers: exposure.blockers, requires_recent_mfa: true,
     requires_independent_approval: requiresApproval(cap),
     request_schema: exposure.state === "AVAILABLE" ? COMMAND_REQUEST_SCHEMA : null,
+    ...(R.ownerDictionary(cap.id) ? { approval_actions: R.approvalActions(cap.id) } : {}),
   };
 }
 
@@ -159,4 +174,4 @@ function collectionFor(module, collectionId) {
   return collectionsOf(module).find((c) => c.id === collectionId) || null;
 }
 
-module.exports = { MODULES, MODULE_BY_ID, COMMAND_REQUEST_SCHEMA, collectionsOf, readExposure, commandExposure, requiresApproval, manifestCapabilities, capabilityMap, moduleFor, collectionFor };
+module.exports = { MODULES, MODULE_BY_ID, COMMAND_REQUEST_SCHEMA, collectionsOf, readExposure, commandExposure, requiresApproval, commandNeedsApproval, manifestCapabilities, capabilityMap, moduleFor, collectionFor };

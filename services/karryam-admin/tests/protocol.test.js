@@ -85,7 +85,22 @@ test("manifest is signed, verifies for product 'karryam' and advertises honest s
   assert.equal(sourceCommands.length, 42);
   assert.equal(sourceCommands.some((c) => /\.approval\.(?:propose|decide)$|^karryam\.hq\.approvals\.(?:propose|decide)$/.test(c.id)), false);
   assert.ok(sourceCommands.every((c) => c.state === "DISABLED" && c.blockers.length >= 1 && c.request_schema === null));
-  assert.ok(sourceCommands.filter((c) => c.risk === "R3" || c.risk === "R4").every((c) => c.requires_independent_approval && c.blockers.some((b) => ["BRIDGE_TRUST_NOT_ENROLLED", "SOURCE_DISABLED", "SOURCE_BLOCKED_DEPENDENCY"].includes(b.code))));
+  // R3/R4 commands need an HQ approval; owner-command submits declare it per
+  // action (approval_actions = the pinned RequiresApproval actions) instead.
+  const R = require("../src/bridge/contracts/registry");
+  assert.ok(sourceCommands.filter((c) => c.risk === "R3" || c.risk === "R4").every((c) => (c.requires_independent_approval || Array.isArray(c.approval_actions)) && c.blockers.some((b) => ["BRIDGE_TRUST_NOT_ENROLLED", "SOURCE_DISABLED", "SOURCE_BLOCKED_DEPENDENCY"].includes(b.code))));
+  const perAction = sourceCommands.filter((c) => Array.isArray(c.approval_actions));
+  assert.deepEqual(perAction.map((c) => c.id).sort(), ["customer", "dispatch", "fleet", "hauling", "referral", "support", "taxi", "vendor", "verification", "wallet"].map((d) => "karryam." + d + ".command.submit"));
+  for (const c of perAction) {
+    assert.equal(c.requires_independent_approval, false, c.id);
+    assert.deepEqual(c.approval_actions, R.approvalActions(c.id.slice("karryam.".length)), c.id);
+  }
+  const referral = perAction.find((c) => c.id === "karryam.referral.command.submit").approval_actions;
+  for (const a of ["SCHEDULE_CAMPAIGN", "ACTIVATE_CAMPAIGN", "END_CAMPAIGN", "INCREASE_CAMPAIGN_BUDGET"]) assert.ok(referral.includes(a), a);
+  for (const a of ["CREATE_CAMPAIGN_DRAFT", "UPDATE_CAMPAIGN_DRAFT", "PUBLISH_CAMPAIGN_TERMS", "PAUSE_CAMPAIGN", "RESUME_CAMPAIGN", "CANCEL_CAMPAIGN"]) assert.equal(referral.includes(a), false, a);
+  const verification = perAction.find((c) => c.id === "karryam.verification.command.submit").approval_actions;
+  assert.ok(verification.includes("APPROVE") && verification.includes("SUSPEND"));
+  assert.equal(verification.includes("REJECT") || verification.includes("REQUEST_MORE_INFO"), false);
   assert.ok(verified.manifest.capabilities.length <= 256);
   assert.deepEqual(contracts.catalogErrors(verified.manifest), []);
   assert.ok(verified.manifest.datasets.every((d) => d.readiness === "NOT_CERTIFIED" && d.privacy_class !== "RESTRICTED_PII"));

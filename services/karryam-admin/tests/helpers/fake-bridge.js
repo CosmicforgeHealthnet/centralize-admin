@@ -106,7 +106,10 @@ async function startFakeBridge({ pki, workloadUri, staffPublicKey, hmacKeys, iss
       if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(a.approved_at) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(a.expires_at) || Date.parse(a.expires_at) <= now()) return "HQ_APPROVAL_EXPIRED";
       let parsed = null;
       try { parsed = body.length ? JSON.parse(body.toString("utf8")) : null; } catch { parsed = null; }
-      if (parsed && Object.prototype.hasOwnProperty.call(parsed, "approval_id") && parsed.approval_id !== a.approval_id) return "HQ_APPROVAL_ID_MISMATCH";
+      // Like ownercommandops.Submit: an action that needs no approval carries
+      // approval_id "" and the (verified) claim is ignored; otherwise the
+      // submission's approval_id must be the claim's.
+      if (parsed && Object.prototype.hasOwnProperty.call(parsed, "approval_id") && parsed.approval_id !== "" && parsed.approval_id !== a.approval_id) return "HQ_APPROVAL_ID_MISMATCH";
     }
     if (!claims.roles.some((r) => roles.includes(r))) return "ROLE";
     if (!claims.market_scopes.includes(query.get("market")) || !claims.organization_scopes.includes(query.get("organization"))) return "SCOPE";

@@ -282,8 +282,8 @@ function compareCapabilities(ledger, pinned, proposed) {
     if (!sameSet(cap.datasets, other.datasets)) add("BREAKING", "CAPABILITY_DATASETS_CHANGED", path, scope, ["datasets"]);
     // MFA and independent-approval requirements are authorization rules:
     // any change, tightening or loosening, is breaking.
-    if (cap.requires_recent_mfa !== other.requires_recent_mfa || cap.requires_independent_approval !== other.requires_independent_approval) {
-      add("BREAKING", "CAPABILITY_AUTHORIZATION_CHANGED", path, scope, ["requires_recent_mfa", "requires_independent_approval"]);
+    if (cap.requires_recent_mfa !== other.requires_recent_mfa || cap.requires_independent_approval !== other.requires_independent_approval || !same(cap.approval_actions === undefined ? null : cap.approval_actions, other.approval_actions === undefined ? null : other.approval_actions)) {
+      add("BREAKING", "CAPABILITY_AUTHORIZATION_CHANGED", path, scope, ["requires_recent_mfa", "requires_independent_approval", "approval_actions"]);
     }
     if (cap.version !== other.version || cap.description !== other.description || !same(cap.blockers || [], other.blockers || [])) {
       add("ADDITIVE", "CAPABILITY_METADATA_CHANGED", path, scope, ["version", "description", "blockers"]);
