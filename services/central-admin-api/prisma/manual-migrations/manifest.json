@@ -202,6 +202,11 @@
       "order": 40,
       "file": "20261206_hq_verification_inbox.sql",
       "sha256": "944e569df5a9330a035f01fdec3688327c0e1c568227284cbfaa285ff1aca212"
+    },
+    {
+      "order": 41,
+      "file": "20261206_karryam_referral_campaigns.sql",
+      "sha256": "1c9e7c41e62ff8f2e07489d709719267380e96783250b33a354e5fe298b3c492"
     }
   ]
 }

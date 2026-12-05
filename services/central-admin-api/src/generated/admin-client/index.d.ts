@@ -1008,6 +1008,26 @@ export type HqVerificationCase = $Result.DefaultSelection<Prisma.$HqVerification
  * 
  */
 export type HqVerificationDecision = $Result.DefaultSelection<Prisma.$HqVerificationDecisionPayload>
+/**
+ * Model KarryamReferralCampaign
+ * 
+ */
+export type KarryamReferralCampaign = $Result.DefaultSelection<Prisma.$KarryamReferralCampaignPayload>
+/**
+ * Model KarryamReferralCampaignRevision
+ * 
+ */
+export type KarryamReferralCampaignRevision = $Result.DefaultSelection<Prisma.$KarryamReferralCampaignRevisionPayload>
+/**
+ * Model KarryamReferralCampaignTerms
+ * 
+ */
+export type KarryamReferralCampaignTerms = $Result.DefaultSelection<Prisma.$KarryamReferralCampaignTermsPayload>
+/**
+ * Model KarryamReferralCampaignPush
+ * 
+ */
+export type KarryamReferralCampaignPush = $Result.DefaultSelection<Prisma.$KarryamReferralCampaignPushPayload>
 
 /**
  * Enums
@@ -1158,7 +1178,14 @@ export const AuditAction: {
   VERIFICATION_CASE_DECISION_REQUESTED: 'VERIFICATION_CASE_DECISION_REQUESTED',
   VERIFICATION_CASE_DECISION_SUBMITTED: 'VERIFICATION_CASE_DECISION_SUBMITTED',
   VERIFICATION_CASE_DECISION_FAILED: 'VERIFICATION_CASE_DECISION_FAILED',
-  VERIFICATION_CASE_DECISION_READBACK: 'VERIFICATION_CASE_DECISION_READBACK'
+  VERIFICATION_CASE_DECISION_READBACK: 'VERIFICATION_CASE_DECISION_READBACK',
+  KARRYAM_REFERRAL_CAMPAIGN_CREATED: 'KARRYAM_REFERRAL_CAMPAIGN_CREATED',
+  KARRYAM_REFERRAL_CAMPAIGN_REVISED: 'KARRYAM_REFERRAL_CAMPAIGN_REVISED',
+  KARRYAM_REFERRAL_CAMPAIGN_TERMS_DRAFTED: 'KARRYAM_REFERRAL_CAMPAIGN_TERMS_DRAFTED',
+  KARRYAM_REFERRAL_CAMPAIGN_PUSHED: 'KARRYAM_REFERRAL_CAMPAIGN_PUSHED',
+  KARRYAM_REFERRAL_CAMPAIGN_PUSH_FAILED: 'KARRYAM_REFERRAL_CAMPAIGN_PUSH_FAILED',
+  KARRYAM_REFERRAL_CAMPAIGN_APPROVAL_REQUESTED: 'KARRYAM_REFERRAL_CAMPAIGN_APPROVAL_REQUESTED',
+  KARRYAM_REFERRAL_CAMPAIGN_LIVE_READ: 'KARRYAM_REFERRAL_CAMPAIGN_LIVE_READ'
 };
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction]
@@ -5249,6 +5276,46 @@ export class PrismaClient<
     * ```
     */
   get hqVerificationDecision(): Prisma.HqVerificationDecisionDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.karryamReferralCampaign`: Exposes CRUD operations for the **KarryamReferralCampaign** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more KarryamReferralCampaigns
+    * const karryamReferralCampaigns = await prisma.karryamReferralCampaign.findMany()
+    * ```
+    */
+  get karryamReferralCampaign(): Prisma.KarryamReferralCampaignDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.karryamReferralCampaignRevision`: Exposes CRUD operations for the **KarryamReferralCampaignRevision** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more KarryamReferralCampaignRevisions
+    * const karryamReferralCampaignRevisions = await prisma.karryamReferralCampaignRevision.findMany()
+    * ```
+    */
+  get karryamReferralCampaignRevision(): Prisma.KarryamReferralCampaignRevisionDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.karryamReferralCampaignTerms`: Exposes CRUD operations for the **KarryamReferralCampaignTerms** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more KarryamReferralCampaignTerms
+    * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.findMany()
+    * ```
+    */
+  get karryamReferralCampaignTerms(): Prisma.KarryamReferralCampaignTermsDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.karryamReferralCampaignPush`: Exposes CRUD operations for the **KarryamReferralCampaignPush** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more KarryamReferralCampaignPushes
+    * const karryamReferralCampaignPushes = await prisma.karryamReferralCampaignPush.findMany()
+    * ```
+    */
+  get karryamReferralCampaignPush(): Prisma.KarryamReferralCampaignPushDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -5894,7 +5961,11 @@ export namespace Prisma {
     MailMessageProviderId: 'MailMessageProviderId',
     ProductActionRequest: 'ProductActionRequest',
     HqVerificationCase: 'HqVerificationCase',
-    HqVerificationDecision: 'HqVerificationDecision'
+    HqVerificationDecision: 'HqVerificationDecision',
+    KarryamReferralCampaign: 'KarryamReferralCampaign',
+    KarryamReferralCampaignRevision: 'KarryamReferralCampaignRevision',
+    KarryamReferralCampaignTerms: 'KarryamReferralCampaignTerms',
+    KarryamReferralCampaignPush: 'KarryamReferralCampaignPush'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -5910,7 +5981,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "adminUser" | "marketing_campaigns" | "marketing_campaign_performance" | "marketing_campaign_timeline" | "marketing_campaign_team_members" | "marketing_content_items" | "marketing_content_monthly_performance" | "marketing_notification_events" | "marketing_email_templates" | "marketing_social_accounts" | "marketing_social_posts" | "marketing_social_analytics_snapshots" | "marketing_promotions" | "marketing_banners" | "marketing_analytics_snapshots" | "marketing_ad_platform_connections" | "marketing_ad_insights_raw" | "marketing_performance_snapshots" | "marketing_oauth_states" | "marketing_attributions" | "marketing_funnel_events" | "marketing_identity_links" | "marketing_attribution_decisions" | "marketing_intelligence_settings" | "marketing_intelligence_evaluation_runs" | "marketing_creative_assets" | "marketing_creative_performance_snapshots" | "marketing_creative_score_snapshots" | "marketing_recommendations" | "marketing_alerts" | "marketing_experiments" | "marketing_sync_locks" | "marketingExecutionPlan" | "marketingExecutionPlanItem" | "marketingExecutionApproval" | "marketingExecutionApprovalEvent" | "marketingExecutionRun" | "marketingExecutionJob" | "marketingProviderOperation" | "marketingProviderOperationAttempt" | "marketingExecutionStateSnapshot" | "marketingExecutionValidationIssue" | "marketingExecutionReconciliation" | "marketingExecutionPolicy" | "marketingCreativePublication" | "marketingCreativeMediaValidationEvidence" | "marketingCreativePublicationReviewEvent" | "marketingTargetingDiscovery" | "marketingExecutionAccountLock" | "marketingExecutionDeadLetterReview" | "marketingExecutionPolicyHistory" | "marketingExecutionValidationPacket" | "marketingExecutionDriftAcknowledgment" | "marketingExecutionRetryReview" | "marketingExecutionEmergencyOverride" | "marketingExecutionReconciliationJob" | "marketingExecutionCompensationLink" | "socialAccountConnection" | "socialPublishingIdentity" | "socialOAuthState" | "socialPost" | "socialPostRevision" | "socialPostTarget" | "socialPostApproval" | "socialPublication" | "socialPublicationAttempt" | "socialPublishingJob" | "socialMediaAsset" | "socialPostMedia" | "socialContact" | "socialConversation" | "socialMessage" | "socialTag" | "socialConversationTag" | "socialProviderContent" | "socialComment" | "socialEngagementEvent" | "socialEscalation" | "socialWebhookSubscription" | "socialWebhookEvent" | "socialIdentityMetricSnapshot" | "socialProviderContentMetricSnapshot" | "socialIdentitySyncState" | "socialActionJob" | "socialActionAttempt" | "socialInternalNote" | "socialSavedReply" | "socialOperationsSetting" | "adminManualMigrationLedger" | "adminSession" | "adminSessionRefreshToken" | "adminMfaEnrollment" | "adminMfaRecoveryCode" | "adminMfaChallenge" | "adminAuthEvent" | "refreshToken" | "auditLog" | "adminSectionGrant" | "adminSocialLink" | "adminEducation" | "adminDocument" | "adminPerformanceNote" | "adminReport" | "team" | "teamMember" | "project" | "projectMember" | "task" | "attendanceLog" | "leaveRequest" | "leaveBalance" | "notification" | "payrollRecord" | "payslip" | "deduction" | "receipt" | "invoice" | "jobVacancy" | "jobApplicant" | "jobApplicantAttachment" | "event" | "mailOrganization" | "mailDomain" | "mailMailbox" | "mailAddress" | "mailMembership" | "mailSenderGrant" | "mailProvisionRequest" | "mailThread" | "mailMessage" | "mailMessageRecipient" | "mailUserThreadState" | "mailDraft" | "mailLabel" | "mailThreadLabel" | "mailRule" | "mailAttachment" | "mailInternalNote" | "mailOutboxJob" | "mailWebhookEvent" | "mailDeliveryEvent" | "mailAuditEvent" | "mailRetentionPolicy" | "mailLegalHold" | "mailStepUpVerification" | "mailBreakGlassRequest" | "marketingContact" | "marketingConsent" | "marketingSuppression" | "marketingAudience" | "marketingAudienceContact" | "marketingSegment" | "marketingEmailTemplate" | "marketingTemplateVersion" | "marketingEmailCampaign" | "marketingCampaignSnapshot" | "marketingCampaignApproval" | "marketingBrandSettings" | "marketingCampaignApprovedContact" | "marketingBroadcastDispatch" | "marketingBroadcastRecipient" | "marketingAutomation" | "marketingAutomationVersion" | "marketingAutomationEnrollment" | "marketingAutomationStepRun" | "marketingTriggerEvent" | "mailProductIntegration" | "mailProductSenderAuthorization" | "mailProductIntegrationEvent" | "mailProductDeliveryEvent" | "mailRetentionRun" | "mailUsageDaily" | "mailQuotaLimit" | "mailOpsAlert" | "mailRolloutCohort" | "mailRolloutCohortMember" | "mailRolloutRule" | "mailEmergencyStop" | "accountSetupToken" | "mailMessageSearchIndex" | "mailMessageArchive" | "mailForwardingRule" | "mailRateLimitBucket" | "marketingCampaignReply" | "mailUserPreference" | "marketingTemplatePolicy" | "marketingTemplateVersionPolicy" | "marketingContactProviderState" | "marketingProviderResubscription" | "mailProviderPricing" | "mailProviderQuotaObservation" | "marketingDispatchCost" | "marketingAutomationReplay" | "mailStorageDeletion" | "mailQuarantineDecision" | "mailMessageProviderId" | "productActionRequest" | "hqVerificationCase" | "hqVerificationDecision"
+      modelProps: "adminUser" | "marketing_campaigns" | "marketing_campaign_performance" | "marketing_campaign_timeline" | "marketing_campaign_team_members" | "marketing_content_items" | "marketing_content_monthly_performance" | "marketing_notification_events" | "marketing_email_templates" | "marketing_social_accounts" | "marketing_social_posts" | "marketing_social_analytics_snapshots" | "marketing_promotions" | "marketing_banners" | "marketing_analytics_snapshots" | "marketing_ad_platform_connections" | "marketing_ad_insights_raw" | "marketing_performance_snapshots" | "marketing_oauth_states" | "marketing_attributions" | "marketing_funnel_events" | "marketing_identity_links" | "marketing_attribution_decisions" | "marketing_intelligence_settings" | "marketing_intelligence_evaluation_runs" | "marketing_creative_assets" | "marketing_creative_performance_snapshots" | "marketing_creative_score_snapshots" | "marketing_recommendations" | "marketing_alerts" | "marketing_experiments" | "marketing_sync_locks" | "marketingExecutionPlan" | "marketingExecutionPlanItem" | "marketingExecutionApproval" | "marketingExecutionApprovalEvent" | "marketingExecutionRun" | "marketingExecutionJob" | "marketingProviderOperation" | "marketingProviderOperationAttempt" | "marketingExecutionStateSnapshot" | "marketingExecutionValidationIssue" | "marketingExecutionReconciliation" | "marketingExecutionPolicy" | "marketingCreativePublication" | "marketingCreativeMediaValidationEvidence" | "marketingCreativePublicationReviewEvent" | "marketingTargetingDiscovery" | "marketingExecutionAccountLock" | "marketingExecutionDeadLetterReview" | "marketingExecutionPolicyHistory" | "marketingExecutionValidationPacket" | "marketingExecutionDriftAcknowledgment" | "marketingExecutionRetryReview" | "marketingExecutionEmergencyOverride" | "marketingExecutionReconciliationJob" | "marketingExecutionCompensationLink" | "socialAccountConnection" | "socialPublishingIdentity" | "socialOAuthState" | "socialPost" | "socialPostRevision" | "socialPostTarget" | "socialPostApproval" | "socialPublication" | "socialPublicationAttempt" | "socialPublishingJob" | "socialMediaAsset" | "socialPostMedia" | "socialContact" | "socialConversation" | "socialMessage" | "socialTag" | "socialConversationTag" | "socialProviderContent" | "socialComment" | "socialEngagementEvent" | "socialEscalation" | "socialWebhookSubscription" | "socialWebhookEvent" | "socialIdentityMetricSnapshot" | "socialProviderContentMetricSnapshot" | "socialIdentitySyncState" | "socialActionJob" | "socialActionAttempt" | "socialInternalNote" | "socialSavedReply" | "socialOperationsSetting" | "adminManualMigrationLedger" | "adminSession" | "adminSessionRefreshToken" | "adminMfaEnrollment" | "adminMfaRecoveryCode" | "adminMfaChallenge" | "adminAuthEvent" | "refreshToken" | "auditLog" | "adminSectionGrant" | "adminSocialLink" | "adminEducation" | "adminDocument" | "adminPerformanceNote" | "adminReport" | "team" | "teamMember" | "project" | "projectMember" | "task" | "attendanceLog" | "leaveRequest" | "leaveBalance" | "notification" | "payrollRecord" | "payslip" | "deduction" | "receipt" | "invoice" | "jobVacancy" | "jobApplicant" | "jobApplicantAttachment" | "event" | "mailOrganization" | "mailDomain" | "mailMailbox" | "mailAddress" | "mailMembership" | "mailSenderGrant" | "mailProvisionRequest" | "mailThread" | "mailMessage" | "mailMessageRecipient" | "mailUserThreadState" | "mailDraft" | "mailLabel" | "mailThreadLabel" | "mailRule" | "mailAttachment" | "mailInternalNote" | "mailOutboxJob" | "mailWebhookEvent" | "mailDeliveryEvent" | "mailAuditEvent" | "mailRetentionPolicy" | "mailLegalHold" | "mailStepUpVerification" | "mailBreakGlassRequest" | "marketingContact" | "marketingConsent" | "marketingSuppression" | "marketingAudience" | "marketingAudienceContact" | "marketingSegment" | "marketingEmailTemplate" | "marketingTemplateVersion" | "marketingEmailCampaign" | "marketingCampaignSnapshot" | "marketingCampaignApproval" | "marketingBrandSettings" | "marketingCampaignApprovedContact" | "marketingBroadcastDispatch" | "marketingBroadcastRecipient" | "marketingAutomation" | "marketingAutomationVersion" | "marketingAutomationEnrollment" | "marketingAutomationStepRun" | "marketingTriggerEvent" | "mailProductIntegration" | "mailProductSenderAuthorization" | "mailProductIntegrationEvent" | "mailProductDeliveryEvent" | "mailRetentionRun" | "mailUsageDaily" | "mailQuotaLimit" | "mailOpsAlert" | "mailRolloutCohort" | "mailRolloutCohortMember" | "mailRolloutRule" | "mailEmergencyStop" | "accountSetupToken" | "mailMessageSearchIndex" | "mailMessageArchive" | "mailForwardingRule" | "mailRateLimitBucket" | "marketingCampaignReply" | "mailUserPreference" | "marketingTemplatePolicy" | "marketingTemplateVersionPolicy" | "marketingContactProviderState" | "marketingProviderResubscription" | "mailProviderPricing" | "mailProviderQuotaObservation" | "marketingDispatchCost" | "marketingAutomationReplay" | "mailStorageDeletion" | "mailQuarantineDecision" | "mailMessageProviderId" | "productActionRequest" | "hqVerificationCase" | "hqVerificationDecision" | "karryamReferralCampaign" | "karryamReferralCampaignRevision" | "karryamReferralCampaignTerms" | "karryamReferralCampaignPush"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -20640,6 +20711,302 @@ export namespace Prisma {
           }
         }
       }
+      KarryamReferralCampaign: {
+        payload: Prisma.$KarryamReferralCampaignPayload<ExtArgs>
+        fields: Prisma.KarryamReferralCampaignFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.KarryamReferralCampaignFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.KarryamReferralCampaignFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPayload>
+          }
+          findFirst: {
+            args: Prisma.KarryamReferralCampaignFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.KarryamReferralCampaignFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPayload>
+          }
+          findMany: {
+            args: Prisma.KarryamReferralCampaignFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPayload>[]
+          }
+          create: {
+            args: Prisma.KarryamReferralCampaignCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPayload>
+          }
+          createMany: {
+            args: Prisma.KarryamReferralCampaignCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.KarryamReferralCampaignCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPayload>[]
+          }
+          delete: {
+            args: Prisma.KarryamReferralCampaignDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPayload>
+          }
+          update: {
+            args: Prisma.KarryamReferralCampaignUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPayload>
+          }
+          deleteMany: {
+            args: Prisma.KarryamReferralCampaignDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.KarryamReferralCampaignUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.KarryamReferralCampaignUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPayload>[]
+          }
+          upsert: {
+            args: Prisma.KarryamReferralCampaignUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPayload>
+          }
+          aggregate: {
+            args: Prisma.KarryamReferralCampaignAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateKarryamReferralCampaign>
+          }
+          groupBy: {
+            args: Prisma.KarryamReferralCampaignGroupByArgs<ExtArgs>
+            result: $Utils.Optional<KarryamReferralCampaignGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.KarryamReferralCampaignCountArgs<ExtArgs>
+            result: $Utils.Optional<KarryamReferralCampaignCountAggregateOutputType> | number
+          }
+        }
+      }
+      KarryamReferralCampaignRevision: {
+        payload: Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>
+        fields: Prisma.KarryamReferralCampaignRevisionFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.KarryamReferralCampaignRevisionFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignRevisionPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.KarryamReferralCampaignRevisionFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignRevisionPayload>
+          }
+          findFirst: {
+            args: Prisma.KarryamReferralCampaignRevisionFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignRevisionPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.KarryamReferralCampaignRevisionFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignRevisionPayload>
+          }
+          findMany: {
+            args: Prisma.KarryamReferralCampaignRevisionFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignRevisionPayload>[]
+          }
+          create: {
+            args: Prisma.KarryamReferralCampaignRevisionCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignRevisionPayload>
+          }
+          createMany: {
+            args: Prisma.KarryamReferralCampaignRevisionCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.KarryamReferralCampaignRevisionCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignRevisionPayload>[]
+          }
+          delete: {
+            args: Prisma.KarryamReferralCampaignRevisionDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignRevisionPayload>
+          }
+          update: {
+            args: Prisma.KarryamReferralCampaignRevisionUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignRevisionPayload>
+          }
+          deleteMany: {
+            args: Prisma.KarryamReferralCampaignRevisionDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.KarryamReferralCampaignRevisionUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.KarryamReferralCampaignRevisionUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignRevisionPayload>[]
+          }
+          upsert: {
+            args: Prisma.KarryamReferralCampaignRevisionUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignRevisionPayload>
+          }
+          aggregate: {
+            args: Prisma.KarryamReferralCampaignRevisionAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateKarryamReferralCampaignRevision>
+          }
+          groupBy: {
+            args: Prisma.KarryamReferralCampaignRevisionGroupByArgs<ExtArgs>
+            result: $Utils.Optional<KarryamReferralCampaignRevisionGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.KarryamReferralCampaignRevisionCountArgs<ExtArgs>
+            result: $Utils.Optional<KarryamReferralCampaignRevisionCountAggregateOutputType> | number
+          }
+        }
+      }
+      KarryamReferralCampaignTerms: {
+        payload: Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>
+        fields: Prisma.KarryamReferralCampaignTermsFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.KarryamReferralCampaignTermsFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignTermsPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.KarryamReferralCampaignTermsFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignTermsPayload>
+          }
+          findFirst: {
+            args: Prisma.KarryamReferralCampaignTermsFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignTermsPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.KarryamReferralCampaignTermsFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignTermsPayload>
+          }
+          findMany: {
+            args: Prisma.KarryamReferralCampaignTermsFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignTermsPayload>[]
+          }
+          create: {
+            args: Prisma.KarryamReferralCampaignTermsCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignTermsPayload>
+          }
+          createMany: {
+            args: Prisma.KarryamReferralCampaignTermsCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.KarryamReferralCampaignTermsCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignTermsPayload>[]
+          }
+          delete: {
+            args: Prisma.KarryamReferralCampaignTermsDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignTermsPayload>
+          }
+          update: {
+            args: Prisma.KarryamReferralCampaignTermsUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignTermsPayload>
+          }
+          deleteMany: {
+            args: Prisma.KarryamReferralCampaignTermsDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.KarryamReferralCampaignTermsUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.KarryamReferralCampaignTermsUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignTermsPayload>[]
+          }
+          upsert: {
+            args: Prisma.KarryamReferralCampaignTermsUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignTermsPayload>
+          }
+          aggregate: {
+            args: Prisma.KarryamReferralCampaignTermsAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateKarryamReferralCampaignTerms>
+          }
+          groupBy: {
+            args: Prisma.KarryamReferralCampaignTermsGroupByArgs<ExtArgs>
+            result: $Utils.Optional<KarryamReferralCampaignTermsGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.KarryamReferralCampaignTermsCountArgs<ExtArgs>
+            result: $Utils.Optional<KarryamReferralCampaignTermsCountAggregateOutputType> | number
+          }
+        }
+      }
+      KarryamReferralCampaignPush: {
+        payload: Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>
+        fields: Prisma.KarryamReferralCampaignPushFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.KarryamReferralCampaignPushFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPushPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.KarryamReferralCampaignPushFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPushPayload>
+          }
+          findFirst: {
+            args: Prisma.KarryamReferralCampaignPushFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPushPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.KarryamReferralCampaignPushFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPushPayload>
+          }
+          findMany: {
+            args: Prisma.KarryamReferralCampaignPushFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPushPayload>[]
+          }
+          create: {
+            args: Prisma.KarryamReferralCampaignPushCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPushPayload>
+          }
+          createMany: {
+            args: Prisma.KarryamReferralCampaignPushCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.KarryamReferralCampaignPushCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPushPayload>[]
+          }
+          delete: {
+            args: Prisma.KarryamReferralCampaignPushDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPushPayload>
+          }
+          update: {
+            args: Prisma.KarryamReferralCampaignPushUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPushPayload>
+          }
+          deleteMany: {
+            args: Prisma.KarryamReferralCampaignPushDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.KarryamReferralCampaignPushUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.KarryamReferralCampaignPushUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPushPayload>[]
+          }
+          upsert: {
+            args: Prisma.KarryamReferralCampaignPushUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$KarryamReferralCampaignPushPayload>
+          }
+          aggregate: {
+            args: Prisma.KarryamReferralCampaignPushAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateKarryamReferralCampaignPush>
+          }
+          groupBy: {
+            args: Prisma.KarryamReferralCampaignPushGroupByArgs<ExtArgs>
+            result: $Utils.Optional<KarryamReferralCampaignPushGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.KarryamReferralCampaignPushCountArgs<ExtArgs>
+            result: $Utils.Optional<KarryamReferralCampaignPushCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -20962,6 +21329,10 @@ export namespace Prisma {
     productActionRequest?: ProductActionRequestOmit
     hqVerificationCase?: HqVerificationCaseOmit
     hqVerificationDecision?: HqVerificationDecisionOmit
+    karryamReferralCampaign?: KarryamReferralCampaignOmit
+    karryamReferralCampaignRevision?: KarryamReferralCampaignRevisionOmit
+    karryamReferralCampaignTerms?: KarryamReferralCampaignTermsOmit
+    karryamReferralCampaignPush?: KarryamReferralCampaignPushOmit
   }
 
   /* Types for Logging */
@@ -24826,6 +25197,55 @@ export namespace Prisma {
    */
   export type HqVerificationCaseCountOutputTypeCountDecisionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: HqVerificationDecisionWhereInput
+  }
+
+
+  /**
+   * Count Type KarryamReferralCampaignCountOutputType
+   */
+
+  export type KarryamReferralCampaignCountOutputType = {
+    revisions: number
+    terms: number
+    pushes: number
+  }
+
+  export type KarryamReferralCampaignCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    revisions?: boolean | KarryamReferralCampaignCountOutputTypeCountRevisionsArgs
+    terms?: boolean | KarryamReferralCampaignCountOutputTypeCountTermsArgs
+    pushes?: boolean | KarryamReferralCampaignCountOutputTypeCountPushesArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * KarryamReferralCampaignCountOutputType without action
+   */
+  export type KarryamReferralCampaignCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignCountOutputType
+     */
+    select?: KarryamReferralCampaignCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * KarryamReferralCampaignCountOutputType without action
+   */
+  export type KarryamReferralCampaignCountOutputTypeCountRevisionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: KarryamReferralCampaignRevisionWhereInput
+  }
+
+  /**
+   * KarryamReferralCampaignCountOutputType without action
+   */
+  export type KarryamReferralCampaignCountOutputTypeCountTermsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: KarryamReferralCampaignTermsWhereInput
+  }
+
+  /**
+   * KarryamReferralCampaignCountOutputType without action
+   */
+  export type KarryamReferralCampaignCountOutputTypeCountPushesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: KarryamReferralCampaignPushWhereInput
   }
 
 
@@ -268575,6 +268995,4747 @@ export namespace Prisma {
 
 
   /**
+   * Model KarryamReferralCampaign
+   */
+
+  export type AggregateKarryamReferralCampaign = {
+    _count: KarryamReferralCampaignCountAggregateOutputType | null
+    _avg: KarryamReferralCampaignAvgAggregateOutputType | null
+    _sum: KarryamReferralCampaignSumAggregateOutputType | null
+    _min: KarryamReferralCampaignMinAggregateOutputType | null
+    _max: KarryamReferralCampaignMaxAggregateOutputType | null
+  }
+
+  export type KarryamReferralCampaignAvgAggregateOutputType = {
+    currentRevision: number | null
+    currentTermsRevision: number | null
+  }
+
+  export type KarryamReferralCampaignSumAggregateOutputType = {
+    currentRevision: number | null
+    currentTermsRevision: number | null
+  }
+
+  export type KarryamReferralCampaignMinAggregateOutputType = {
+    id: string | null
+    code: string | null
+    currentRevision: number | null
+    currentTermsRevision: number | null
+    createdBy: string | null
+    updatedBy: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type KarryamReferralCampaignMaxAggregateOutputType = {
+    id: string | null
+    code: string | null
+    currentRevision: number | null
+    currentTermsRevision: number | null
+    createdBy: string | null
+    updatedBy: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type KarryamReferralCampaignCountAggregateOutputType = {
+    id: number
+    code: number
+    currentRevision: number
+    currentTermsRevision: number
+    createdBy: number
+    updatedBy: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type KarryamReferralCampaignAvgAggregateInputType = {
+    currentRevision?: true
+    currentTermsRevision?: true
+  }
+
+  export type KarryamReferralCampaignSumAggregateInputType = {
+    currentRevision?: true
+    currentTermsRevision?: true
+  }
+
+  export type KarryamReferralCampaignMinAggregateInputType = {
+    id?: true
+    code?: true
+    currentRevision?: true
+    currentTermsRevision?: true
+    createdBy?: true
+    updatedBy?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type KarryamReferralCampaignMaxAggregateInputType = {
+    id?: true
+    code?: true
+    currentRevision?: true
+    currentTermsRevision?: true
+    createdBy?: true
+    updatedBy?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type KarryamReferralCampaignCountAggregateInputType = {
+    id?: true
+    code?: true
+    currentRevision?: true
+    currentTermsRevision?: true
+    createdBy?: true
+    updatedBy?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type KarryamReferralCampaignAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which KarryamReferralCampaign to aggregate.
+     */
+    where?: KarryamReferralCampaignWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaigns to fetch.
+     */
+    orderBy?: KarryamReferralCampaignOrderByWithRelationInput | KarryamReferralCampaignOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: KarryamReferralCampaignWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaigns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaigns.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned KarryamReferralCampaigns
+    **/
+    _count?: true | KarryamReferralCampaignCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: KarryamReferralCampaignAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: KarryamReferralCampaignSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: KarryamReferralCampaignMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: KarryamReferralCampaignMaxAggregateInputType
+  }
+
+  export type GetKarryamReferralCampaignAggregateType<T extends KarryamReferralCampaignAggregateArgs> = {
+        [P in keyof T & keyof AggregateKarryamReferralCampaign]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateKarryamReferralCampaign[P]>
+      : GetScalarType<T[P], AggregateKarryamReferralCampaign[P]>
+  }
+
+
+
+
+  export type KarryamReferralCampaignGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: KarryamReferralCampaignWhereInput
+    orderBy?: KarryamReferralCampaignOrderByWithAggregationInput | KarryamReferralCampaignOrderByWithAggregationInput[]
+    by: KarryamReferralCampaignScalarFieldEnum[] | KarryamReferralCampaignScalarFieldEnum
+    having?: KarryamReferralCampaignScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: KarryamReferralCampaignCountAggregateInputType | true
+    _avg?: KarryamReferralCampaignAvgAggregateInputType
+    _sum?: KarryamReferralCampaignSumAggregateInputType
+    _min?: KarryamReferralCampaignMinAggregateInputType
+    _max?: KarryamReferralCampaignMaxAggregateInputType
+  }
+
+  export type KarryamReferralCampaignGroupByOutputType = {
+    id: string
+    code: string
+    currentRevision: number
+    currentTermsRevision: number | null
+    createdBy: string
+    updatedBy: string
+    createdAt: Date
+    updatedAt: Date
+    _count: KarryamReferralCampaignCountAggregateOutputType | null
+    _avg: KarryamReferralCampaignAvgAggregateOutputType | null
+    _sum: KarryamReferralCampaignSumAggregateOutputType | null
+    _min: KarryamReferralCampaignMinAggregateOutputType | null
+    _max: KarryamReferralCampaignMaxAggregateOutputType | null
+  }
+
+  type GetKarryamReferralCampaignGroupByPayload<T extends KarryamReferralCampaignGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<KarryamReferralCampaignGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof KarryamReferralCampaignGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], KarryamReferralCampaignGroupByOutputType[P]>
+            : GetScalarType<T[P], KarryamReferralCampaignGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type KarryamReferralCampaignSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    code?: boolean
+    currentRevision?: boolean
+    currentTermsRevision?: boolean
+    createdBy?: boolean
+    updatedBy?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    revisions?: boolean | KarryamReferralCampaign$revisionsArgs<ExtArgs>
+    terms?: boolean | KarryamReferralCampaign$termsArgs<ExtArgs>
+    pushes?: boolean | KarryamReferralCampaign$pushesArgs<ExtArgs>
+    _count?: boolean | KarryamReferralCampaignCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["karryamReferralCampaign"]>
+
+  export type KarryamReferralCampaignSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    code?: boolean
+    currentRevision?: boolean
+    currentTermsRevision?: boolean
+    createdBy?: boolean
+    updatedBy?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["karryamReferralCampaign"]>
+
+  export type KarryamReferralCampaignSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    code?: boolean
+    currentRevision?: boolean
+    currentTermsRevision?: boolean
+    createdBy?: boolean
+    updatedBy?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["karryamReferralCampaign"]>
+
+  export type KarryamReferralCampaignSelectScalar = {
+    id?: boolean
+    code?: boolean
+    currentRevision?: boolean
+    currentTermsRevision?: boolean
+    createdBy?: boolean
+    updatedBy?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type KarryamReferralCampaignOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "code" | "currentRevision" | "currentTermsRevision" | "createdBy" | "updatedBy" | "createdAt" | "updatedAt", ExtArgs["result"]["karryamReferralCampaign"]>
+  export type KarryamReferralCampaignInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    revisions?: boolean | KarryamReferralCampaign$revisionsArgs<ExtArgs>
+    terms?: boolean | KarryamReferralCampaign$termsArgs<ExtArgs>
+    pushes?: boolean | KarryamReferralCampaign$pushesArgs<ExtArgs>
+    _count?: boolean | KarryamReferralCampaignCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type KarryamReferralCampaignIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+  export type KarryamReferralCampaignIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+
+  export type $KarryamReferralCampaignPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "KarryamReferralCampaign"
+    objects: {
+      revisions: Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>[]
+      terms: Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>[]
+      pushes: Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      code: string
+      currentRevision: number
+      currentTermsRevision: number | null
+      createdBy: string
+      updatedBy: string
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["karryamReferralCampaign"]>
+    composites: {}
+  }
+
+  type KarryamReferralCampaignGetPayload<S extends boolean | null | undefined | KarryamReferralCampaignDefaultArgs> = $Result.GetResult<Prisma.$KarryamReferralCampaignPayload, S>
+
+  type KarryamReferralCampaignCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<KarryamReferralCampaignFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: KarryamReferralCampaignCountAggregateInputType | true
+    }
+
+  export interface KarryamReferralCampaignDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['KarryamReferralCampaign'], meta: { name: 'KarryamReferralCampaign' } }
+    /**
+     * Find zero or one KarryamReferralCampaign that matches the filter.
+     * @param {KarryamReferralCampaignFindUniqueArgs} args - Arguments to find a KarryamReferralCampaign
+     * @example
+     * // Get one KarryamReferralCampaign
+     * const karryamReferralCampaign = await prisma.karryamReferralCampaign.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends KarryamReferralCampaignFindUniqueArgs>(args: SelectSubset<T, KarryamReferralCampaignFindUniqueArgs<ExtArgs>>): Prisma__KarryamReferralCampaignClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one KarryamReferralCampaign that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {KarryamReferralCampaignFindUniqueOrThrowArgs} args - Arguments to find a KarryamReferralCampaign
+     * @example
+     * // Get one KarryamReferralCampaign
+     * const karryamReferralCampaign = await prisma.karryamReferralCampaign.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends KarryamReferralCampaignFindUniqueOrThrowArgs>(args: SelectSubset<T, KarryamReferralCampaignFindUniqueOrThrowArgs<ExtArgs>>): Prisma__KarryamReferralCampaignClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first KarryamReferralCampaign that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignFindFirstArgs} args - Arguments to find a KarryamReferralCampaign
+     * @example
+     * // Get one KarryamReferralCampaign
+     * const karryamReferralCampaign = await prisma.karryamReferralCampaign.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends KarryamReferralCampaignFindFirstArgs>(args?: SelectSubset<T, KarryamReferralCampaignFindFirstArgs<ExtArgs>>): Prisma__KarryamReferralCampaignClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first KarryamReferralCampaign that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignFindFirstOrThrowArgs} args - Arguments to find a KarryamReferralCampaign
+     * @example
+     * // Get one KarryamReferralCampaign
+     * const karryamReferralCampaign = await prisma.karryamReferralCampaign.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends KarryamReferralCampaignFindFirstOrThrowArgs>(args?: SelectSubset<T, KarryamReferralCampaignFindFirstOrThrowArgs<ExtArgs>>): Prisma__KarryamReferralCampaignClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more KarryamReferralCampaigns that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all KarryamReferralCampaigns
+     * const karryamReferralCampaigns = await prisma.karryamReferralCampaign.findMany()
+     * 
+     * // Get first 10 KarryamReferralCampaigns
+     * const karryamReferralCampaigns = await prisma.karryamReferralCampaign.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const karryamReferralCampaignWithIdOnly = await prisma.karryamReferralCampaign.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends KarryamReferralCampaignFindManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a KarryamReferralCampaign.
+     * @param {KarryamReferralCampaignCreateArgs} args - Arguments to create a KarryamReferralCampaign.
+     * @example
+     * // Create one KarryamReferralCampaign
+     * const KarryamReferralCampaign = await prisma.karryamReferralCampaign.create({
+     *   data: {
+     *     // ... data to create a KarryamReferralCampaign
+     *   }
+     * })
+     * 
+     */
+    create<T extends KarryamReferralCampaignCreateArgs>(args: SelectSubset<T, KarryamReferralCampaignCreateArgs<ExtArgs>>): Prisma__KarryamReferralCampaignClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many KarryamReferralCampaigns.
+     * @param {KarryamReferralCampaignCreateManyArgs} args - Arguments to create many KarryamReferralCampaigns.
+     * @example
+     * // Create many KarryamReferralCampaigns
+     * const karryamReferralCampaign = await prisma.karryamReferralCampaign.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends KarryamReferralCampaignCreateManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many KarryamReferralCampaigns and returns the data saved in the database.
+     * @param {KarryamReferralCampaignCreateManyAndReturnArgs} args - Arguments to create many KarryamReferralCampaigns.
+     * @example
+     * // Create many KarryamReferralCampaigns
+     * const karryamReferralCampaign = await prisma.karryamReferralCampaign.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many KarryamReferralCampaigns and only return the `id`
+     * const karryamReferralCampaignWithIdOnly = await prisma.karryamReferralCampaign.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends KarryamReferralCampaignCreateManyAndReturnArgs>(args?: SelectSubset<T, KarryamReferralCampaignCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a KarryamReferralCampaign.
+     * @param {KarryamReferralCampaignDeleteArgs} args - Arguments to delete one KarryamReferralCampaign.
+     * @example
+     * // Delete one KarryamReferralCampaign
+     * const KarryamReferralCampaign = await prisma.karryamReferralCampaign.delete({
+     *   where: {
+     *     // ... filter to delete one KarryamReferralCampaign
+     *   }
+     * })
+     * 
+     */
+    delete<T extends KarryamReferralCampaignDeleteArgs>(args: SelectSubset<T, KarryamReferralCampaignDeleteArgs<ExtArgs>>): Prisma__KarryamReferralCampaignClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one KarryamReferralCampaign.
+     * @param {KarryamReferralCampaignUpdateArgs} args - Arguments to update one KarryamReferralCampaign.
+     * @example
+     * // Update one KarryamReferralCampaign
+     * const karryamReferralCampaign = await prisma.karryamReferralCampaign.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends KarryamReferralCampaignUpdateArgs>(args: SelectSubset<T, KarryamReferralCampaignUpdateArgs<ExtArgs>>): Prisma__KarryamReferralCampaignClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more KarryamReferralCampaigns.
+     * @param {KarryamReferralCampaignDeleteManyArgs} args - Arguments to filter KarryamReferralCampaigns to delete.
+     * @example
+     * // Delete a few KarryamReferralCampaigns
+     * const { count } = await prisma.karryamReferralCampaign.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends KarryamReferralCampaignDeleteManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more KarryamReferralCampaigns.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many KarryamReferralCampaigns
+     * const karryamReferralCampaign = await prisma.karryamReferralCampaign.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends KarryamReferralCampaignUpdateManyArgs>(args: SelectSubset<T, KarryamReferralCampaignUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more KarryamReferralCampaigns and returns the data updated in the database.
+     * @param {KarryamReferralCampaignUpdateManyAndReturnArgs} args - Arguments to update many KarryamReferralCampaigns.
+     * @example
+     * // Update many KarryamReferralCampaigns
+     * const karryamReferralCampaign = await prisma.karryamReferralCampaign.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more KarryamReferralCampaigns and only return the `id`
+     * const karryamReferralCampaignWithIdOnly = await prisma.karryamReferralCampaign.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends KarryamReferralCampaignUpdateManyAndReturnArgs>(args: SelectSubset<T, KarryamReferralCampaignUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one KarryamReferralCampaign.
+     * @param {KarryamReferralCampaignUpsertArgs} args - Arguments to update or create a KarryamReferralCampaign.
+     * @example
+     * // Update or create a KarryamReferralCampaign
+     * const karryamReferralCampaign = await prisma.karryamReferralCampaign.upsert({
+     *   create: {
+     *     // ... data to create a KarryamReferralCampaign
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the KarryamReferralCampaign we want to update
+     *   }
+     * })
+     */
+    upsert<T extends KarryamReferralCampaignUpsertArgs>(args: SelectSubset<T, KarryamReferralCampaignUpsertArgs<ExtArgs>>): Prisma__KarryamReferralCampaignClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of KarryamReferralCampaigns.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignCountArgs} args - Arguments to filter KarryamReferralCampaigns to count.
+     * @example
+     * // Count the number of KarryamReferralCampaigns
+     * const count = await prisma.karryamReferralCampaign.count({
+     *   where: {
+     *     // ... the filter for the KarryamReferralCampaigns we want to count
+     *   }
+     * })
+    **/
+    count<T extends KarryamReferralCampaignCountArgs>(
+      args?: Subset<T, KarryamReferralCampaignCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], KarryamReferralCampaignCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a KarryamReferralCampaign.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends KarryamReferralCampaignAggregateArgs>(args: Subset<T, KarryamReferralCampaignAggregateArgs>): Prisma.PrismaPromise<GetKarryamReferralCampaignAggregateType<T>>
+
+    /**
+     * Group by KarryamReferralCampaign.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends KarryamReferralCampaignGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: KarryamReferralCampaignGroupByArgs['orderBy'] }
+        : { orderBy?: KarryamReferralCampaignGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, KarryamReferralCampaignGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetKarryamReferralCampaignGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the KarryamReferralCampaign model
+   */
+  readonly fields: KarryamReferralCampaignFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for KarryamReferralCampaign.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__KarryamReferralCampaignClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    revisions<T extends KarryamReferralCampaign$revisionsArgs<ExtArgs> = {}>(args?: Subset<T, KarryamReferralCampaign$revisionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    terms<T extends KarryamReferralCampaign$termsArgs<ExtArgs> = {}>(args?: Subset<T, KarryamReferralCampaign$termsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    pushes<T extends KarryamReferralCampaign$pushesArgs<ExtArgs> = {}>(args?: Subset<T, KarryamReferralCampaign$pushesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the KarryamReferralCampaign model
+   */
+  interface KarryamReferralCampaignFieldRefs {
+    readonly id: FieldRef<"KarryamReferralCampaign", 'String'>
+    readonly code: FieldRef<"KarryamReferralCampaign", 'String'>
+    readonly currentRevision: FieldRef<"KarryamReferralCampaign", 'Int'>
+    readonly currentTermsRevision: FieldRef<"KarryamReferralCampaign", 'Int'>
+    readonly createdBy: FieldRef<"KarryamReferralCampaign", 'String'>
+    readonly updatedBy: FieldRef<"KarryamReferralCampaign", 'String'>
+    readonly createdAt: FieldRef<"KarryamReferralCampaign", 'DateTime'>
+    readonly updatedAt: FieldRef<"KarryamReferralCampaign", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * KarryamReferralCampaign findUnique
+   */
+  export type KarryamReferralCampaignFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaign to fetch.
+     */
+    where: KarryamReferralCampaignWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaign findUniqueOrThrow
+   */
+  export type KarryamReferralCampaignFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaign to fetch.
+     */
+    where: KarryamReferralCampaignWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaign findFirst
+   */
+  export type KarryamReferralCampaignFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaign to fetch.
+     */
+    where?: KarryamReferralCampaignWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaigns to fetch.
+     */
+    orderBy?: KarryamReferralCampaignOrderByWithRelationInput | KarryamReferralCampaignOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for KarryamReferralCampaigns.
+     */
+    cursor?: KarryamReferralCampaignWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaigns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaigns.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaigns.
+     */
+    distinct?: KarryamReferralCampaignScalarFieldEnum | KarryamReferralCampaignScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaign findFirstOrThrow
+   */
+  export type KarryamReferralCampaignFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaign to fetch.
+     */
+    where?: KarryamReferralCampaignWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaigns to fetch.
+     */
+    orderBy?: KarryamReferralCampaignOrderByWithRelationInput | KarryamReferralCampaignOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for KarryamReferralCampaigns.
+     */
+    cursor?: KarryamReferralCampaignWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaigns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaigns.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaigns.
+     */
+    distinct?: KarryamReferralCampaignScalarFieldEnum | KarryamReferralCampaignScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaign findMany
+   */
+  export type KarryamReferralCampaignFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaigns to fetch.
+     */
+    where?: KarryamReferralCampaignWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaigns to fetch.
+     */
+    orderBy?: KarryamReferralCampaignOrderByWithRelationInput | KarryamReferralCampaignOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing KarryamReferralCampaigns.
+     */
+    cursor?: KarryamReferralCampaignWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaigns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaigns.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaigns.
+     */
+    distinct?: KarryamReferralCampaignScalarFieldEnum | KarryamReferralCampaignScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaign create
+   */
+  export type KarryamReferralCampaignCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignInclude<ExtArgs> | null
+    /**
+     * The data needed to create a KarryamReferralCampaign.
+     */
+    data: XOR<KarryamReferralCampaignCreateInput, KarryamReferralCampaignUncheckedCreateInput>
+  }
+
+  /**
+   * KarryamReferralCampaign createMany
+   */
+  export type KarryamReferralCampaignCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many KarryamReferralCampaigns.
+     */
+    data: KarryamReferralCampaignCreateManyInput | KarryamReferralCampaignCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * KarryamReferralCampaign createManyAndReturn
+   */
+  export type KarryamReferralCampaignCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * The data used to create many KarryamReferralCampaigns.
+     */
+    data: KarryamReferralCampaignCreateManyInput | KarryamReferralCampaignCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * KarryamReferralCampaign update
+   */
+  export type KarryamReferralCampaignUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignInclude<ExtArgs> | null
+    /**
+     * The data needed to update a KarryamReferralCampaign.
+     */
+    data: XOR<KarryamReferralCampaignUpdateInput, KarryamReferralCampaignUncheckedUpdateInput>
+    /**
+     * Choose, which KarryamReferralCampaign to update.
+     */
+    where: KarryamReferralCampaignWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaign updateMany
+   */
+  export type KarryamReferralCampaignUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update KarryamReferralCampaigns.
+     */
+    data: XOR<KarryamReferralCampaignUpdateManyMutationInput, KarryamReferralCampaignUncheckedUpdateManyInput>
+    /**
+     * Filter which KarryamReferralCampaigns to update
+     */
+    where?: KarryamReferralCampaignWhereInput
+    /**
+     * Limit how many KarryamReferralCampaigns to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * KarryamReferralCampaign updateManyAndReturn
+   */
+  export type KarryamReferralCampaignUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * The data used to update KarryamReferralCampaigns.
+     */
+    data: XOR<KarryamReferralCampaignUpdateManyMutationInput, KarryamReferralCampaignUncheckedUpdateManyInput>
+    /**
+     * Filter which KarryamReferralCampaigns to update
+     */
+    where?: KarryamReferralCampaignWhereInput
+    /**
+     * Limit how many KarryamReferralCampaigns to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * KarryamReferralCampaign upsert
+   */
+  export type KarryamReferralCampaignUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignInclude<ExtArgs> | null
+    /**
+     * The filter to search for the KarryamReferralCampaign to update in case it exists.
+     */
+    where: KarryamReferralCampaignWhereUniqueInput
+    /**
+     * In case the KarryamReferralCampaign found by the `where` argument doesn't exist, create a new KarryamReferralCampaign with this data.
+     */
+    create: XOR<KarryamReferralCampaignCreateInput, KarryamReferralCampaignUncheckedCreateInput>
+    /**
+     * In case the KarryamReferralCampaign was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<KarryamReferralCampaignUpdateInput, KarryamReferralCampaignUncheckedUpdateInput>
+  }
+
+  /**
+   * KarryamReferralCampaign delete
+   */
+  export type KarryamReferralCampaignDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignInclude<ExtArgs> | null
+    /**
+     * Filter which KarryamReferralCampaign to delete.
+     */
+    where: KarryamReferralCampaignWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaign deleteMany
+   */
+  export type KarryamReferralCampaignDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which KarryamReferralCampaigns to delete
+     */
+    where?: KarryamReferralCampaignWhereInput
+    /**
+     * Limit how many KarryamReferralCampaigns to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * KarryamReferralCampaign.revisions
+   */
+  export type KarryamReferralCampaign$revisionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionInclude<ExtArgs> | null
+    where?: KarryamReferralCampaignRevisionWhereInput
+    orderBy?: KarryamReferralCampaignRevisionOrderByWithRelationInput | KarryamReferralCampaignRevisionOrderByWithRelationInput[]
+    cursor?: KarryamReferralCampaignRevisionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: KarryamReferralCampaignRevisionScalarFieldEnum | KarryamReferralCampaignRevisionScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaign.terms
+   */
+  export type KarryamReferralCampaign$termsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsInclude<ExtArgs> | null
+    where?: KarryamReferralCampaignTermsWhereInput
+    orderBy?: KarryamReferralCampaignTermsOrderByWithRelationInput | KarryamReferralCampaignTermsOrderByWithRelationInput[]
+    cursor?: KarryamReferralCampaignTermsWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: KarryamReferralCampaignTermsScalarFieldEnum | KarryamReferralCampaignTermsScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaign.pushes
+   */
+  export type KarryamReferralCampaign$pushesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushInclude<ExtArgs> | null
+    where?: KarryamReferralCampaignPushWhereInput
+    orderBy?: KarryamReferralCampaignPushOrderByWithRelationInput | KarryamReferralCampaignPushOrderByWithRelationInput[]
+    cursor?: KarryamReferralCampaignPushWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: KarryamReferralCampaignPushScalarFieldEnum | KarryamReferralCampaignPushScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaign without action
+   */
+  export type KarryamReferralCampaignDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaign
+     */
+    select?: KarryamReferralCampaignSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaign
+     */
+    omit?: KarryamReferralCampaignOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model KarryamReferralCampaignRevision
+   */
+
+  export type AggregateKarryamReferralCampaignRevision = {
+    _count: KarryamReferralCampaignRevisionCountAggregateOutputType | null
+    _avg: KarryamReferralCampaignRevisionAvgAggregateOutputType | null
+    _sum: KarryamReferralCampaignRevisionSumAggregateOutputType | null
+    _min: KarryamReferralCampaignRevisionMinAggregateOutputType | null
+    _max: KarryamReferralCampaignRevisionMaxAggregateOutputType | null
+  }
+
+  export type KarryamReferralCampaignRevisionAvgAggregateOutputType = {
+    revision: number | null
+  }
+
+  export type KarryamReferralCampaignRevisionSumAggregateOutputType = {
+    revision: number | null
+  }
+
+  export type KarryamReferralCampaignRevisionMinAggregateOutputType = {
+    id: string | null
+    campaignId: string | null
+    revision: number | null
+    contentSha256: string | null
+    note: string | null
+    createdBy: string | null
+    createdAt: Date | null
+  }
+
+  export type KarryamReferralCampaignRevisionMaxAggregateOutputType = {
+    id: string | null
+    campaignId: string | null
+    revision: number | null
+    contentSha256: string | null
+    note: string | null
+    createdBy: string | null
+    createdAt: Date | null
+  }
+
+  export type KarryamReferralCampaignRevisionCountAggregateOutputType = {
+    id: number
+    campaignId: number
+    revision: number
+    content: number
+    contentSha256: number
+    note: number
+    createdBy: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type KarryamReferralCampaignRevisionAvgAggregateInputType = {
+    revision?: true
+  }
+
+  export type KarryamReferralCampaignRevisionSumAggregateInputType = {
+    revision?: true
+  }
+
+  export type KarryamReferralCampaignRevisionMinAggregateInputType = {
+    id?: true
+    campaignId?: true
+    revision?: true
+    contentSha256?: true
+    note?: true
+    createdBy?: true
+    createdAt?: true
+  }
+
+  export type KarryamReferralCampaignRevisionMaxAggregateInputType = {
+    id?: true
+    campaignId?: true
+    revision?: true
+    contentSha256?: true
+    note?: true
+    createdBy?: true
+    createdAt?: true
+  }
+
+  export type KarryamReferralCampaignRevisionCountAggregateInputType = {
+    id?: true
+    campaignId?: true
+    revision?: true
+    content?: true
+    contentSha256?: true
+    note?: true
+    createdBy?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type KarryamReferralCampaignRevisionAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which KarryamReferralCampaignRevision to aggregate.
+     */
+    where?: KarryamReferralCampaignRevisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignRevisions to fetch.
+     */
+    orderBy?: KarryamReferralCampaignRevisionOrderByWithRelationInput | KarryamReferralCampaignRevisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: KarryamReferralCampaignRevisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignRevisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignRevisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned KarryamReferralCampaignRevisions
+    **/
+    _count?: true | KarryamReferralCampaignRevisionCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: KarryamReferralCampaignRevisionAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: KarryamReferralCampaignRevisionSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: KarryamReferralCampaignRevisionMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: KarryamReferralCampaignRevisionMaxAggregateInputType
+  }
+
+  export type GetKarryamReferralCampaignRevisionAggregateType<T extends KarryamReferralCampaignRevisionAggregateArgs> = {
+        [P in keyof T & keyof AggregateKarryamReferralCampaignRevision]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateKarryamReferralCampaignRevision[P]>
+      : GetScalarType<T[P], AggregateKarryamReferralCampaignRevision[P]>
+  }
+
+
+
+
+  export type KarryamReferralCampaignRevisionGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: KarryamReferralCampaignRevisionWhereInput
+    orderBy?: KarryamReferralCampaignRevisionOrderByWithAggregationInput | KarryamReferralCampaignRevisionOrderByWithAggregationInput[]
+    by: KarryamReferralCampaignRevisionScalarFieldEnum[] | KarryamReferralCampaignRevisionScalarFieldEnum
+    having?: KarryamReferralCampaignRevisionScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: KarryamReferralCampaignRevisionCountAggregateInputType | true
+    _avg?: KarryamReferralCampaignRevisionAvgAggregateInputType
+    _sum?: KarryamReferralCampaignRevisionSumAggregateInputType
+    _min?: KarryamReferralCampaignRevisionMinAggregateInputType
+    _max?: KarryamReferralCampaignRevisionMaxAggregateInputType
+  }
+
+  export type KarryamReferralCampaignRevisionGroupByOutputType = {
+    id: string
+    campaignId: string
+    revision: number
+    content: JsonValue
+    contentSha256: string
+    note: string | null
+    createdBy: string
+    createdAt: Date
+    _count: KarryamReferralCampaignRevisionCountAggregateOutputType | null
+    _avg: KarryamReferralCampaignRevisionAvgAggregateOutputType | null
+    _sum: KarryamReferralCampaignRevisionSumAggregateOutputType | null
+    _min: KarryamReferralCampaignRevisionMinAggregateOutputType | null
+    _max: KarryamReferralCampaignRevisionMaxAggregateOutputType | null
+  }
+
+  type GetKarryamReferralCampaignRevisionGroupByPayload<T extends KarryamReferralCampaignRevisionGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<KarryamReferralCampaignRevisionGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof KarryamReferralCampaignRevisionGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], KarryamReferralCampaignRevisionGroupByOutputType[P]>
+            : GetScalarType<T[P], KarryamReferralCampaignRevisionGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type KarryamReferralCampaignRevisionSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    campaignId?: boolean
+    revision?: boolean
+    content?: boolean
+    contentSha256?: boolean
+    note?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["karryamReferralCampaignRevision"]>
+
+  export type KarryamReferralCampaignRevisionSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    campaignId?: boolean
+    revision?: boolean
+    content?: boolean
+    contentSha256?: boolean
+    note?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["karryamReferralCampaignRevision"]>
+
+  export type KarryamReferralCampaignRevisionSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    campaignId?: boolean
+    revision?: boolean
+    content?: boolean
+    contentSha256?: boolean
+    note?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["karryamReferralCampaignRevision"]>
+
+  export type KarryamReferralCampaignRevisionSelectScalar = {
+    id?: boolean
+    campaignId?: boolean
+    revision?: boolean
+    content?: boolean
+    contentSha256?: boolean
+    note?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+  }
+
+  export type KarryamReferralCampaignRevisionOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "campaignId" | "revision" | "content" | "contentSha256" | "note" | "createdBy" | "createdAt", ExtArgs["result"]["karryamReferralCampaignRevision"]>
+  export type KarryamReferralCampaignRevisionInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }
+  export type KarryamReferralCampaignRevisionIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }
+  export type KarryamReferralCampaignRevisionIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }
+
+  export type $KarryamReferralCampaignRevisionPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "KarryamReferralCampaignRevision"
+    objects: {
+      campaign: Prisma.$KarryamReferralCampaignPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      campaignId: string
+      revision: number
+      content: Prisma.JsonValue
+      contentSha256: string
+      note: string | null
+      createdBy: string
+      createdAt: Date
+    }, ExtArgs["result"]["karryamReferralCampaignRevision"]>
+    composites: {}
+  }
+
+  type KarryamReferralCampaignRevisionGetPayload<S extends boolean | null | undefined | KarryamReferralCampaignRevisionDefaultArgs> = $Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload, S>
+
+  type KarryamReferralCampaignRevisionCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<KarryamReferralCampaignRevisionFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: KarryamReferralCampaignRevisionCountAggregateInputType | true
+    }
+
+  export interface KarryamReferralCampaignRevisionDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['KarryamReferralCampaignRevision'], meta: { name: 'KarryamReferralCampaignRevision' } }
+    /**
+     * Find zero or one KarryamReferralCampaignRevision that matches the filter.
+     * @param {KarryamReferralCampaignRevisionFindUniqueArgs} args - Arguments to find a KarryamReferralCampaignRevision
+     * @example
+     * // Get one KarryamReferralCampaignRevision
+     * const karryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends KarryamReferralCampaignRevisionFindUniqueArgs>(args: SelectSubset<T, KarryamReferralCampaignRevisionFindUniqueArgs<ExtArgs>>): Prisma__KarryamReferralCampaignRevisionClient<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one KarryamReferralCampaignRevision that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {KarryamReferralCampaignRevisionFindUniqueOrThrowArgs} args - Arguments to find a KarryamReferralCampaignRevision
+     * @example
+     * // Get one KarryamReferralCampaignRevision
+     * const karryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends KarryamReferralCampaignRevisionFindUniqueOrThrowArgs>(args: SelectSubset<T, KarryamReferralCampaignRevisionFindUniqueOrThrowArgs<ExtArgs>>): Prisma__KarryamReferralCampaignRevisionClient<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first KarryamReferralCampaignRevision that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignRevisionFindFirstArgs} args - Arguments to find a KarryamReferralCampaignRevision
+     * @example
+     * // Get one KarryamReferralCampaignRevision
+     * const karryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends KarryamReferralCampaignRevisionFindFirstArgs>(args?: SelectSubset<T, KarryamReferralCampaignRevisionFindFirstArgs<ExtArgs>>): Prisma__KarryamReferralCampaignRevisionClient<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first KarryamReferralCampaignRevision that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignRevisionFindFirstOrThrowArgs} args - Arguments to find a KarryamReferralCampaignRevision
+     * @example
+     * // Get one KarryamReferralCampaignRevision
+     * const karryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends KarryamReferralCampaignRevisionFindFirstOrThrowArgs>(args?: SelectSubset<T, KarryamReferralCampaignRevisionFindFirstOrThrowArgs<ExtArgs>>): Prisma__KarryamReferralCampaignRevisionClient<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more KarryamReferralCampaignRevisions that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignRevisionFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all KarryamReferralCampaignRevisions
+     * const karryamReferralCampaignRevisions = await prisma.karryamReferralCampaignRevision.findMany()
+     * 
+     * // Get first 10 KarryamReferralCampaignRevisions
+     * const karryamReferralCampaignRevisions = await prisma.karryamReferralCampaignRevision.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const karryamReferralCampaignRevisionWithIdOnly = await prisma.karryamReferralCampaignRevision.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends KarryamReferralCampaignRevisionFindManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignRevisionFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a KarryamReferralCampaignRevision.
+     * @param {KarryamReferralCampaignRevisionCreateArgs} args - Arguments to create a KarryamReferralCampaignRevision.
+     * @example
+     * // Create one KarryamReferralCampaignRevision
+     * const KarryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.create({
+     *   data: {
+     *     // ... data to create a KarryamReferralCampaignRevision
+     *   }
+     * })
+     * 
+     */
+    create<T extends KarryamReferralCampaignRevisionCreateArgs>(args: SelectSubset<T, KarryamReferralCampaignRevisionCreateArgs<ExtArgs>>): Prisma__KarryamReferralCampaignRevisionClient<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many KarryamReferralCampaignRevisions.
+     * @param {KarryamReferralCampaignRevisionCreateManyArgs} args - Arguments to create many KarryamReferralCampaignRevisions.
+     * @example
+     * // Create many KarryamReferralCampaignRevisions
+     * const karryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends KarryamReferralCampaignRevisionCreateManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignRevisionCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many KarryamReferralCampaignRevisions and returns the data saved in the database.
+     * @param {KarryamReferralCampaignRevisionCreateManyAndReturnArgs} args - Arguments to create many KarryamReferralCampaignRevisions.
+     * @example
+     * // Create many KarryamReferralCampaignRevisions
+     * const karryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many KarryamReferralCampaignRevisions and only return the `id`
+     * const karryamReferralCampaignRevisionWithIdOnly = await prisma.karryamReferralCampaignRevision.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends KarryamReferralCampaignRevisionCreateManyAndReturnArgs>(args?: SelectSubset<T, KarryamReferralCampaignRevisionCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a KarryamReferralCampaignRevision.
+     * @param {KarryamReferralCampaignRevisionDeleteArgs} args - Arguments to delete one KarryamReferralCampaignRevision.
+     * @example
+     * // Delete one KarryamReferralCampaignRevision
+     * const KarryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.delete({
+     *   where: {
+     *     // ... filter to delete one KarryamReferralCampaignRevision
+     *   }
+     * })
+     * 
+     */
+    delete<T extends KarryamReferralCampaignRevisionDeleteArgs>(args: SelectSubset<T, KarryamReferralCampaignRevisionDeleteArgs<ExtArgs>>): Prisma__KarryamReferralCampaignRevisionClient<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one KarryamReferralCampaignRevision.
+     * @param {KarryamReferralCampaignRevisionUpdateArgs} args - Arguments to update one KarryamReferralCampaignRevision.
+     * @example
+     * // Update one KarryamReferralCampaignRevision
+     * const karryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends KarryamReferralCampaignRevisionUpdateArgs>(args: SelectSubset<T, KarryamReferralCampaignRevisionUpdateArgs<ExtArgs>>): Prisma__KarryamReferralCampaignRevisionClient<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more KarryamReferralCampaignRevisions.
+     * @param {KarryamReferralCampaignRevisionDeleteManyArgs} args - Arguments to filter KarryamReferralCampaignRevisions to delete.
+     * @example
+     * // Delete a few KarryamReferralCampaignRevisions
+     * const { count } = await prisma.karryamReferralCampaignRevision.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends KarryamReferralCampaignRevisionDeleteManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignRevisionDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more KarryamReferralCampaignRevisions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignRevisionUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many KarryamReferralCampaignRevisions
+     * const karryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends KarryamReferralCampaignRevisionUpdateManyArgs>(args: SelectSubset<T, KarryamReferralCampaignRevisionUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more KarryamReferralCampaignRevisions and returns the data updated in the database.
+     * @param {KarryamReferralCampaignRevisionUpdateManyAndReturnArgs} args - Arguments to update many KarryamReferralCampaignRevisions.
+     * @example
+     * // Update many KarryamReferralCampaignRevisions
+     * const karryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more KarryamReferralCampaignRevisions and only return the `id`
+     * const karryamReferralCampaignRevisionWithIdOnly = await prisma.karryamReferralCampaignRevision.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends KarryamReferralCampaignRevisionUpdateManyAndReturnArgs>(args: SelectSubset<T, KarryamReferralCampaignRevisionUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one KarryamReferralCampaignRevision.
+     * @param {KarryamReferralCampaignRevisionUpsertArgs} args - Arguments to update or create a KarryamReferralCampaignRevision.
+     * @example
+     * // Update or create a KarryamReferralCampaignRevision
+     * const karryamReferralCampaignRevision = await prisma.karryamReferralCampaignRevision.upsert({
+     *   create: {
+     *     // ... data to create a KarryamReferralCampaignRevision
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the KarryamReferralCampaignRevision we want to update
+     *   }
+     * })
+     */
+    upsert<T extends KarryamReferralCampaignRevisionUpsertArgs>(args: SelectSubset<T, KarryamReferralCampaignRevisionUpsertArgs<ExtArgs>>): Prisma__KarryamReferralCampaignRevisionClient<$Result.GetResult<Prisma.$KarryamReferralCampaignRevisionPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of KarryamReferralCampaignRevisions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignRevisionCountArgs} args - Arguments to filter KarryamReferralCampaignRevisions to count.
+     * @example
+     * // Count the number of KarryamReferralCampaignRevisions
+     * const count = await prisma.karryamReferralCampaignRevision.count({
+     *   where: {
+     *     // ... the filter for the KarryamReferralCampaignRevisions we want to count
+     *   }
+     * })
+    **/
+    count<T extends KarryamReferralCampaignRevisionCountArgs>(
+      args?: Subset<T, KarryamReferralCampaignRevisionCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], KarryamReferralCampaignRevisionCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a KarryamReferralCampaignRevision.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignRevisionAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends KarryamReferralCampaignRevisionAggregateArgs>(args: Subset<T, KarryamReferralCampaignRevisionAggregateArgs>): Prisma.PrismaPromise<GetKarryamReferralCampaignRevisionAggregateType<T>>
+
+    /**
+     * Group by KarryamReferralCampaignRevision.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignRevisionGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends KarryamReferralCampaignRevisionGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: KarryamReferralCampaignRevisionGroupByArgs['orderBy'] }
+        : { orderBy?: KarryamReferralCampaignRevisionGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, KarryamReferralCampaignRevisionGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetKarryamReferralCampaignRevisionGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the KarryamReferralCampaignRevision model
+   */
+  readonly fields: KarryamReferralCampaignRevisionFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for KarryamReferralCampaignRevision.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__KarryamReferralCampaignRevisionClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    campaign<T extends KarryamReferralCampaignDefaultArgs<ExtArgs> = {}>(args?: Subset<T, KarryamReferralCampaignDefaultArgs<ExtArgs>>): Prisma__KarryamReferralCampaignClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the KarryamReferralCampaignRevision model
+   */
+  interface KarryamReferralCampaignRevisionFieldRefs {
+    readonly id: FieldRef<"KarryamReferralCampaignRevision", 'String'>
+    readonly campaignId: FieldRef<"KarryamReferralCampaignRevision", 'String'>
+    readonly revision: FieldRef<"KarryamReferralCampaignRevision", 'Int'>
+    readonly content: FieldRef<"KarryamReferralCampaignRevision", 'Json'>
+    readonly contentSha256: FieldRef<"KarryamReferralCampaignRevision", 'String'>
+    readonly note: FieldRef<"KarryamReferralCampaignRevision", 'String'>
+    readonly createdBy: FieldRef<"KarryamReferralCampaignRevision", 'String'>
+    readonly createdAt: FieldRef<"KarryamReferralCampaignRevision", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * KarryamReferralCampaignRevision findUnique
+   */
+  export type KarryamReferralCampaignRevisionFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignRevision to fetch.
+     */
+    where: KarryamReferralCampaignRevisionWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignRevision findUniqueOrThrow
+   */
+  export type KarryamReferralCampaignRevisionFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignRevision to fetch.
+     */
+    where: KarryamReferralCampaignRevisionWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignRevision findFirst
+   */
+  export type KarryamReferralCampaignRevisionFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignRevision to fetch.
+     */
+    where?: KarryamReferralCampaignRevisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignRevisions to fetch.
+     */
+    orderBy?: KarryamReferralCampaignRevisionOrderByWithRelationInput | KarryamReferralCampaignRevisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for KarryamReferralCampaignRevisions.
+     */
+    cursor?: KarryamReferralCampaignRevisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignRevisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignRevisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaignRevisions.
+     */
+    distinct?: KarryamReferralCampaignRevisionScalarFieldEnum | KarryamReferralCampaignRevisionScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaignRevision findFirstOrThrow
+   */
+  export type KarryamReferralCampaignRevisionFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignRevision to fetch.
+     */
+    where?: KarryamReferralCampaignRevisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignRevisions to fetch.
+     */
+    orderBy?: KarryamReferralCampaignRevisionOrderByWithRelationInput | KarryamReferralCampaignRevisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for KarryamReferralCampaignRevisions.
+     */
+    cursor?: KarryamReferralCampaignRevisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignRevisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignRevisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaignRevisions.
+     */
+    distinct?: KarryamReferralCampaignRevisionScalarFieldEnum | KarryamReferralCampaignRevisionScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaignRevision findMany
+   */
+  export type KarryamReferralCampaignRevisionFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignRevisions to fetch.
+     */
+    where?: KarryamReferralCampaignRevisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignRevisions to fetch.
+     */
+    orderBy?: KarryamReferralCampaignRevisionOrderByWithRelationInput | KarryamReferralCampaignRevisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing KarryamReferralCampaignRevisions.
+     */
+    cursor?: KarryamReferralCampaignRevisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignRevisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignRevisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaignRevisions.
+     */
+    distinct?: KarryamReferralCampaignRevisionScalarFieldEnum | KarryamReferralCampaignRevisionScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaignRevision create
+   */
+  export type KarryamReferralCampaignRevisionCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionInclude<ExtArgs> | null
+    /**
+     * The data needed to create a KarryamReferralCampaignRevision.
+     */
+    data: XOR<KarryamReferralCampaignRevisionCreateInput, KarryamReferralCampaignRevisionUncheckedCreateInput>
+  }
+
+  /**
+   * KarryamReferralCampaignRevision createMany
+   */
+  export type KarryamReferralCampaignRevisionCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many KarryamReferralCampaignRevisions.
+     */
+    data: KarryamReferralCampaignRevisionCreateManyInput | KarryamReferralCampaignRevisionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * KarryamReferralCampaignRevision createManyAndReturn
+   */
+  export type KarryamReferralCampaignRevisionCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * The data used to create many KarryamReferralCampaignRevisions.
+     */
+    data: KarryamReferralCampaignRevisionCreateManyInput | KarryamReferralCampaignRevisionCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * KarryamReferralCampaignRevision update
+   */
+  export type KarryamReferralCampaignRevisionUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionInclude<ExtArgs> | null
+    /**
+     * The data needed to update a KarryamReferralCampaignRevision.
+     */
+    data: XOR<KarryamReferralCampaignRevisionUpdateInput, KarryamReferralCampaignRevisionUncheckedUpdateInput>
+    /**
+     * Choose, which KarryamReferralCampaignRevision to update.
+     */
+    where: KarryamReferralCampaignRevisionWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignRevision updateMany
+   */
+  export type KarryamReferralCampaignRevisionUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update KarryamReferralCampaignRevisions.
+     */
+    data: XOR<KarryamReferralCampaignRevisionUpdateManyMutationInput, KarryamReferralCampaignRevisionUncheckedUpdateManyInput>
+    /**
+     * Filter which KarryamReferralCampaignRevisions to update
+     */
+    where?: KarryamReferralCampaignRevisionWhereInput
+    /**
+     * Limit how many KarryamReferralCampaignRevisions to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * KarryamReferralCampaignRevision updateManyAndReturn
+   */
+  export type KarryamReferralCampaignRevisionUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * The data used to update KarryamReferralCampaignRevisions.
+     */
+    data: XOR<KarryamReferralCampaignRevisionUpdateManyMutationInput, KarryamReferralCampaignRevisionUncheckedUpdateManyInput>
+    /**
+     * Filter which KarryamReferralCampaignRevisions to update
+     */
+    where?: KarryamReferralCampaignRevisionWhereInput
+    /**
+     * Limit how many KarryamReferralCampaignRevisions to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * KarryamReferralCampaignRevision upsert
+   */
+  export type KarryamReferralCampaignRevisionUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionInclude<ExtArgs> | null
+    /**
+     * The filter to search for the KarryamReferralCampaignRevision to update in case it exists.
+     */
+    where: KarryamReferralCampaignRevisionWhereUniqueInput
+    /**
+     * In case the KarryamReferralCampaignRevision found by the `where` argument doesn't exist, create a new KarryamReferralCampaignRevision with this data.
+     */
+    create: XOR<KarryamReferralCampaignRevisionCreateInput, KarryamReferralCampaignRevisionUncheckedCreateInput>
+    /**
+     * In case the KarryamReferralCampaignRevision was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<KarryamReferralCampaignRevisionUpdateInput, KarryamReferralCampaignRevisionUncheckedUpdateInput>
+  }
+
+  /**
+   * KarryamReferralCampaignRevision delete
+   */
+  export type KarryamReferralCampaignRevisionDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionInclude<ExtArgs> | null
+    /**
+     * Filter which KarryamReferralCampaignRevision to delete.
+     */
+    where: KarryamReferralCampaignRevisionWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignRevision deleteMany
+   */
+  export type KarryamReferralCampaignRevisionDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which KarryamReferralCampaignRevisions to delete
+     */
+    where?: KarryamReferralCampaignRevisionWhereInput
+    /**
+     * Limit how many KarryamReferralCampaignRevisions to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * KarryamReferralCampaignRevision without action
+   */
+  export type KarryamReferralCampaignRevisionDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignRevision
+     */
+    select?: KarryamReferralCampaignRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignRevision
+     */
+    omit?: KarryamReferralCampaignRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignRevisionInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model KarryamReferralCampaignTerms
+   */
+
+  export type AggregateKarryamReferralCampaignTerms = {
+    _count: KarryamReferralCampaignTermsCountAggregateOutputType | null
+    _avg: KarryamReferralCampaignTermsAvgAggregateOutputType | null
+    _sum: KarryamReferralCampaignTermsSumAggregateOutputType | null
+    _min: KarryamReferralCampaignTermsMinAggregateOutputType | null
+    _max: KarryamReferralCampaignTermsMaxAggregateOutputType | null
+  }
+
+  export type KarryamReferralCampaignTermsAvgAggregateOutputType = {
+    revision: number | null
+  }
+
+  export type KarryamReferralCampaignTermsSumAggregateOutputType = {
+    revision: number | null
+  }
+
+  export type KarryamReferralCampaignTermsMinAggregateOutputType = {
+    id: string | null
+    campaignId: string | null
+    revision: number | null
+    title: string | null
+    body: string | null
+    contentSha256: string | null
+    requiresAcceptance: boolean | null
+    createdBy: string | null
+    createdAt: Date | null
+  }
+
+  export type KarryamReferralCampaignTermsMaxAggregateOutputType = {
+    id: string | null
+    campaignId: string | null
+    revision: number | null
+    title: string | null
+    body: string | null
+    contentSha256: string | null
+    requiresAcceptance: boolean | null
+    createdBy: string | null
+    createdAt: Date | null
+  }
+
+  export type KarryamReferralCampaignTermsCountAggregateOutputType = {
+    id: number
+    campaignId: number
+    revision: number
+    title: number
+    body: number
+    contentSha256: number
+    requiresAcceptance: number
+    createdBy: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type KarryamReferralCampaignTermsAvgAggregateInputType = {
+    revision?: true
+  }
+
+  export type KarryamReferralCampaignTermsSumAggregateInputType = {
+    revision?: true
+  }
+
+  export type KarryamReferralCampaignTermsMinAggregateInputType = {
+    id?: true
+    campaignId?: true
+    revision?: true
+    title?: true
+    body?: true
+    contentSha256?: true
+    requiresAcceptance?: true
+    createdBy?: true
+    createdAt?: true
+  }
+
+  export type KarryamReferralCampaignTermsMaxAggregateInputType = {
+    id?: true
+    campaignId?: true
+    revision?: true
+    title?: true
+    body?: true
+    contentSha256?: true
+    requiresAcceptance?: true
+    createdBy?: true
+    createdAt?: true
+  }
+
+  export type KarryamReferralCampaignTermsCountAggregateInputType = {
+    id?: true
+    campaignId?: true
+    revision?: true
+    title?: true
+    body?: true
+    contentSha256?: true
+    requiresAcceptance?: true
+    createdBy?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type KarryamReferralCampaignTermsAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which KarryamReferralCampaignTerms to aggregate.
+     */
+    where?: KarryamReferralCampaignTermsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignTerms to fetch.
+     */
+    orderBy?: KarryamReferralCampaignTermsOrderByWithRelationInput | KarryamReferralCampaignTermsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: KarryamReferralCampaignTermsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignTerms from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignTerms.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned KarryamReferralCampaignTerms
+    **/
+    _count?: true | KarryamReferralCampaignTermsCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: KarryamReferralCampaignTermsAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: KarryamReferralCampaignTermsSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: KarryamReferralCampaignTermsMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: KarryamReferralCampaignTermsMaxAggregateInputType
+  }
+
+  export type GetKarryamReferralCampaignTermsAggregateType<T extends KarryamReferralCampaignTermsAggregateArgs> = {
+        [P in keyof T & keyof AggregateKarryamReferralCampaignTerms]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateKarryamReferralCampaignTerms[P]>
+      : GetScalarType<T[P], AggregateKarryamReferralCampaignTerms[P]>
+  }
+
+
+
+
+  export type KarryamReferralCampaignTermsGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: KarryamReferralCampaignTermsWhereInput
+    orderBy?: KarryamReferralCampaignTermsOrderByWithAggregationInput | KarryamReferralCampaignTermsOrderByWithAggregationInput[]
+    by: KarryamReferralCampaignTermsScalarFieldEnum[] | KarryamReferralCampaignTermsScalarFieldEnum
+    having?: KarryamReferralCampaignTermsScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: KarryamReferralCampaignTermsCountAggregateInputType | true
+    _avg?: KarryamReferralCampaignTermsAvgAggregateInputType
+    _sum?: KarryamReferralCampaignTermsSumAggregateInputType
+    _min?: KarryamReferralCampaignTermsMinAggregateInputType
+    _max?: KarryamReferralCampaignTermsMaxAggregateInputType
+  }
+
+  export type KarryamReferralCampaignTermsGroupByOutputType = {
+    id: string
+    campaignId: string
+    revision: number
+    title: string
+    body: string
+    contentSha256: string
+    requiresAcceptance: boolean
+    createdBy: string
+    createdAt: Date
+    _count: KarryamReferralCampaignTermsCountAggregateOutputType | null
+    _avg: KarryamReferralCampaignTermsAvgAggregateOutputType | null
+    _sum: KarryamReferralCampaignTermsSumAggregateOutputType | null
+    _min: KarryamReferralCampaignTermsMinAggregateOutputType | null
+    _max: KarryamReferralCampaignTermsMaxAggregateOutputType | null
+  }
+
+  type GetKarryamReferralCampaignTermsGroupByPayload<T extends KarryamReferralCampaignTermsGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<KarryamReferralCampaignTermsGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof KarryamReferralCampaignTermsGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], KarryamReferralCampaignTermsGroupByOutputType[P]>
+            : GetScalarType<T[P], KarryamReferralCampaignTermsGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type KarryamReferralCampaignTermsSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    campaignId?: boolean
+    revision?: boolean
+    title?: boolean
+    body?: boolean
+    contentSha256?: boolean
+    requiresAcceptance?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["karryamReferralCampaignTerms"]>
+
+  export type KarryamReferralCampaignTermsSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    campaignId?: boolean
+    revision?: boolean
+    title?: boolean
+    body?: boolean
+    contentSha256?: boolean
+    requiresAcceptance?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["karryamReferralCampaignTerms"]>
+
+  export type KarryamReferralCampaignTermsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    campaignId?: boolean
+    revision?: boolean
+    title?: boolean
+    body?: boolean
+    contentSha256?: boolean
+    requiresAcceptance?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["karryamReferralCampaignTerms"]>
+
+  export type KarryamReferralCampaignTermsSelectScalar = {
+    id?: boolean
+    campaignId?: boolean
+    revision?: boolean
+    title?: boolean
+    body?: boolean
+    contentSha256?: boolean
+    requiresAcceptance?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+  }
+
+  export type KarryamReferralCampaignTermsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "campaignId" | "revision" | "title" | "body" | "contentSha256" | "requiresAcceptance" | "createdBy" | "createdAt", ExtArgs["result"]["karryamReferralCampaignTerms"]>
+  export type KarryamReferralCampaignTermsInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }
+  export type KarryamReferralCampaignTermsIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }
+  export type KarryamReferralCampaignTermsIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }
+
+  export type $KarryamReferralCampaignTermsPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "KarryamReferralCampaignTerms"
+    objects: {
+      campaign: Prisma.$KarryamReferralCampaignPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      campaignId: string
+      revision: number
+      title: string
+      body: string
+      contentSha256: string
+      requiresAcceptance: boolean
+      createdBy: string
+      createdAt: Date
+    }, ExtArgs["result"]["karryamReferralCampaignTerms"]>
+    composites: {}
+  }
+
+  type KarryamReferralCampaignTermsGetPayload<S extends boolean | null | undefined | KarryamReferralCampaignTermsDefaultArgs> = $Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload, S>
+
+  type KarryamReferralCampaignTermsCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<KarryamReferralCampaignTermsFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: KarryamReferralCampaignTermsCountAggregateInputType | true
+    }
+
+  export interface KarryamReferralCampaignTermsDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['KarryamReferralCampaignTerms'], meta: { name: 'KarryamReferralCampaignTerms' } }
+    /**
+     * Find zero or one KarryamReferralCampaignTerms that matches the filter.
+     * @param {KarryamReferralCampaignTermsFindUniqueArgs} args - Arguments to find a KarryamReferralCampaignTerms
+     * @example
+     * // Get one KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends KarryamReferralCampaignTermsFindUniqueArgs>(args: SelectSubset<T, KarryamReferralCampaignTermsFindUniqueArgs<ExtArgs>>): Prisma__KarryamReferralCampaignTermsClient<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one KarryamReferralCampaignTerms that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {KarryamReferralCampaignTermsFindUniqueOrThrowArgs} args - Arguments to find a KarryamReferralCampaignTerms
+     * @example
+     * // Get one KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends KarryamReferralCampaignTermsFindUniqueOrThrowArgs>(args: SelectSubset<T, KarryamReferralCampaignTermsFindUniqueOrThrowArgs<ExtArgs>>): Prisma__KarryamReferralCampaignTermsClient<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first KarryamReferralCampaignTerms that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignTermsFindFirstArgs} args - Arguments to find a KarryamReferralCampaignTerms
+     * @example
+     * // Get one KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends KarryamReferralCampaignTermsFindFirstArgs>(args?: SelectSubset<T, KarryamReferralCampaignTermsFindFirstArgs<ExtArgs>>): Prisma__KarryamReferralCampaignTermsClient<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first KarryamReferralCampaignTerms that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignTermsFindFirstOrThrowArgs} args - Arguments to find a KarryamReferralCampaignTerms
+     * @example
+     * // Get one KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends KarryamReferralCampaignTermsFindFirstOrThrowArgs>(args?: SelectSubset<T, KarryamReferralCampaignTermsFindFirstOrThrowArgs<ExtArgs>>): Prisma__KarryamReferralCampaignTermsClient<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more KarryamReferralCampaignTerms that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignTermsFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.findMany()
+     * 
+     * // Get first 10 KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const karryamReferralCampaignTermsWithIdOnly = await prisma.karryamReferralCampaignTerms.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends KarryamReferralCampaignTermsFindManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignTermsFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a KarryamReferralCampaignTerms.
+     * @param {KarryamReferralCampaignTermsCreateArgs} args - Arguments to create a KarryamReferralCampaignTerms.
+     * @example
+     * // Create one KarryamReferralCampaignTerms
+     * const KarryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.create({
+     *   data: {
+     *     // ... data to create a KarryamReferralCampaignTerms
+     *   }
+     * })
+     * 
+     */
+    create<T extends KarryamReferralCampaignTermsCreateArgs>(args: SelectSubset<T, KarryamReferralCampaignTermsCreateArgs<ExtArgs>>): Prisma__KarryamReferralCampaignTermsClient<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many KarryamReferralCampaignTerms.
+     * @param {KarryamReferralCampaignTermsCreateManyArgs} args - Arguments to create many KarryamReferralCampaignTerms.
+     * @example
+     * // Create many KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends KarryamReferralCampaignTermsCreateManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignTermsCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many KarryamReferralCampaignTerms and returns the data saved in the database.
+     * @param {KarryamReferralCampaignTermsCreateManyAndReturnArgs} args - Arguments to create many KarryamReferralCampaignTerms.
+     * @example
+     * // Create many KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many KarryamReferralCampaignTerms and only return the `id`
+     * const karryamReferralCampaignTermsWithIdOnly = await prisma.karryamReferralCampaignTerms.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends KarryamReferralCampaignTermsCreateManyAndReturnArgs>(args?: SelectSubset<T, KarryamReferralCampaignTermsCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a KarryamReferralCampaignTerms.
+     * @param {KarryamReferralCampaignTermsDeleteArgs} args - Arguments to delete one KarryamReferralCampaignTerms.
+     * @example
+     * // Delete one KarryamReferralCampaignTerms
+     * const KarryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.delete({
+     *   where: {
+     *     // ... filter to delete one KarryamReferralCampaignTerms
+     *   }
+     * })
+     * 
+     */
+    delete<T extends KarryamReferralCampaignTermsDeleteArgs>(args: SelectSubset<T, KarryamReferralCampaignTermsDeleteArgs<ExtArgs>>): Prisma__KarryamReferralCampaignTermsClient<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one KarryamReferralCampaignTerms.
+     * @param {KarryamReferralCampaignTermsUpdateArgs} args - Arguments to update one KarryamReferralCampaignTerms.
+     * @example
+     * // Update one KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends KarryamReferralCampaignTermsUpdateArgs>(args: SelectSubset<T, KarryamReferralCampaignTermsUpdateArgs<ExtArgs>>): Prisma__KarryamReferralCampaignTermsClient<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more KarryamReferralCampaignTerms.
+     * @param {KarryamReferralCampaignTermsDeleteManyArgs} args - Arguments to filter KarryamReferralCampaignTerms to delete.
+     * @example
+     * // Delete a few KarryamReferralCampaignTerms
+     * const { count } = await prisma.karryamReferralCampaignTerms.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends KarryamReferralCampaignTermsDeleteManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignTermsDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more KarryamReferralCampaignTerms.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignTermsUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends KarryamReferralCampaignTermsUpdateManyArgs>(args: SelectSubset<T, KarryamReferralCampaignTermsUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more KarryamReferralCampaignTerms and returns the data updated in the database.
+     * @param {KarryamReferralCampaignTermsUpdateManyAndReturnArgs} args - Arguments to update many KarryamReferralCampaignTerms.
+     * @example
+     * // Update many KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more KarryamReferralCampaignTerms and only return the `id`
+     * const karryamReferralCampaignTermsWithIdOnly = await prisma.karryamReferralCampaignTerms.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends KarryamReferralCampaignTermsUpdateManyAndReturnArgs>(args: SelectSubset<T, KarryamReferralCampaignTermsUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one KarryamReferralCampaignTerms.
+     * @param {KarryamReferralCampaignTermsUpsertArgs} args - Arguments to update or create a KarryamReferralCampaignTerms.
+     * @example
+     * // Update or create a KarryamReferralCampaignTerms
+     * const karryamReferralCampaignTerms = await prisma.karryamReferralCampaignTerms.upsert({
+     *   create: {
+     *     // ... data to create a KarryamReferralCampaignTerms
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the KarryamReferralCampaignTerms we want to update
+     *   }
+     * })
+     */
+    upsert<T extends KarryamReferralCampaignTermsUpsertArgs>(args: SelectSubset<T, KarryamReferralCampaignTermsUpsertArgs<ExtArgs>>): Prisma__KarryamReferralCampaignTermsClient<$Result.GetResult<Prisma.$KarryamReferralCampaignTermsPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of KarryamReferralCampaignTerms.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignTermsCountArgs} args - Arguments to filter KarryamReferralCampaignTerms to count.
+     * @example
+     * // Count the number of KarryamReferralCampaignTerms
+     * const count = await prisma.karryamReferralCampaignTerms.count({
+     *   where: {
+     *     // ... the filter for the KarryamReferralCampaignTerms we want to count
+     *   }
+     * })
+    **/
+    count<T extends KarryamReferralCampaignTermsCountArgs>(
+      args?: Subset<T, KarryamReferralCampaignTermsCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], KarryamReferralCampaignTermsCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a KarryamReferralCampaignTerms.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignTermsAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends KarryamReferralCampaignTermsAggregateArgs>(args: Subset<T, KarryamReferralCampaignTermsAggregateArgs>): Prisma.PrismaPromise<GetKarryamReferralCampaignTermsAggregateType<T>>
+
+    /**
+     * Group by KarryamReferralCampaignTerms.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignTermsGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends KarryamReferralCampaignTermsGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: KarryamReferralCampaignTermsGroupByArgs['orderBy'] }
+        : { orderBy?: KarryamReferralCampaignTermsGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, KarryamReferralCampaignTermsGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetKarryamReferralCampaignTermsGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the KarryamReferralCampaignTerms model
+   */
+  readonly fields: KarryamReferralCampaignTermsFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for KarryamReferralCampaignTerms.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__KarryamReferralCampaignTermsClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    campaign<T extends KarryamReferralCampaignDefaultArgs<ExtArgs> = {}>(args?: Subset<T, KarryamReferralCampaignDefaultArgs<ExtArgs>>): Prisma__KarryamReferralCampaignClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the KarryamReferralCampaignTerms model
+   */
+  interface KarryamReferralCampaignTermsFieldRefs {
+    readonly id: FieldRef<"KarryamReferralCampaignTerms", 'String'>
+    readonly campaignId: FieldRef<"KarryamReferralCampaignTerms", 'String'>
+    readonly revision: FieldRef<"KarryamReferralCampaignTerms", 'Int'>
+    readonly title: FieldRef<"KarryamReferralCampaignTerms", 'String'>
+    readonly body: FieldRef<"KarryamReferralCampaignTerms", 'String'>
+    readonly contentSha256: FieldRef<"KarryamReferralCampaignTerms", 'String'>
+    readonly requiresAcceptance: FieldRef<"KarryamReferralCampaignTerms", 'Boolean'>
+    readonly createdBy: FieldRef<"KarryamReferralCampaignTerms", 'String'>
+    readonly createdAt: FieldRef<"KarryamReferralCampaignTerms", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * KarryamReferralCampaignTerms findUnique
+   */
+  export type KarryamReferralCampaignTermsFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignTerms to fetch.
+     */
+    where: KarryamReferralCampaignTermsWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignTerms findUniqueOrThrow
+   */
+  export type KarryamReferralCampaignTermsFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignTerms to fetch.
+     */
+    where: KarryamReferralCampaignTermsWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignTerms findFirst
+   */
+  export type KarryamReferralCampaignTermsFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignTerms to fetch.
+     */
+    where?: KarryamReferralCampaignTermsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignTerms to fetch.
+     */
+    orderBy?: KarryamReferralCampaignTermsOrderByWithRelationInput | KarryamReferralCampaignTermsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for KarryamReferralCampaignTerms.
+     */
+    cursor?: KarryamReferralCampaignTermsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignTerms from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignTerms.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaignTerms.
+     */
+    distinct?: KarryamReferralCampaignTermsScalarFieldEnum | KarryamReferralCampaignTermsScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaignTerms findFirstOrThrow
+   */
+  export type KarryamReferralCampaignTermsFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignTerms to fetch.
+     */
+    where?: KarryamReferralCampaignTermsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignTerms to fetch.
+     */
+    orderBy?: KarryamReferralCampaignTermsOrderByWithRelationInput | KarryamReferralCampaignTermsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for KarryamReferralCampaignTerms.
+     */
+    cursor?: KarryamReferralCampaignTermsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignTerms from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignTerms.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaignTerms.
+     */
+    distinct?: KarryamReferralCampaignTermsScalarFieldEnum | KarryamReferralCampaignTermsScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaignTerms findMany
+   */
+  export type KarryamReferralCampaignTermsFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignTerms to fetch.
+     */
+    where?: KarryamReferralCampaignTermsWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignTerms to fetch.
+     */
+    orderBy?: KarryamReferralCampaignTermsOrderByWithRelationInput | KarryamReferralCampaignTermsOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing KarryamReferralCampaignTerms.
+     */
+    cursor?: KarryamReferralCampaignTermsWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignTerms from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignTerms.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaignTerms.
+     */
+    distinct?: KarryamReferralCampaignTermsScalarFieldEnum | KarryamReferralCampaignTermsScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaignTerms create
+   */
+  export type KarryamReferralCampaignTermsCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsInclude<ExtArgs> | null
+    /**
+     * The data needed to create a KarryamReferralCampaignTerms.
+     */
+    data: XOR<KarryamReferralCampaignTermsCreateInput, KarryamReferralCampaignTermsUncheckedCreateInput>
+  }
+
+  /**
+   * KarryamReferralCampaignTerms createMany
+   */
+  export type KarryamReferralCampaignTermsCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many KarryamReferralCampaignTerms.
+     */
+    data: KarryamReferralCampaignTermsCreateManyInput | KarryamReferralCampaignTermsCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * KarryamReferralCampaignTerms createManyAndReturn
+   */
+  export type KarryamReferralCampaignTermsCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * The data used to create many KarryamReferralCampaignTerms.
+     */
+    data: KarryamReferralCampaignTermsCreateManyInput | KarryamReferralCampaignTermsCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * KarryamReferralCampaignTerms update
+   */
+  export type KarryamReferralCampaignTermsUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsInclude<ExtArgs> | null
+    /**
+     * The data needed to update a KarryamReferralCampaignTerms.
+     */
+    data: XOR<KarryamReferralCampaignTermsUpdateInput, KarryamReferralCampaignTermsUncheckedUpdateInput>
+    /**
+     * Choose, which KarryamReferralCampaignTerms to update.
+     */
+    where: KarryamReferralCampaignTermsWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignTerms updateMany
+   */
+  export type KarryamReferralCampaignTermsUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update KarryamReferralCampaignTerms.
+     */
+    data: XOR<KarryamReferralCampaignTermsUpdateManyMutationInput, KarryamReferralCampaignTermsUncheckedUpdateManyInput>
+    /**
+     * Filter which KarryamReferralCampaignTerms to update
+     */
+    where?: KarryamReferralCampaignTermsWhereInput
+    /**
+     * Limit how many KarryamReferralCampaignTerms to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * KarryamReferralCampaignTerms updateManyAndReturn
+   */
+  export type KarryamReferralCampaignTermsUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * The data used to update KarryamReferralCampaignTerms.
+     */
+    data: XOR<KarryamReferralCampaignTermsUpdateManyMutationInput, KarryamReferralCampaignTermsUncheckedUpdateManyInput>
+    /**
+     * Filter which KarryamReferralCampaignTerms to update
+     */
+    where?: KarryamReferralCampaignTermsWhereInput
+    /**
+     * Limit how many KarryamReferralCampaignTerms to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * KarryamReferralCampaignTerms upsert
+   */
+  export type KarryamReferralCampaignTermsUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsInclude<ExtArgs> | null
+    /**
+     * The filter to search for the KarryamReferralCampaignTerms to update in case it exists.
+     */
+    where: KarryamReferralCampaignTermsWhereUniqueInput
+    /**
+     * In case the KarryamReferralCampaignTerms found by the `where` argument doesn't exist, create a new KarryamReferralCampaignTerms with this data.
+     */
+    create: XOR<KarryamReferralCampaignTermsCreateInput, KarryamReferralCampaignTermsUncheckedCreateInput>
+    /**
+     * In case the KarryamReferralCampaignTerms was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<KarryamReferralCampaignTermsUpdateInput, KarryamReferralCampaignTermsUncheckedUpdateInput>
+  }
+
+  /**
+   * KarryamReferralCampaignTerms delete
+   */
+  export type KarryamReferralCampaignTermsDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsInclude<ExtArgs> | null
+    /**
+     * Filter which KarryamReferralCampaignTerms to delete.
+     */
+    where: KarryamReferralCampaignTermsWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignTerms deleteMany
+   */
+  export type KarryamReferralCampaignTermsDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which KarryamReferralCampaignTerms to delete
+     */
+    where?: KarryamReferralCampaignTermsWhereInput
+    /**
+     * Limit how many KarryamReferralCampaignTerms to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * KarryamReferralCampaignTerms without action
+   */
+  export type KarryamReferralCampaignTermsDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignTerms
+     */
+    select?: KarryamReferralCampaignTermsSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignTerms
+     */
+    omit?: KarryamReferralCampaignTermsOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignTermsInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model KarryamReferralCampaignPush
+   */
+
+  export type AggregateKarryamReferralCampaignPush = {
+    _count: KarryamReferralCampaignPushCountAggregateOutputType | null
+    _avg: KarryamReferralCampaignPushAvgAggregateOutputType | null
+    _sum: KarryamReferralCampaignPushSumAggregateOutputType | null
+    _min: KarryamReferralCampaignPushMinAggregateOutputType | null
+    _max: KarryamReferralCampaignPushMaxAggregateOutputType | null
+  }
+
+  export type KarryamReferralCampaignPushAvgAggregateOutputType = {
+    revision: number | null
+    termsRevision: number | null
+    expectedVersion: number | null
+    httpStatus: number | null
+  }
+
+  export type KarryamReferralCampaignPushSumAggregateOutputType = {
+    revision: number | null
+    termsRevision: number | null
+    expectedVersion: number | null
+    httpStatus: number | null
+  }
+
+  export type KarryamReferralCampaignPushMinAggregateOutputType = {
+    id: string | null
+    campaignId: string | null
+    action: string | null
+    revision: number | null
+    termsRevision: number | null
+    commandId: string | null
+    commandDigest: string | null
+    expectedVersion: number | null
+    mode: string | null
+    actionRequestId: string | null
+    outcome: string | null
+    httpStatus: number | null
+    reason: string | null
+    operationId: string | null
+    createdBy: string | null
+    createdAt: Date | null
+  }
+
+  export type KarryamReferralCampaignPushMaxAggregateOutputType = {
+    id: string | null
+    campaignId: string | null
+    action: string | null
+    revision: number | null
+    termsRevision: number | null
+    commandId: string | null
+    commandDigest: string | null
+    expectedVersion: number | null
+    mode: string | null
+    actionRequestId: string | null
+    outcome: string | null
+    httpStatus: number | null
+    reason: string | null
+    operationId: string | null
+    createdBy: string | null
+    createdAt: Date | null
+  }
+
+  export type KarryamReferralCampaignPushCountAggregateOutputType = {
+    id: number
+    campaignId: number
+    action: number
+    revision: number
+    termsRevision: number
+    commandId: number
+    commandDigest: number
+    expectedVersion: number
+    mode: number
+    actionRequestId: number
+    outcome: number
+    httpStatus: number
+    reason: number
+    operationId: number
+    createdBy: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type KarryamReferralCampaignPushAvgAggregateInputType = {
+    revision?: true
+    termsRevision?: true
+    expectedVersion?: true
+    httpStatus?: true
+  }
+
+  export type KarryamReferralCampaignPushSumAggregateInputType = {
+    revision?: true
+    termsRevision?: true
+    expectedVersion?: true
+    httpStatus?: true
+  }
+
+  export type KarryamReferralCampaignPushMinAggregateInputType = {
+    id?: true
+    campaignId?: true
+    action?: true
+    revision?: true
+    termsRevision?: true
+    commandId?: true
+    commandDigest?: true
+    expectedVersion?: true
+    mode?: true
+    actionRequestId?: true
+    outcome?: true
+    httpStatus?: true
+    reason?: true
+    operationId?: true
+    createdBy?: true
+    createdAt?: true
+  }
+
+  export type KarryamReferralCampaignPushMaxAggregateInputType = {
+    id?: true
+    campaignId?: true
+    action?: true
+    revision?: true
+    termsRevision?: true
+    commandId?: true
+    commandDigest?: true
+    expectedVersion?: true
+    mode?: true
+    actionRequestId?: true
+    outcome?: true
+    httpStatus?: true
+    reason?: true
+    operationId?: true
+    createdBy?: true
+    createdAt?: true
+  }
+
+  export type KarryamReferralCampaignPushCountAggregateInputType = {
+    id?: true
+    campaignId?: true
+    action?: true
+    revision?: true
+    termsRevision?: true
+    commandId?: true
+    commandDigest?: true
+    expectedVersion?: true
+    mode?: true
+    actionRequestId?: true
+    outcome?: true
+    httpStatus?: true
+    reason?: true
+    operationId?: true
+    createdBy?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type KarryamReferralCampaignPushAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which KarryamReferralCampaignPush to aggregate.
+     */
+    where?: KarryamReferralCampaignPushWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignPushes to fetch.
+     */
+    orderBy?: KarryamReferralCampaignPushOrderByWithRelationInput | KarryamReferralCampaignPushOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: KarryamReferralCampaignPushWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignPushes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignPushes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned KarryamReferralCampaignPushes
+    **/
+    _count?: true | KarryamReferralCampaignPushCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: KarryamReferralCampaignPushAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: KarryamReferralCampaignPushSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: KarryamReferralCampaignPushMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: KarryamReferralCampaignPushMaxAggregateInputType
+  }
+
+  export type GetKarryamReferralCampaignPushAggregateType<T extends KarryamReferralCampaignPushAggregateArgs> = {
+        [P in keyof T & keyof AggregateKarryamReferralCampaignPush]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateKarryamReferralCampaignPush[P]>
+      : GetScalarType<T[P], AggregateKarryamReferralCampaignPush[P]>
+  }
+
+
+
+
+  export type KarryamReferralCampaignPushGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: KarryamReferralCampaignPushWhereInput
+    orderBy?: KarryamReferralCampaignPushOrderByWithAggregationInput | KarryamReferralCampaignPushOrderByWithAggregationInput[]
+    by: KarryamReferralCampaignPushScalarFieldEnum[] | KarryamReferralCampaignPushScalarFieldEnum
+    having?: KarryamReferralCampaignPushScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: KarryamReferralCampaignPushCountAggregateInputType | true
+    _avg?: KarryamReferralCampaignPushAvgAggregateInputType
+    _sum?: KarryamReferralCampaignPushSumAggregateInputType
+    _min?: KarryamReferralCampaignPushMinAggregateInputType
+    _max?: KarryamReferralCampaignPushMaxAggregateInputType
+  }
+
+  export type KarryamReferralCampaignPushGroupByOutputType = {
+    id: string
+    campaignId: string
+    action: string
+    revision: number | null
+    termsRevision: number | null
+    commandId: string
+    commandDigest: string
+    expectedVersion: number
+    mode: string
+    actionRequestId: string | null
+    outcome: string
+    httpStatus: number | null
+    reason: string | null
+    operationId: string | null
+    createdBy: string
+    createdAt: Date
+    _count: KarryamReferralCampaignPushCountAggregateOutputType | null
+    _avg: KarryamReferralCampaignPushAvgAggregateOutputType | null
+    _sum: KarryamReferralCampaignPushSumAggregateOutputType | null
+    _min: KarryamReferralCampaignPushMinAggregateOutputType | null
+    _max: KarryamReferralCampaignPushMaxAggregateOutputType | null
+  }
+
+  type GetKarryamReferralCampaignPushGroupByPayload<T extends KarryamReferralCampaignPushGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<KarryamReferralCampaignPushGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof KarryamReferralCampaignPushGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], KarryamReferralCampaignPushGroupByOutputType[P]>
+            : GetScalarType<T[P], KarryamReferralCampaignPushGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type KarryamReferralCampaignPushSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    campaignId?: boolean
+    action?: boolean
+    revision?: boolean
+    termsRevision?: boolean
+    commandId?: boolean
+    commandDigest?: boolean
+    expectedVersion?: boolean
+    mode?: boolean
+    actionRequestId?: boolean
+    outcome?: boolean
+    httpStatus?: boolean
+    reason?: boolean
+    operationId?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["karryamReferralCampaignPush"]>
+
+  export type KarryamReferralCampaignPushSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    campaignId?: boolean
+    action?: boolean
+    revision?: boolean
+    termsRevision?: boolean
+    commandId?: boolean
+    commandDigest?: boolean
+    expectedVersion?: boolean
+    mode?: boolean
+    actionRequestId?: boolean
+    outcome?: boolean
+    httpStatus?: boolean
+    reason?: boolean
+    operationId?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["karryamReferralCampaignPush"]>
+
+  export type KarryamReferralCampaignPushSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    campaignId?: boolean
+    action?: boolean
+    revision?: boolean
+    termsRevision?: boolean
+    commandId?: boolean
+    commandDigest?: boolean
+    expectedVersion?: boolean
+    mode?: boolean
+    actionRequestId?: boolean
+    outcome?: boolean
+    httpStatus?: boolean
+    reason?: boolean
+    operationId?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["karryamReferralCampaignPush"]>
+
+  export type KarryamReferralCampaignPushSelectScalar = {
+    id?: boolean
+    campaignId?: boolean
+    action?: boolean
+    revision?: boolean
+    termsRevision?: boolean
+    commandId?: boolean
+    commandDigest?: boolean
+    expectedVersion?: boolean
+    mode?: boolean
+    actionRequestId?: boolean
+    outcome?: boolean
+    httpStatus?: boolean
+    reason?: boolean
+    operationId?: boolean
+    createdBy?: boolean
+    createdAt?: boolean
+  }
+
+  export type KarryamReferralCampaignPushOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "campaignId" | "action" | "revision" | "termsRevision" | "commandId" | "commandDigest" | "expectedVersion" | "mode" | "actionRequestId" | "outcome" | "httpStatus" | "reason" | "operationId" | "createdBy" | "createdAt", ExtArgs["result"]["karryamReferralCampaignPush"]>
+  export type KarryamReferralCampaignPushInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }
+  export type KarryamReferralCampaignPushIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }
+  export type KarryamReferralCampaignPushIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    campaign?: boolean | KarryamReferralCampaignDefaultArgs<ExtArgs>
+  }
+
+  export type $KarryamReferralCampaignPushPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "KarryamReferralCampaignPush"
+    objects: {
+      campaign: Prisma.$KarryamReferralCampaignPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      campaignId: string
+      action: string
+      revision: number | null
+      termsRevision: number | null
+      commandId: string
+      commandDigest: string
+      expectedVersion: number
+      mode: string
+      actionRequestId: string | null
+      outcome: string
+      httpStatus: number | null
+      reason: string | null
+      operationId: string | null
+      createdBy: string
+      createdAt: Date
+    }, ExtArgs["result"]["karryamReferralCampaignPush"]>
+    composites: {}
+  }
+
+  type KarryamReferralCampaignPushGetPayload<S extends boolean | null | undefined | KarryamReferralCampaignPushDefaultArgs> = $Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload, S>
+
+  type KarryamReferralCampaignPushCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<KarryamReferralCampaignPushFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: KarryamReferralCampaignPushCountAggregateInputType | true
+    }
+
+  export interface KarryamReferralCampaignPushDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['KarryamReferralCampaignPush'], meta: { name: 'KarryamReferralCampaignPush' } }
+    /**
+     * Find zero or one KarryamReferralCampaignPush that matches the filter.
+     * @param {KarryamReferralCampaignPushFindUniqueArgs} args - Arguments to find a KarryamReferralCampaignPush
+     * @example
+     * // Get one KarryamReferralCampaignPush
+     * const karryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends KarryamReferralCampaignPushFindUniqueArgs>(args: SelectSubset<T, KarryamReferralCampaignPushFindUniqueArgs<ExtArgs>>): Prisma__KarryamReferralCampaignPushClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one KarryamReferralCampaignPush that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {KarryamReferralCampaignPushFindUniqueOrThrowArgs} args - Arguments to find a KarryamReferralCampaignPush
+     * @example
+     * // Get one KarryamReferralCampaignPush
+     * const karryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends KarryamReferralCampaignPushFindUniqueOrThrowArgs>(args: SelectSubset<T, KarryamReferralCampaignPushFindUniqueOrThrowArgs<ExtArgs>>): Prisma__KarryamReferralCampaignPushClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first KarryamReferralCampaignPush that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignPushFindFirstArgs} args - Arguments to find a KarryamReferralCampaignPush
+     * @example
+     * // Get one KarryamReferralCampaignPush
+     * const karryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends KarryamReferralCampaignPushFindFirstArgs>(args?: SelectSubset<T, KarryamReferralCampaignPushFindFirstArgs<ExtArgs>>): Prisma__KarryamReferralCampaignPushClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first KarryamReferralCampaignPush that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignPushFindFirstOrThrowArgs} args - Arguments to find a KarryamReferralCampaignPush
+     * @example
+     * // Get one KarryamReferralCampaignPush
+     * const karryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends KarryamReferralCampaignPushFindFirstOrThrowArgs>(args?: SelectSubset<T, KarryamReferralCampaignPushFindFirstOrThrowArgs<ExtArgs>>): Prisma__KarryamReferralCampaignPushClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more KarryamReferralCampaignPushes that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignPushFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all KarryamReferralCampaignPushes
+     * const karryamReferralCampaignPushes = await prisma.karryamReferralCampaignPush.findMany()
+     * 
+     * // Get first 10 KarryamReferralCampaignPushes
+     * const karryamReferralCampaignPushes = await prisma.karryamReferralCampaignPush.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const karryamReferralCampaignPushWithIdOnly = await prisma.karryamReferralCampaignPush.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends KarryamReferralCampaignPushFindManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignPushFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a KarryamReferralCampaignPush.
+     * @param {KarryamReferralCampaignPushCreateArgs} args - Arguments to create a KarryamReferralCampaignPush.
+     * @example
+     * // Create one KarryamReferralCampaignPush
+     * const KarryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.create({
+     *   data: {
+     *     // ... data to create a KarryamReferralCampaignPush
+     *   }
+     * })
+     * 
+     */
+    create<T extends KarryamReferralCampaignPushCreateArgs>(args: SelectSubset<T, KarryamReferralCampaignPushCreateArgs<ExtArgs>>): Prisma__KarryamReferralCampaignPushClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many KarryamReferralCampaignPushes.
+     * @param {KarryamReferralCampaignPushCreateManyArgs} args - Arguments to create many KarryamReferralCampaignPushes.
+     * @example
+     * // Create many KarryamReferralCampaignPushes
+     * const karryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends KarryamReferralCampaignPushCreateManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignPushCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many KarryamReferralCampaignPushes and returns the data saved in the database.
+     * @param {KarryamReferralCampaignPushCreateManyAndReturnArgs} args - Arguments to create many KarryamReferralCampaignPushes.
+     * @example
+     * // Create many KarryamReferralCampaignPushes
+     * const karryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many KarryamReferralCampaignPushes and only return the `id`
+     * const karryamReferralCampaignPushWithIdOnly = await prisma.karryamReferralCampaignPush.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends KarryamReferralCampaignPushCreateManyAndReturnArgs>(args?: SelectSubset<T, KarryamReferralCampaignPushCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a KarryamReferralCampaignPush.
+     * @param {KarryamReferralCampaignPushDeleteArgs} args - Arguments to delete one KarryamReferralCampaignPush.
+     * @example
+     * // Delete one KarryamReferralCampaignPush
+     * const KarryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.delete({
+     *   where: {
+     *     // ... filter to delete one KarryamReferralCampaignPush
+     *   }
+     * })
+     * 
+     */
+    delete<T extends KarryamReferralCampaignPushDeleteArgs>(args: SelectSubset<T, KarryamReferralCampaignPushDeleteArgs<ExtArgs>>): Prisma__KarryamReferralCampaignPushClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one KarryamReferralCampaignPush.
+     * @param {KarryamReferralCampaignPushUpdateArgs} args - Arguments to update one KarryamReferralCampaignPush.
+     * @example
+     * // Update one KarryamReferralCampaignPush
+     * const karryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends KarryamReferralCampaignPushUpdateArgs>(args: SelectSubset<T, KarryamReferralCampaignPushUpdateArgs<ExtArgs>>): Prisma__KarryamReferralCampaignPushClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more KarryamReferralCampaignPushes.
+     * @param {KarryamReferralCampaignPushDeleteManyArgs} args - Arguments to filter KarryamReferralCampaignPushes to delete.
+     * @example
+     * // Delete a few KarryamReferralCampaignPushes
+     * const { count } = await prisma.karryamReferralCampaignPush.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends KarryamReferralCampaignPushDeleteManyArgs>(args?: SelectSubset<T, KarryamReferralCampaignPushDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more KarryamReferralCampaignPushes.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignPushUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many KarryamReferralCampaignPushes
+     * const karryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends KarryamReferralCampaignPushUpdateManyArgs>(args: SelectSubset<T, KarryamReferralCampaignPushUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more KarryamReferralCampaignPushes and returns the data updated in the database.
+     * @param {KarryamReferralCampaignPushUpdateManyAndReturnArgs} args - Arguments to update many KarryamReferralCampaignPushes.
+     * @example
+     * // Update many KarryamReferralCampaignPushes
+     * const karryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more KarryamReferralCampaignPushes and only return the `id`
+     * const karryamReferralCampaignPushWithIdOnly = await prisma.karryamReferralCampaignPush.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends KarryamReferralCampaignPushUpdateManyAndReturnArgs>(args: SelectSubset<T, KarryamReferralCampaignPushUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one KarryamReferralCampaignPush.
+     * @param {KarryamReferralCampaignPushUpsertArgs} args - Arguments to update or create a KarryamReferralCampaignPush.
+     * @example
+     * // Update or create a KarryamReferralCampaignPush
+     * const karryamReferralCampaignPush = await prisma.karryamReferralCampaignPush.upsert({
+     *   create: {
+     *     // ... data to create a KarryamReferralCampaignPush
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the KarryamReferralCampaignPush we want to update
+     *   }
+     * })
+     */
+    upsert<T extends KarryamReferralCampaignPushUpsertArgs>(args: SelectSubset<T, KarryamReferralCampaignPushUpsertArgs<ExtArgs>>): Prisma__KarryamReferralCampaignPushClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPushPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of KarryamReferralCampaignPushes.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignPushCountArgs} args - Arguments to filter KarryamReferralCampaignPushes to count.
+     * @example
+     * // Count the number of KarryamReferralCampaignPushes
+     * const count = await prisma.karryamReferralCampaignPush.count({
+     *   where: {
+     *     // ... the filter for the KarryamReferralCampaignPushes we want to count
+     *   }
+     * })
+    **/
+    count<T extends KarryamReferralCampaignPushCountArgs>(
+      args?: Subset<T, KarryamReferralCampaignPushCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], KarryamReferralCampaignPushCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a KarryamReferralCampaignPush.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignPushAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends KarryamReferralCampaignPushAggregateArgs>(args: Subset<T, KarryamReferralCampaignPushAggregateArgs>): Prisma.PrismaPromise<GetKarryamReferralCampaignPushAggregateType<T>>
+
+    /**
+     * Group by KarryamReferralCampaignPush.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {KarryamReferralCampaignPushGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends KarryamReferralCampaignPushGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: KarryamReferralCampaignPushGroupByArgs['orderBy'] }
+        : { orderBy?: KarryamReferralCampaignPushGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, KarryamReferralCampaignPushGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetKarryamReferralCampaignPushGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the KarryamReferralCampaignPush model
+   */
+  readonly fields: KarryamReferralCampaignPushFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for KarryamReferralCampaignPush.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__KarryamReferralCampaignPushClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    campaign<T extends KarryamReferralCampaignDefaultArgs<ExtArgs> = {}>(args?: Subset<T, KarryamReferralCampaignDefaultArgs<ExtArgs>>): Prisma__KarryamReferralCampaignClient<$Result.GetResult<Prisma.$KarryamReferralCampaignPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the KarryamReferralCampaignPush model
+   */
+  interface KarryamReferralCampaignPushFieldRefs {
+    readonly id: FieldRef<"KarryamReferralCampaignPush", 'String'>
+    readonly campaignId: FieldRef<"KarryamReferralCampaignPush", 'String'>
+    readonly action: FieldRef<"KarryamReferralCampaignPush", 'String'>
+    readonly revision: FieldRef<"KarryamReferralCampaignPush", 'Int'>
+    readonly termsRevision: FieldRef<"KarryamReferralCampaignPush", 'Int'>
+    readonly commandId: FieldRef<"KarryamReferralCampaignPush", 'String'>
+    readonly commandDigest: FieldRef<"KarryamReferralCampaignPush", 'String'>
+    readonly expectedVersion: FieldRef<"KarryamReferralCampaignPush", 'Int'>
+    readonly mode: FieldRef<"KarryamReferralCampaignPush", 'String'>
+    readonly actionRequestId: FieldRef<"KarryamReferralCampaignPush", 'String'>
+    readonly outcome: FieldRef<"KarryamReferralCampaignPush", 'String'>
+    readonly httpStatus: FieldRef<"KarryamReferralCampaignPush", 'Int'>
+    readonly reason: FieldRef<"KarryamReferralCampaignPush", 'String'>
+    readonly operationId: FieldRef<"KarryamReferralCampaignPush", 'String'>
+    readonly createdBy: FieldRef<"KarryamReferralCampaignPush", 'String'>
+    readonly createdAt: FieldRef<"KarryamReferralCampaignPush", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * KarryamReferralCampaignPush findUnique
+   */
+  export type KarryamReferralCampaignPushFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignPush to fetch.
+     */
+    where: KarryamReferralCampaignPushWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignPush findUniqueOrThrow
+   */
+  export type KarryamReferralCampaignPushFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignPush to fetch.
+     */
+    where: KarryamReferralCampaignPushWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignPush findFirst
+   */
+  export type KarryamReferralCampaignPushFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignPush to fetch.
+     */
+    where?: KarryamReferralCampaignPushWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignPushes to fetch.
+     */
+    orderBy?: KarryamReferralCampaignPushOrderByWithRelationInput | KarryamReferralCampaignPushOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for KarryamReferralCampaignPushes.
+     */
+    cursor?: KarryamReferralCampaignPushWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignPushes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignPushes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaignPushes.
+     */
+    distinct?: KarryamReferralCampaignPushScalarFieldEnum | KarryamReferralCampaignPushScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaignPush findFirstOrThrow
+   */
+  export type KarryamReferralCampaignPushFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignPush to fetch.
+     */
+    where?: KarryamReferralCampaignPushWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignPushes to fetch.
+     */
+    orderBy?: KarryamReferralCampaignPushOrderByWithRelationInput | KarryamReferralCampaignPushOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for KarryamReferralCampaignPushes.
+     */
+    cursor?: KarryamReferralCampaignPushWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignPushes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignPushes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaignPushes.
+     */
+    distinct?: KarryamReferralCampaignPushScalarFieldEnum | KarryamReferralCampaignPushScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaignPush findMany
+   */
+  export type KarryamReferralCampaignPushFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushInclude<ExtArgs> | null
+    /**
+     * Filter, which KarryamReferralCampaignPushes to fetch.
+     */
+    where?: KarryamReferralCampaignPushWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of KarryamReferralCampaignPushes to fetch.
+     */
+    orderBy?: KarryamReferralCampaignPushOrderByWithRelationInput | KarryamReferralCampaignPushOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing KarryamReferralCampaignPushes.
+     */
+    cursor?: KarryamReferralCampaignPushWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` KarryamReferralCampaignPushes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` KarryamReferralCampaignPushes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of KarryamReferralCampaignPushes.
+     */
+    distinct?: KarryamReferralCampaignPushScalarFieldEnum | KarryamReferralCampaignPushScalarFieldEnum[]
+  }
+
+  /**
+   * KarryamReferralCampaignPush create
+   */
+  export type KarryamReferralCampaignPushCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushInclude<ExtArgs> | null
+    /**
+     * The data needed to create a KarryamReferralCampaignPush.
+     */
+    data: XOR<KarryamReferralCampaignPushCreateInput, KarryamReferralCampaignPushUncheckedCreateInput>
+  }
+
+  /**
+   * KarryamReferralCampaignPush createMany
+   */
+  export type KarryamReferralCampaignPushCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many KarryamReferralCampaignPushes.
+     */
+    data: KarryamReferralCampaignPushCreateManyInput | KarryamReferralCampaignPushCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * KarryamReferralCampaignPush createManyAndReturn
+   */
+  export type KarryamReferralCampaignPushCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * The data used to create many KarryamReferralCampaignPushes.
+     */
+    data: KarryamReferralCampaignPushCreateManyInput | KarryamReferralCampaignPushCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * KarryamReferralCampaignPush update
+   */
+  export type KarryamReferralCampaignPushUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushInclude<ExtArgs> | null
+    /**
+     * The data needed to update a KarryamReferralCampaignPush.
+     */
+    data: XOR<KarryamReferralCampaignPushUpdateInput, KarryamReferralCampaignPushUncheckedUpdateInput>
+    /**
+     * Choose, which KarryamReferralCampaignPush to update.
+     */
+    where: KarryamReferralCampaignPushWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignPush updateMany
+   */
+  export type KarryamReferralCampaignPushUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update KarryamReferralCampaignPushes.
+     */
+    data: XOR<KarryamReferralCampaignPushUpdateManyMutationInput, KarryamReferralCampaignPushUncheckedUpdateManyInput>
+    /**
+     * Filter which KarryamReferralCampaignPushes to update
+     */
+    where?: KarryamReferralCampaignPushWhereInput
+    /**
+     * Limit how many KarryamReferralCampaignPushes to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * KarryamReferralCampaignPush updateManyAndReturn
+   */
+  export type KarryamReferralCampaignPushUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * The data used to update KarryamReferralCampaignPushes.
+     */
+    data: XOR<KarryamReferralCampaignPushUpdateManyMutationInput, KarryamReferralCampaignPushUncheckedUpdateManyInput>
+    /**
+     * Filter which KarryamReferralCampaignPushes to update
+     */
+    where?: KarryamReferralCampaignPushWhereInput
+    /**
+     * Limit how many KarryamReferralCampaignPushes to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * KarryamReferralCampaignPush upsert
+   */
+  export type KarryamReferralCampaignPushUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushInclude<ExtArgs> | null
+    /**
+     * The filter to search for the KarryamReferralCampaignPush to update in case it exists.
+     */
+    where: KarryamReferralCampaignPushWhereUniqueInput
+    /**
+     * In case the KarryamReferralCampaignPush found by the `where` argument doesn't exist, create a new KarryamReferralCampaignPush with this data.
+     */
+    create: XOR<KarryamReferralCampaignPushCreateInput, KarryamReferralCampaignPushUncheckedCreateInput>
+    /**
+     * In case the KarryamReferralCampaignPush was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<KarryamReferralCampaignPushUpdateInput, KarryamReferralCampaignPushUncheckedUpdateInput>
+  }
+
+  /**
+   * KarryamReferralCampaignPush delete
+   */
+  export type KarryamReferralCampaignPushDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushInclude<ExtArgs> | null
+    /**
+     * Filter which KarryamReferralCampaignPush to delete.
+     */
+    where: KarryamReferralCampaignPushWhereUniqueInput
+  }
+
+  /**
+   * KarryamReferralCampaignPush deleteMany
+   */
+  export type KarryamReferralCampaignPushDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which KarryamReferralCampaignPushes to delete
+     */
+    where?: KarryamReferralCampaignPushWhereInput
+    /**
+     * Limit how many KarryamReferralCampaignPushes to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * KarryamReferralCampaignPush without action
+   */
+  export type KarryamReferralCampaignPushDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the KarryamReferralCampaignPush
+     */
+    select?: KarryamReferralCampaignPushSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the KarryamReferralCampaignPush
+     */
+    omit?: KarryamReferralCampaignPushOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: KarryamReferralCampaignPushInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -272340,6 +277501,71 @@ export namespace Prisma {
   };
 
   export type HqVerificationDecisionScalarFieldEnum = (typeof HqVerificationDecisionScalarFieldEnum)[keyof typeof HqVerificationDecisionScalarFieldEnum]
+
+
+  export const KarryamReferralCampaignScalarFieldEnum: {
+    id: 'id',
+    code: 'code',
+    currentRevision: 'currentRevision',
+    currentTermsRevision: 'currentTermsRevision',
+    createdBy: 'createdBy',
+    updatedBy: 'updatedBy',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type KarryamReferralCampaignScalarFieldEnum = (typeof KarryamReferralCampaignScalarFieldEnum)[keyof typeof KarryamReferralCampaignScalarFieldEnum]
+
+
+  export const KarryamReferralCampaignRevisionScalarFieldEnum: {
+    id: 'id',
+    campaignId: 'campaignId',
+    revision: 'revision',
+    content: 'content',
+    contentSha256: 'contentSha256',
+    note: 'note',
+    createdBy: 'createdBy',
+    createdAt: 'createdAt'
+  };
+
+  export type KarryamReferralCampaignRevisionScalarFieldEnum = (typeof KarryamReferralCampaignRevisionScalarFieldEnum)[keyof typeof KarryamReferralCampaignRevisionScalarFieldEnum]
+
+
+  export const KarryamReferralCampaignTermsScalarFieldEnum: {
+    id: 'id',
+    campaignId: 'campaignId',
+    revision: 'revision',
+    title: 'title',
+    body: 'body',
+    contentSha256: 'contentSha256',
+    requiresAcceptance: 'requiresAcceptance',
+    createdBy: 'createdBy',
+    createdAt: 'createdAt'
+  };
+
+  export type KarryamReferralCampaignTermsScalarFieldEnum = (typeof KarryamReferralCampaignTermsScalarFieldEnum)[keyof typeof KarryamReferralCampaignTermsScalarFieldEnum]
+
+
+  export const KarryamReferralCampaignPushScalarFieldEnum: {
+    id: 'id',
+    campaignId: 'campaignId',
+    action: 'action',
+    revision: 'revision',
+    termsRevision: 'termsRevision',
+    commandId: 'commandId',
+    commandDigest: 'commandDigest',
+    expectedVersion: 'expectedVersion',
+    mode: 'mode',
+    actionRequestId: 'actionRequestId',
+    outcome: 'outcome',
+    httpStatus: 'httpStatus',
+    reason: 'reason',
+    operationId: 'operationId',
+    createdBy: 'createdBy',
+    createdAt: 'createdAt'
+  };
+
+  export type KarryamReferralCampaignPushScalarFieldEnum = (typeof KarryamReferralCampaignPushScalarFieldEnum)[keyof typeof KarryamReferralCampaignPushScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -294509,6 +299735,347 @@ export namespace Prisma {
     confirmedAt?: DateTimeNullableWithAggregatesFilter<"HqVerificationDecision"> | Date | string | null
     createdAt?: DateTimeWithAggregatesFilter<"HqVerificationDecision"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"HqVerificationDecision"> | Date | string
+  }
+
+  export type KarryamReferralCampaignWhereInput = {
+    AND?: KarryamReferralCampaignWhereInput | KarryamReferralCampaignWhereInput[]
+    OR?: KarryamReferralCampaignWhereInput[]
+    NOT?: KarryamReferralCampaignWhereInput | KarryamReferralCampaignWhereInput[]
+    id?: UuidFilter<"KarryamReferralCampaign"> | string
+    code?: StringFilter<"KarryamReferralCampaign"> | string
+    currentRevision?: IntFilter<"KarryamReferralCampaign"> | number
+    currentTermsRevision?: IntNullableFilter<"KarryamReferralCampaign"> | number | null
+    createdBy?: StringFilter<"KarryamReferralCampaign"> | string
+    updatedBy?: StringFilter<"KarryamReferralCampaign"> | string
+    createdAt?: DateTimeFilter<"KarryamReferralCampaign"> | Date | string
+    updatedAt?: DateTimeFilter<"KarryamReferralCampaign"> | Date | string
+    revisions?: KarryamReferralCampaignRevisionListRelationFilter
+    terms?: KarryamReferralCampaignTermsListRelationFilter
+    pushes?: KarryamReferralCampaignPushListRelationFilter
+  }
+
+  export type KarryamReferralCampaignOrderByWithRelationInput = {
+    id?: SortOrder
+    code?: SortOrder
+    currentRevision?: SortOrder
+    currentTermsRevision?: SortOrderInput | SortOrder
+    createdBy?: SortOrder
+    updatedBy?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    revisions?: KarryamReferralCampaignRevisionOrderByRelationAggregateInput
+    terms?: KarryamReferralCampaignTermsOrderByRelationAggregateInput
+    pushes?: KarryamReferralCampaignPushOrderByRelationAggregateInput
+  }
+
+  export type KarryamReferralCampaignWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    code?: string
+    AND?: KarryamReferralCampaignWhereInput | KarryamReferralCampaignWhereInput[]
+    OR?: KarryamReferralCampaignWhereInput[]
+    NOT?: KarryamReferralCampaignWhereInput | KarryamReferralCampaignWhereInput[]
+    currentRevision?: IntFilter<"KarryamReferralCampaign"> | number
+    currentTermsRevision?: IntNullableFilter<"KarryamReferralCampaign"> | number | null
+    createdBy?: StringFilter<"KarryamReferralCampaign"> | string
+    updatedBy?: StringFilter<"KarryamReferralCampaign"> | string
+    createdAt?: DateTimeFilter<"KarryamReferralCampaign"> | Date | string
+    updatedAt?: DateTimeFilter<"KarryamReferralCampaign"> | Date | string
+    revisions?: KarryamReferralCampaignRevisionListRelationFilter
+    terms?: KarryamReferralCampaignTermsListRelationFilter
+    pushes?: KarryamReferralCampaignPushListRelationFilter
+  }, "id" | "code">
+
+  export type KarryamReferralCampaignOrderByWithAggregationInput = {
+    id?: SortOrder
+    code?: SortOrder
+    currentRevision?: SortOrder
+    currentTermsRevision?: SortOrderInput | SortOrder
+    createdBy?: SortOrder
+    updatedBy?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: KarryamReferralCampaignCountOrderByAggregateInput
+    _avg?: KarryamReferralCampaignAvgOrderByAggregateInput
+    _max?: KarryamReferralCampaignMaxOrderByAggregateInput
+    _min?: KarryamReferralCampaignMinOrderByAggregateInput
+    _sum?: KarryamReferralCampaignSumOrderByAggregateInput
+  }
+
+  export type KarryamReferralCampaignScalarWhereWithAggregatesInput = {
+    AND?: KarryamReferralCampaignScalarWhereWithAggregatesInput | KarryamReferralCampaignScalarWhereWithAggregatesInput[]
+    OR?: KarryamReferralCampaignScalarWhereWithAggregatesInput[]
+    NOT?: KarryamReferralCampaignScalarWhereWithAggregatesInput | KarryamReferralCampaignScalarWhereWithAggregatesInput[]
+    id?: UuidWithAggregatesFilter<"KarryamReferralCampaign"> | string
+    code?: StringWithAggregatesFilter<"KarryamReferralCampaign"> | string
+    currentRevision?: IntWithAggregatesFilter<"KarryamReferralCampaign"> | number
+    currentTermsRevision?: IntNullableWithAggregatesFilter<"KarryamReferralCampaign"> | number | null
+    createdBy?: StringWithAggregatesFilter<"KarryamReferralCampaign"> | string
+    updatedBy?: StringWithAggregatesFilter<"KarryamReferralCampaign"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"KarryamReferralCampaign"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"KarryamReferralCampaign"> | Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionWhereInput = {
+    AND?: KarryamReferralCampaignRevisionWhereInput | KarryamReferralCampaignRevisionWhereInput[]
+    OR?: KarryamReferralCampaignRevisionWhereInput[]
+    NOT?: KarryamReferralCampaignRevisionWhereInput | KarryamReferralCampaignRevisionWhereInput[]
+    id?: UuidFilter<"KarryamReferralCampaignRevision"> | string
+    campaignId?: UuidFilter<"KarryamReferralCampaignRevision"> | string
+    revision?: IntFilter<"KarryamReferralCampaignRevision"> | number
+    content?: JsonFilter<"KarryamReferralCampaignRevision">
+    contentSha256?: StringFilter<"KarryamReferralCampaignRevision"> | string
+    note?: StringNullableFilter<"KarryamReferralCampaignRevision"> | string | null
+    createdBy?: StringFilter<"KarryamReferralCampaignRevision"> | string
+    createdAt?: DateTimeFilter<"KarryamReferralCampaignRevision"> | Date | string
+    campaign?: XOR<KarryamReferralCampaignScalarRelationFilter, KarryamReferralCampaignWhereInput>
+  }
+
+  export type KarryamReferralCampaignRevisionOrderByWithRelationInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    revision?: SortOrder
+    content?: SortOrder
+    contentSha256?: SortOrder
+    note?: SortOrderInput | SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+    campaign?: KarryamReferralCampaignOrderByWithRelationInput
+  }
+
+  export type KarryamReferralCampaignRevisionWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    campaignId_revision?: KarryamReferralCampaignRevisionCampaignIdRevisionCompoundUniqueInput
+    AND?: KarryamReferralCampaignRevisionWhereInput | KarryamReferralCampaignRevisionWhereInput[]
+    OR?: KarryamReferralCampaignRevisionWhereInput[]
+    NOT?: KarryamReferralCampaignRevisionWhereInput | KarryamReferralCampaignRevisionWhereInput[]
+    campaignId?: UuidFilter<"KarryamReferralCampaignRevision"> | string
+    revision?: IntFilter<"KarryamReferralCampaignRevision"> | number
+    content?: JsonFilter<"KarryamReferralCampaignRevision">
+    contentSha256?: StringFilter<"KarryamReferralCampaignRevision"> | string
+    note?: StringNullableFilter<"KarryamReferralCampaignRevision"> | string | null
+    createdBy?: StringFilter<"KarryamReferralCampaignRevision"> | string
+    createdAt?: DateTimeFilter<"KarryamReferralCampaignRevision"> | Date | string
+    campaign?: XOR<KarryamReferralCampaignScalarRelationFilter, KarryamReferralCampaignWhereInput>
+  }, "id" | "campaignId_revision">
+
+  export type KarryamReferralCampaignRevisionOrderByWithAggregationInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    revision?: SortOrder
+    content?: SortOrder
+    contentSha256?: SortOrder
+    note?: SortOrderInput | SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+    _count?: KarryamReferralCampaignRevisionCountOrderByAggregateInput
+    _avg?: KarryamReferralCampaignRevisionAvgOrderByAggregateInput
+    _max?: KarryamReferralCampaignRevisionMaxOrderByAggregateInput
+    _min?: KarryamReferralCampaignRevisionMinOrderByAggregateInput
+    _sum?: KarryamReferralCampaignRevisionSumOrderByAggregateInput
+  }
+
+  export type KarryamReferralCampaignRevisionScalarWhereWithAggregatesInput = {
+    AND?: KarryamReferralCampaignRevisionScalarWhereWithAggregatesInput | KarryamReferralCampaignRevisionScalarWhereWithAggregatesInput[]
+    OR?: KarryamReferralCampaignRevisionScalarWhereWithAggregatesInput[]
+    NOT?: KarryamReferralCampaignRevisionScalarWhereWithAggregatesInput | KarryamReferralCampaignRevisionScalarWhereWithAggregatesInput[]
+    id?: UuidWithAggregatesFilter<"KarryamReferralCampaignRevision"> | string
+    campaignId?: UuidWithAggregatesFilter<"KarryamReferralCampaignRevision"> | string
+    revision?: IntWithAggregatesFilter<"KarryamReferralCampaignRevision"> | number
+    content?: JsonWithAggregatesFilter<"KarryamReferralCampaignRevision">
+    contentSha256?: StringWithAggregatesFilter<"KarryamReferralCampaignRevision"> | string
+    note?: StringNullableWithAggregatesFilter<"KarryamReferralCampaignRevision"> | string | null
+    createdBy?: StringWithAggregatesFilter<"KarryamReferralCampaignRevision"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"KarryamReferralCampaignRevision"> | Date | string
+  }
+
+  export type KarryamReferralCampaignTermsWhereInput = {
+    AND?: KarryamReferralCampaignTermsWhereInput | KarryamReferralCampaignTermsWhereInput[]
+    OR?: KarryamReferralCampaignTermsWhereInput[]
+    NOT?: KarryamReferralCampaignTermsWhereInput | KarryamReferralCampaignTermsWhereInput[]
+    id?: UuidFilter<"KarryamReferralCampaignTerms"> | string
+    campaignId?: UuidFilter<"KarryamReferralCampaignTerms"> | string
+    revision?: IntFilter<"KarryamReferralCampaignTerms"> | number
+    title?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    body?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    contentSha256?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    requiresAcceptance?: BoolFilter<"KarryamReferralCampaignTerms"> | boolean
+    createdBy?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    createdAt?: DateTimeFilter<"KarryamReferralCampaignTerms"> | Date | string
+    campaign?: XOR<KarryamReferralCampaignScalarRelationFilter, KarryamReferralCampaignWhereInput>
+  }
+
+  export type KarryamReferralCampaignTermsOrderByWithRelationInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    revision?: SortOrder
+    title?: SortOrder
+    body?: SortOrder
+    contentSha256?: SortOrder
+    requiresAcceptance?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+    campaign?: KarryamReferralCampaignOrderByWithRelationInput
+  }
+
+  export type KarryamReferralCampaignTermsWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    campaignId_revision?: KarryamReferralCampaignTermsCampaignIdRevisionCompoundUniqueInput
+    AND?: KarryamReferralCampaignTermsWhereInput | KarryamReferralCampaignTermsWhereInput[]
+    OR?: KarryamReferralCampaignTermsWhereInput[]
+    NOT?: KarryamReferralCampaignTermsWhereInput | KarryamReferralCampaignTermsWhereInput[]
+    campaignId?: UuidFilter<"KarryamReferralCampaignTerms"> | string
+    revision?: IntFilter<"KarryamReferralCampaignTerms"> | number
+    title?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    body?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    contentSha256?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    requiresAcceptance?: BoolFilter<"KarryamReferralCampaignTerms"> | boolean
+    createdBy?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    createdAt?: DateTimeFilter<"KarryamReferralCampaignTerms"> | Date | string
+    campaign?: XOR<KarryamReferralCampaignScalarRelationFilter, KarryamReferralCampaignWhereInput>
+  }, "id" | "campaignId_revision">
+
+  export type KarryamReferralCampaignTermsOrderByWithAggregationInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    revision?: SortOrder
+    title?: SortOrder
+    body?: SortOrder
+    contentSha256?: SortOrder
+    requiresAcceptance?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+    _count?: KarryamReferralCampaignTermsCountOrderByAggregateInput
+    _avg?: KarryamReferralCampaignTermsAvgOrderByAggregateInput
+    _max?: KarryamReferralCampaignTermsMaxOrderByAggregateInput
+    _min?: KarryamReferralCampaignTermsMinOrderByAggregateInput
+    _sum?: KarryamReferralCampaignTermsSumOrderByAggregateInput
+  }
+
+  export type KarryamReferralCampaignTermsScalarWhereWithAggregatesInput = {
+    AND?: KarryamReferralCampaignTermsScalarWhereWithAggregatesInput | KarryamReferralCampaignTermsScalarWhereWithAggregatesInput[]
+    OR?: KarryamReferralCampaignTermsScalarWhereWithAggregatesInput[]
+    NOT?: KarryamReferralCampaignTermsScalarWhereWithAggregatesInput | KarryamReferralCampaignTermsScalarWhereWithAggregatesInput[]
+    id?: UuidWithAggregatesFilter<"KarryamReferralCampaignTerms"> | string
+    campaignId?: UuidWithAggregatesFilter<"KarryamReferralCampaignTerms"> | string
+    revision?: IntWithAggregatesFilter<"KarryamReferralCampaignTerms"> | number
+    title?: StringWithAggregatesFilter<"KarryamReferralCampaignTerms"> | string
+    body?: StringWithAggregatesFilter<"KarryamReferralCampaignTerms"> | string
+    contentSha256?: StringWithAggregatesFilter<"KarryamReferralCampaignTerms"> | string
+    requiresAcceptance?: BoolWithAggregatesFilter<"KarryamReferralCampaignTerms"> | boolean
+    createdBy?: StringWithAggregatesFilter<"KarryamReferralCampaignTerms"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"KarryamReferralCampaignTerms"> | Date | string
+  }
+
+  export type KarryamReferralCampaignPushWhereInput = {
+    AND?: KarryamReferralCampaignPushWhereInput | KarryamReferralCampaignPushWhereInput[]
+    OR?: KarryamReferralCampaignPushWhereInput[]
+    NOT?: KarryamReferralCampaignPushWhereInput | KarryamReferralCampaignPushWhereInput[]
+    id?: UuidFilter<"KarryamReferralCampaignPush"> | string
+    campaignId?: UuidFilter<"KarryamReferralCampaignPush"> | string
+    action?: StringFilter<"KarryamReferralCampaignPush"> | string
+    revision?: IntNullableFilter<"KarryamReferralCampaignPush"> | number | null
+    termsRevision?: IntNullableFilter<"KarryamReferralCampaignPush"> | number | null
+    commandId?: UuidFilter<"KarryamReferralCampaignPush"> | string
+    commandDigest?: StringFilter<"KarryamReferralCampaignPush"> | string
+    expectedVersion?: IntFilter<"KarryamReferralCampaignPush"> | number
+    mode?: StringFilter<"KarryamReferralCampaignPush"> | string
+    actionRequestId?: UuidNullableFilter<"KarryamReferralCampaignPush"> | string | null
+    outcome?: StringFilter<"KarryamReferralCampaignPush"> | string
+    httpStatus?: IntNullableFilter<"KarryamReferralCampaignPush"> | number | null
+    reason?: StringNullableFilter<"KarryamReferralCampaignPush"> | string | null
+    operationId?: StringNullableFilter<"KarryamReferralCampaignPush"> | string | null
+    createdBy?: StringFilter<"KarryamReferralCampaignPush"> | string
+    createdAt?: DateTimeFilter<"KarryamReferralCampaignPush"> | Date | string
+    campaign?: XOR<KarryamReferralCampaignScalarRelationFilter, KarryamReferralCampaignWhereInput>
+  }
+
+  export type KarryamReferralCampaignPushOrderByWithRelationInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    action?: SortOrder
+    revision?: SortOrderInput | SortOrder
+    termsRevision?: SortOrderInput | SortOrder
+    commandId?: SortOrder
+    commandDigest?: SortOrder
+    expectedVersion?: SortOrder
+    mode?: SortOrder
+    actionRequestId?: SortOrderInput | SortOrder
+    outcome?: SortOrder
+    httpStatus?: SortOrderInput | SortOrder
+    reason?: SortOrderInput | SortOrder
+    operationId?: SortOrderInput | SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+    campaign?: KarryamReferralCampaignOrderByWithRelationInput
+  }
+
+  export type KarryamReferralCampaignPushWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    commandId?: string
+    AND?: KarryamReferralCampaignPushWhereInput | KarryamReferralCampaignPushWhereInput[]
+    OR?: KarryamReferralCampaignPushWhereInput[]
+    NOT?: KarryamReferralCampaignPushWhereInput | KarryamReferralCampaignPushWhereInput[]
+    campaignId?: UuidFilter<"KarryamReferralCampaignPush"> | string
+    action?: StringFilter<"KarryamReferralCampaignPush"> | string
+    revision?: IntNullableFilter<"KarryamReferralCampaignPush"> | number | null
+    termsRevision?: IntNullableFilter<"KarryamReferralCampaignPush"> | number | null
+    commandDigest?: StringFilter<"KarryamReferralCampaignPush"> | string
+    expectedVersion?: IntFilter<"KarryamReferralCampaignPush"> | number
+    mode?: StringFilter<"KarryamReferralCampaignPush"> | string
+    actionRequestId?: UuidNullableFilter<"KarryamReferralCampaignPush"> | string | null
+    outcome?: StringFilter<"KarryamReferralCampaignPush"> | string
+    httpStatus?: IntNullableFilter<"KarryamReferralCampaignPush"> | number | null
+    reason?: StringNullableFilter<"KarryamReferralCampaignPush"> | string | null
+    operationId?: StringNullableFilter<"KarryamReferralCampaignPush"> | string | null
+    createdBy?: StringFilter<"KarryamReferralCampaignPush"> | string
+    createdAt?: DateTimeFilter<"KarryamReferralCampaignPush"> | Date | string
+    campaign?: XOR<KarryamReferralCampaignScalarRelationFilter, KarryamReferralCampaignWhereInput>
+  }, "id" | "commandId">
+
+  export type KarryamReferralCampaignPushOrderByWithAggregationInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    action?: SortOrder
+    revision?: SortOrderInput | SortOrder
+    termsRevision?: SortOrderInput | SortOrder
+    commandId?: SortOrder
+    commandDigest?: SortOrder
+    expectedVersion?: SortOrder
+    mode?: SortOrder
+    actionRequestId?: SortOrderInput | SortOrder
+    outcome?: SortOrder
+    httpStatus?: SortOrderInput | SortOrder
+    reason?: SortOrderInput | SortOrder
+    operationId?: SortOrderInput | SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+    _count?: KarryamReferralCampaignPushCountOrderByAggregateInput
+    _avg?: KarryamReferralCampaignPushAvgOrderByAggregateInput
+    _max?: KarryamReferralCampaignPushMaxOrderByAggregateInput
+    _min?: KarryamReferralCampaignPushMinOrderByAggregateInput
+    _sum?: KarryamReferralCampaignPushSumOrderByAggregateInput
+  }
+
+  export type KarryamReferralCampaignPushScalarWhereWithAggregatesInput = {
+    AND?: KarryamReferralCampaignPushScalarWhereWithAggregatesInput | KarryamReferralCampaignPushScalarWhereWithAggregatesInput[]
+    OR?: KarryamReferralCampaignPushScalarWhereWithAggregatesInput[]
+    NOT?: KarryamReferralCampaignPushScalarWhereWithAggregatesInput | KarryamReferralCampaignPushScalarWhereWithAggregatesInput[]
+    id?: UuidWithAggregatesFilter<"KarryamReferralCampaignPush"> | string
+    campaignId?: UuidWithAggregatesFilter<"KarryamReferralCampaignPush"> | string
+    action?: StringWithAggregatesFilter<"KarryamReferralCampaignPush"> | string
+    revision?: IntNullableWithAggregatesFilter<"KarryamReferralCampaignPush"> | number | null
+    termsRevision?: IntNullableWithAggregatesFilter<"KarryamReferralCampaignPush"> | number | null
+    commandId?: UuidWithAggregatesFilter<"KarryamReferralCampaignPush"> | string
+    commandDigest?: StringWithAggregatesFilter<"KarryamReferralCampaignPush"> | string
+    expectedVersion?: IntWithAggregatesFilter<"KarryamReferralCampaignPush"> | number
+    mode?: StringWithAggregatesFilter<"KarryamReferralCampaignPush"> | string
+    actionRequestId?: UuidNullableWithAggregatesFilter<"KarryamReferralCampaignPush"> | string | null
+    outcome?: StringWithAggregatesFilter<"KarryamReferralCampaignPush"> | string
+    httpStatus?: IntNullableWithAggregatesFilter<"KarryamReferralCampaignPush"> | number | null
+    reason?: StringNullableWithAggregatesFilter<"KarryamReferralCampaignPush"> | string | null
+    operationId?: StringNullableWithAggregatesFilter<"KarryamReferralCampaignPush"> | string | null
+    createdBy?: StringWithAggregatesFilter<"KarryamReferralCampaignPush"> | string
+    createdAt?: DateTimeWithAggregatesFilter<"KarryamReferralCampaignPush"> | Date | string
   }
 
   export type AdminUserCreateInput = {
@@ -317447,6 +323014,386 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type KarryamReferralCampaignCreateInput = {
+    id?: string
+    code: string
+    currentRevision: number
+    currentTermsRevision?: number | null
+    createdBy: string
+    updatedBy: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    revisions?: KarryamReferralCampaignRevisionCreateNestedManyWithoutCampaignInput
+    terms?: KarryamReferralCampaignTermsCreateNestedManyWithoutCampaignInput
+    pushes?: KarryamReferralCampaignPushCreateNestedManyWithoutCampaignInput
+  }
+
+  export type KarryamReferralCampaignUncheckedCreateInput = {
+    id?: string
+    code: string
+    currentRevision: number
+    currentTermsRevision?: number | null
+    createdBy: string
+    updatedBy: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    revisions?: KarryamReferralCampaignRevisionUncheckedCreateNestedManyWithoutCampaignInput
+    terms?: KarryamReferralCampaignTermsUncheckedCreateNestedManyWithoutCampaignInput
+    pushes?: KarryamReferralCampaignPushUncheckedCreateNestedManyWithoutCampaignInput
+  }
+
+  export type KarryamReferralCampaignUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    currentRevision?: IntFieldUpdateOperationsInput | number
+    currentTermsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    updatedBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revisions?: KarryamReferralCampaignRevisionUpdateManyWithoutCampaignNestedInput
+    terms?: KarryamReferralCampaignTermsUpdateManyWithoutCampaignNestedInput
+    pushes?: KarryamReferralCampaignPushUpdateManyWithoutCampaignNestedInput
+  }
+
+  export type KarryamReferralCampaignUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    currentRevision?: IntFieldUpdateOperationsInput | number
+    currentTermsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    updatedBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revisions?: KarryamReferralCampaignRevisionUncheckedUpdateManyWithoutCampaignNestedInput
+    terms?: KarryamReferralCampaignTermsUncheckedUpdateManyWithoutCampaignNestedInput
+    pushes?: KarryamReferralCampaignPushUncheckedUpdateManyWithoutCampaignNestedInput
+  }
+
+  export type KarryamReferralCampaignCreateManyInput = {
+    id?: string
+    code: string
+    currentRevision: number
+    currentTermsRevision?: number | null
+    createdBy: string
+    updatedBy: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    currentRevision?: IntFieldUpdateOperationsInput | number
+    currentTermsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    updatedBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    currentRevision?: IntFieldUpdateOperationsInput | number
+    currentTermsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    updatedBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionCreateInput = {
+    id?: string
+    revision: number
+    content: JsonNullValueInput | InputJsonValue
+    contentSha256: string
+    note?: string | null
+    createdBy: string
+    createdAt?: Date | string
+    campaign: KarryamReferralCampaignCreateNestedOneWithoutRevisionsInput
+  }
+
+  export type KarryamReferralCampaignRevisionUncheckedCreateInput = {
+    id?: string
+    campaignId: string
+    revision: number
+    content: JsonNullValueInput | InputJsonValue
+    contentSha256: string
+    note?: string | null
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    content?: JsonNullValueInput | InputJsonValue
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    campaign?: KarryamReferralCampaignUpdateOneRequiredWithoutRevisionsNestedInput
+  }
+
+  export type KarryamReferralCampaignRevisionUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    campaignId?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    content?: JsonNullValueInput | InputJsonValue
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionCreateManyInput = {
+    id?: string
+    campaignId: string
+    revision: number
+    content: JsonNullValueInput | InputJsonValue
+    contentSha256: string
+    note?: string | null
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    content?: JsonNullValueInput | InputJsonValue
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    campaignId?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    content?: JsonNullValueInput | InputJsonValue
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignTermsCreateInput = {
+    id?: string
+    revision: number
+    title: string
+    body: string
+    contentSha256: string
+    requiresAcceptance: boolean
+    createdBy: string
+    createdAt?: Date | string
+    campaign: KarryamReferralCampaignCreateNestedOneWithoutTermsInput
+  }
+
+  export type KarryamReferralCampaignTermsUncheckedCreateInput = {
+    id?: string
+    campaignId: string
+    revision: number
+    title: string
+    body: string
+    contentSha256: string
+    requiresAcceptance: boolean
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignTermsUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    title?: StringFieldUpdateOperationsInput | string
+    body?: StringFieldUpdateOperationsInput | string
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    requiresAcceptance?: BoolFieldUpdateOperationsInput | boolean
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    campaign?: KarryamReferralCampaignUpdateOneRequiredWithoutTermsNestedInput
+  }
+
+  export type KarryamReferralCampaignTermsUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    campaignId?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    title?: StringFieldUpdateOperationsInput | string
+    body?: StringFieldUpdateOperationsInput | string
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    requiresAcceptance?: BoolFieldUpdateOperationsInput | boolean
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignTermsCreateManyInput = {
+    id?: string
+    campaignId: string
+    revision: number
+    title: string
+    body: string
+    contentSha256: string
+    requiresAcceptance: boolean
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignTermsUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    title?: StringFieldUpdateOperationsInput | string
+    body?: StringFieldUpdateOperationsInput | string
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    requiresAcceptance?: BoolFieldUpdateOperationsInput | boolean
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignTermsUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    campaignId?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    title?: StringFieldUpdateOperationsInput | string
+    body?: StringFieldUpdateOperationsInput | string
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    requiresAcceptance?: BoolFieldUpdateOperationsInput | boolean
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignPushCreateInput = {
+    id?: string
+    action: string
+    revision?: number | null
+    termsRevision?: number | null
+    commandId: string
+    commandDigest: string
+    expectedVersion: number
+    mode: string
+    actionRequestId?: string | null
+    outcome: string
+    httpStatus?: number | null
+    reason?: string | null
+    operationId?: string | null
+    createdBy: string
+    createdAt?: Date | string
+    campaign: KarryamReferralCampaignCreateNestedOneWithoutPushesInput
+  }
+
+  export type KarryamReferralCampaignPushUncheckedCreateInput = {
+    id?: string
+    campaignId: string
+    action: string
+    revision?: number | null
+    termsRevision?: number | null
+    commandId: string
+    commandDigest: string
+    expectedVersion: number
+    mode: string
+    actionRequestId?: string | null
+    outcome: string
+    httpStatus?: number | null
+    reason?: string | null
+    operationId?: string | null
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignPushUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    revision?: NullableIntFieldUpdateOperationsInput | number | null
+    termsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    mode?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    outcome?: StringFieldUpdateOperationsInput | string
+    httpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    campaign?: KarryamReferralCampaignUpdateOneRequiredWithoutPushesNestedInput
+  }
+
+  export type KarryamReferralCampaignPushUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    campaignId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    revision?: NullableIntFieldUpdateOperationsInput | number | null
+    termsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    mode?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    outcome?: StringFieldUpdateOperationsInput | string
+    httpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignPushCreateManyInput = {
+    id?: string
+    campaignId: string
+    action: string
+    revision?: number | null
+    termsRevision?: number | null
+    commandId: string
+    commandDigest: string
+    expectedVersion: number
+    mode: string
+    actionRequestId?: string | null
+    outcome: string
+    httpStatus?: number | null
+    reason?: string | null
+    operationId?: string | null
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignPushUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    revision?: NullableIntFieldUpdateOperationsInput | number | null
+    termsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    mode?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    outcome?: StringFieldUpdateOperationsInput | string
+    httpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignPushUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    campaignId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    revision?: NullableIntFieldUpdateOperationsInput | number | null
+    termsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    mode?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    outcome?: StringFieldUpdateOperationsInput | string
+    httpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -332928,6 +338875,248 @@ export namespace Prisma {
     expectedVersion?: SortOrder
     productHttpStatus?: SortOrder
     confirmedVersion?: SortOrder
+  }
+
+  export type KarryamReferralCampaignRevisionListRelationFilter = {
+    every?: KarryamReferralCampaignRevisionWhereInput
+    some?: KarryamReferralCampaignRevisionWhereInput
+    none?: KarryamReferralCampaignRevisionWhereInput
+  }
+
+  export type KarryamReferralCampaignTermsListRelationFilter = {
+    every?: KarryamReferralCampaignTermsWhereInput
+    some?: KarryamReferralCampaignTermsWhereInput
+    none?: KarryamReferralCampaignTermsWhereInput
+  }
+
+  export type KarryamReferralCampaignPushListRelationFilter = {
+    every?: KarryamReferralCampaignPushWhereInput
+    some?: KarryamReferralCampaignPushWhereInput
+    none?: KarryamReferralCampaignPushWhereInput
+  }
+
+  export type KarryamReferralCampaignRevisionOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type KarryamReferralCampaignTermsOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type KarryamReferralCampaignPushOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type KarryamReferralCampaignCountOrderByAggregateInput = {
+    id?: SortOrder
+    code?: SortOrder
+    currentRevision?: SortOrder
+    currentTermsRevision?: SortOrder
+    createdBy?: SortOrder
+    updatedBy?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignAvgOrderByAggregateInput = {
+    currentRevision?: SortOrder
+    currentTermsRevision?: SortOrder
+  }
+
+  export type KarryamReferralCampaignMaxOrderByAggregateInput = {
+    id?: SortOrder
+    code?: SortOrder
+    currentRevision?: SortOrder
+    currentTermsRevision?: SortOrder
+    createdBy?: SortOrder
+    updatedBy?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignMinOrderByAggregateInput = {
+    id?: SortOrder
+    code?: SortOrder
+    currentRevision?: SortOrder
+    currentTermsRevision?: SortOrder
+    createdBy?: SortOrder
+    updatedBy?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignSumOrderByAggregateInput = {
+    currentRevision?: SortOrder
+    currentTermsRevision?: SortOrder
+  }
+
+  export type KarryamReferralCampaignScalarRelationFilter = {
+    is?: KarryamReferralCampaignWhereInput
+    isNot?: KarryamReferralCampaignWhereInput
+  }
+
+  export type KarryamReferralCampaignRevisionCampaignIdRevisionCompoundUniqueInput = {
+    campaignId: string
+    revision: number
+  }
+
+  export type KarryamReferralCampaignRevisionCountOrderByAggregateInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    revision?: SortOrder
+    content?: SortOrder
+    contentSha256?: SortOrder
+    note?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignRevisionAvgOrderByAggregateInput = {
+    revision?: SortOrder
+  }
+
+  export type KarryamReferralCampaignRevisionMaxOrderByAggregateInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    revision?: SortOrder
+    contentSha256?: SortOrder
+    note?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignRevisionMinOrderByAggregateInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    revision?: SortOrder
+    contentSha256?: SortOrder
+    note?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignRevisionSumOrderByAggregateInput = {
+    revision?: SortOrder
+  }
+
+  export type KarryamReferralCampaignTermsCampaignIdRevisionCompoundUniqueInput = {
+    campaignId: string
+    revision: number
+  }
+
+  export type KarryamReferralCampaignTermsCountOrderByAggregateInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    revision?: SortOrder
+    title?: SortOrder
+    body?: SortOrder
+    contentSha256?: SortOrder
+    requiresAcceptance?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignTermsAvgOrderByAggregateInput = {
+    revision?: SortOrder
+  }
+
+  export type KarryamReferralCampaignTermsMaxOrderByAggregateInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    revision?: SortOrder
+    title?: SortOrder
+    body?: SortOrder
+    contentSha256?: SortOrder
+    requiresAcceptance?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignTermsMinOrderByAggregateInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    revision?: SortOrder
+    title?: SortOrder
+    body?: SortOrder
+    contentSha256?: SortOrder
+    requiresAcceptance?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignTermsSumOrderByAggregateInput = {
+    revision?: SortOrder
+  }
+
+  export type KarryamReferralCampaignPushCountOrderByAggregateInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    action?: SortOrder
+    revision?: SortOrder
+    termsRevision?: SortOrder
+    commandId?: SortOrder
+    commandDigest?: SortOrder
+    expectedVersion?: SortOrder
+    mode?: SortOrder
+    actionRequestId?: SortOrder
+    outcome?: SortOrder
+    httpStatus?: SortOrder
+    reason?: SortOrder
+    operationId?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignPushAvgOrderByAggregateInput = {
+    revision?: SortOrder
+    termsRevision?: SortOrder
+    expectedVersion?: SortOrder
+    httpStatus?: SortOrder
+  }
+
+  export type KarryamReferralCampaignPushMaxOrderByAggregateInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    action?: SortOrder
+    revision?: SortOrder
+    termsRevision?: SortOrder
+    commandId?: SortOrder
+    commandDigest?: SortOrder
+    expectedVersion?: SortOrder
+    mode?: SortOrder
+    actionRequestId?: SortOrder
+    outcome?: SortOrder
+    httpStatus?: SortOrder
+    reason?: SortOrder
+    operationId?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignPushMinOrderByAggregateInput = {
+    id?: SortOrder
+    campaignId?: SortOrder
+    action?: SortOrder
+    revision?: SortOrder
+    termsRevision?: SortOrder
+    commandId?: SortOrder
+    commandDigest?: SortOrder
+    expectedVersion?: SortOrder
+    mode?: SortOrder
+    actionRequestId?: SortOrder
+    outcome?: SortOrder
+    httpStatus?: SortOrder
+    reason?: SortOrder
+    operationId?: SortOrder
+    createdBy?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type KarryamReferralCampaignPushSumOrderByAggregateInput = {
+    revision?: SortOrder
+    termsRevision?: SortOrder
+    expectedVersion?: SortOrder
+    httpStatus?: SortOrder
   }
 
   export type AdminSessionCreateNestedManyWithoutAdminUserInput = {
@@ -349236,6 +355425,174 @@ export namespace Prisma {
     upsert?: HqVerificationCaseUpsertWithoutDecisionsInput
     connect?: HqVerificationCaseWhereUniqueInput
     update?: XOR<XOR<HqVerificationCaseUpdateToOneWithWhereWithoutDecisionsInput, HqVerificationCaseUpdateWithoutDecisionsInput>, HqVerificationCaseUncheckedUpdateWithoutDecisionsInput>
+  }
+
+  export type KarryamReferralCampaignRevisionCreateNestedManyWithoutCampaignInput = {
+    create?: XOR<KarryamReferralCampaignRevisionCreateWithoutCampaignInput, KarryamReferralCampaignRevisionUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignRevisionCreateWithoutCampaignInput[] | KarryamReferralCampaignRevisionUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignRevisionCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignRevisionCreateOrConnectWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignRevisionCreateManyCampaignInputEnvelope
+    connect?: KarryamReferralCampaignRevisionWhereUniqueInput | KarryamReferralCampaignRevisionWhereUniqueInput[]
+  }
+
+  export type KarryamReferralCampaignTermsCreateNestedManyWithoutCampaignInput = {
+    create?: XOR<KarryamReferralCampaignTermsCreateWithoutCampaignInput, KarryamReferralCampaignTermsUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignTermsCreateWithoutCampaignInput[] | KarryamReferralCampaignTermsUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignTermsCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignTermsCreateOrConnectWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignTermsCreateManyCampaignInputEnvelope
+    connect?: KarryamReferralCampaignTermsWhereUniqueInput | KarryamReferralCampaignTermsWhereUniqueInput[]
+  }
+
+  export type KarryamReferralCampaignPushCreateNestedManyWithoutCampaignInput = {
+    create?: XOR<KarryamReferralCampaignPushCreateWithoutCampaignInput, KarryamReferralCampaignPushUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignPushCreateWithoutCampaignInput[] | KarryamReferralCampaignPushUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignPushCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignPushCreateOrConnectWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignPushCreateManyCampaignInputEnvelope
+    connect?: KarryamReferralCampaignPushWhereUniqueInput | KarryamReferralCampaignPushWhereUniqueInput[]
+  }
+
+  export type KarryamReferralCampaignRevisionUncheckedCreateNestedManyWithoutCampaignInput = {
+    create?: XOR<KarryamReferralCampaignRevisionCreateWithoutCampaignInput, KarryamReferralCampaignRevisionUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignRevisionCreateWithoutCampaignInput[] | KarryamReferralCampaignRevisionUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignRevisionCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignRevisionCreateOrConnectWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignRevisionCreateManyCampaignInputEnvelope
+    connect?: KarryamReferralCampaignRevisionWhereUniqueInput | KarryamReferralCampaignRevisionWhereUniqueInput[]
+  }
+
+  export type KarryamReferralCampaignTermsUncheckedCreateNestedManyWithoutCampaignInput = {
+    create?: XOR<KarryamReferralCampaignTermsCreateWithoutCampaignInput, KarryamReferralCampaignTermsUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignTermsCreateWithoutCampaignInput[] | KarryamReferralCampaignTermsUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignTermsCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignTermsCreateOrConnectWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignTermsCreateManyCampaignInputEnvelope
+    connect?: KarryamReferralCampaignTermsWhereUniqueInput | KarryamReferralCampaignTermsWhereUniqueInput[]
+  }
+
+  export type KarryamReferralCampaignPushUncheckedCreateNestedManyWithoutCampaignInput = {
+    create?: XOR<KarryamReferralCampaignPushCreateWithoutCampaignInput, KarryamReferralCampaignPushUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignPushCreateWithoutCampaignInput[] | KarryamReferralCampaignPushUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignPushCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignPushCreateOrConnectWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignPushCreateManyCampaignInputEnvelope
+    connect?: KarryamReferralCampaignPushWhereUniqueInput | KarryamReferralCampaignPushWhereUniqueInput[]
+  }
+
+  export type KarryamReferralCampaignRevisionUpdateManyWithoutCampaignNestedInput = {
+    create?: XOR<KarryamReferralCampaignRevisionCreateWithoutCampaignInput, KarryamReferralCampaignRevisionUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignRevisionCreateWithoutCampaignInput[] | KarryamReferralCampaignRevisionUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignRevisionCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignRevisionCreateOrConnectWithoutCampaignInput[]
+    upsert?: KarryamReferralCampaignRevisionUpsertWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignRevisionUpsertWithWhereUniqueWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignRevisionCreateManyCampaignInputEnvelope
+    set?: KarryamReferralCampaignRevisionWhereUniqueInput | KarryamReferralCampaignRevisionWhereUniqueInput[]
+    disconnect?: KarryamReferralCampaignRevisionWhereUniqueInput | KarryamReferralCampaignRevisionWhereUniqueInput[]
+    delete?: KarryamReferralCampaignRevisionWhereUniqueInput | KarryamReferralCampaignRevisionWhereUniqueInput[]
+    connect?: KarryamReferralCampaignRevisionWhereUniqueInput | KarryamReferralCampaignRevisionWhereUniqueInput[]
+    update?: KarryamReferralCampaignRevisionUpdateWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignRevisionUpdateWithWhereUniqueWithoutCampaignInput[]
+    updateMany?: KarryamReferralCampaignRevisionUpdateManyWithWhereWithoutCampaignInput | KarryamReferralCampaignRevisionUpdateManyWithWhereWithoutCampaignInput[]
+    deleteMany?: KarryamReferralCampaignRevisionScalarWhereInput | KarryamReferralCampaignRevisionScalarWhereInput[]
+  }
+
+  export type KarryamReferralCampaignTermsUpdateManyWithoutCampaignNestedInput = {
+    create?: XOR<KarryamReferralCampaignTermsCreateWithoutCampaignInput, KarryamReferralCampaignTermsUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignTermsCreateWithoutCampaignInput[] | KarryamReferralCampaignTermsUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignTermsCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignTermsCreateOrConnectWithoutCampaignInput[]
+    upsert?: KarryamReferralCampaignTermsUpsertWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignTermsUpsertWithWhereUniqueWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignTermsCreateManyCampaignInputEnvelope
+    set?: KarryamReferralCampaignTermsWhereUniqueInput | KarryamReferralCampaignTermsWhereUniqueInput[]
+    disconnect?: KarryamReferralCampaignTermsWhereUniqueInput | KarryamReferralCampaignTermsWhereUniqueInput[]
+    delete?: KarryamReferralCampaignTermsWhereUniqueInput | KarryamReferralCampaignTermsWhereUniqueInput[]
+    connect?: KarryamReferralCampaignTermsWhereUniqueInput | KarryamReferralCampaignTermsWhereUniqueInput[]
+    update?: KarryamReferralCampaignTermsUpdateWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignTermsUpdateWithWhereUniqueWithoutCampaignInput[]
+    updateMany?: KarryamReferralCampaignTermsUpdateManyWithWhereWithoutCampaignInput | KarryamReferralCampaignTermsUpdateManyWithWhereWithoutCampaignInput[]
+    deleteMany?: KarryamReferralCampaignTermsScalarWhereInput | KarryamReferralCampaignTermsScalarWhereInput[]
+  }
+
+  export type KarryamReferralCampaignPushUpdateManyWithoutCampaignNestedInput = {
+    create?: XOR<KarryamReferralCampaignPushCreateWithoutCampaignInput, KarryamReferralCampaignPushUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignPushCreateWithoutCampaignInput[] | KarryamReferralCampaignPushUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignPushCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignPushCreateOrConnectWithoutCampaignInput[]
+    upsert?: KarryamReferralCampaignPushUpsertWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignPushUpsertWithWhereUniqueWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignPushCreateManyCampaignInputEnvelope
+    set?: KarryamReferralCampaignPushWhereUniqueInput | KarryamReferralCampaignPushWhereUniqueInput[]
+    disconnect?: KarryamReferralCampaignPushWhereUniqueInput | KarryamReferralCampaignPushWhereUniqueInput[]
+    delete?: KarryamReferralCampaignPushWhereUniqueInput | KarryamReferralCampaignPushWhereUniqueInput[]
+    connect?: KarryamReferralCampaignPushWhereUniqueInput | KarryamReferralCampaignPushWhereUniqueInput[]
+    update?: KarryamReferralCampaignPushUpdateWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignPushUpdateWithWhereUniqueWithoutCampaignInput[]
+    updateMany?: KarryamReferralCampaignPushUpdateManyWithWhereWithoutCampaignInput | KarryamReferralCampaignPushUpdateManyWithWhereWithoutCampaignInput[]
+    deleteMany?: KarryamReferralCampaignPushScalarWhereInput | KarryamReferralCampaignPushScalarWhereInput[]
+  }
+
+  export type KarryamReferralCampaignRevisionUncheckedUpdateManyWithoutCampaignNestedInput = {
+    create?: XOR<KarryamReferralCampaignRevisionCreateWithoutCampaignInput, KarryamReferralCampaignRevisionUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignRevisionCreateWithoutCampaignInput[] | KarryamReferralCampaignRevisionUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignRevisionCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignRevisionCreateOrConnectWithoutCampaignInput[]
+    upsert?: KarryamReferralCampaignRevisionUpsertWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignRevisionUpsertWithWhereUniqueWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignRevisionCreateManyCampaignInputEnvelope
+    set?: KarryamReferralCampaignRevisionWhereUniqueInput | KarryamReferralCampaignRevisionWhereUniqueInput[]
+    disconnect?: KarryamReferralCampaignRevisionWhereUniqueInput | KarryamReferralCampaignRevisionWhereUniqueInput[]
+    delete?: KarryamReferralCampaignRevisionWhereUniqueInput | KarryamReferralCampaignRevisionWhereUniqueInput[]
+    connect?: KarryamReferralCampaignRevisionWhereUniqueInput | KarryamReferralCampaignRevisionWhereUniqueInput[]
+    update?: KarryamReferralCampaignRevisionUpdateWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignRevisionUpdateWithWhereUniqueWithoutCampaignInput[]
+    updateMany?: KarryamReferralCampaignRevisionUpdateManyWithWhereWithoutCampaignInput | KarryamReferralCampaignRevisionUpdateManyWithWhereWithoutCampaignInput[]
+    deleteMany?: KarryamReferralCampaignRevisionScalarWhereInput | KarryamReferralCampaignRevisionScalarWhereInput[]
+  }
+
+  export type KarryamReferralCampaignTermsUncheckedUpdateManyWithoutCampaignNestedInput = {
+    create?: XOR<KarryamReferralCampaignTermsCreateWithoutCampaignInput, KarryamReferralCampaignTermsUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignTermsCreateWithoutCampaignInput[] | KarryamReferralCampaignTermsUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignTermsCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignTermsCreateOrConnectWithoutCampaignInput[]
+    upsert?: KarryamReferralCampaignTermsUpsertWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignTermsUpsertWithWhereUniqueWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignTermsCreateManyCampaignInputEnvelope
+    set?: KarryamReferralCampaignTermsWhereUniqueInput | KarryamReferralCampaignTermsWhereUniqueInput[]
+    disconnect?: KarryamReferralCampaignTermsWhereUniqueInput | KarryamReferralCampaignTermsWhereUniqueInput[]
+    delete?: KarryamReferralCampaignTermsWhereUniqueInput | KarryamReferralCampaignTermsWhereUniqueInput[]
+    connect?: KarryamReferralCampaignTermsWhereUniqueInput | KarryamReferralCampaignTermsWhereUniqueInput[]
+    update?: KarryamReferralCampaignTermsUpdateWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignTermsUpdateWithWhereUniqueWithoutCampaignInput[]
+    updateMany?: KarryamReferralCampaignTermsUpdateManyWithWhereWithoutCampaignInput | KarryamReferralCampaignTermsUpdateManyWithWhereWithoutCampaignInput[]
+    deleteMany?: KarryamReferralCampaignTermsScalarWhereInput | KarryamReferralCampaignTermsScalarWhereInput[]
+  }
+
+  export type KarryamReferralCampaignPushUncheckedUpdateManyWithoutCampaignNestedInput = {
+    create?: XOR<KarryamReferralCampaignPushCreateWithoutCampaignInput, KarryamReferralCampaignPushUncheckedCreateWithoutCampaignInput> | KarryamReferralCampaignPushCreateWithoutCampaignInput[] | KarryamReferralCampaignPushUncheckedCreateWithoutCampaignInput[]
+    connectOrCreate?: KarryamReferralCampaignPushCreateOrConnectWithoutCampaignInput | KarryamReferralCampaignPushCreateOrConnectWithoutCampaignInput[]
+    upsert?: KarryamReferralCampaignPushUpsertWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignPushUpsertWithWhereUniqueWithoutCampaignInput[]
+    createMany?: KarryamReferralCampaignPushCreateManyCampaignInputEnvelope
+    set?: KarryamReferralCampaignPushWhereUniqueInput | KarryamReferralCampaignPushWhereUniqueInput[]
+    disconnect?: KarryamReferralCampaignPushWhereUniqueInput | KarryamReferralCampaignPushWhereUniqueInput[]
+    delete?: KarryamReferralCampaignPushWhereUniqueInput | KarryamReferralCampaignPushWhereUniqueInput[]
+    connect?: KarryamReferralCampaignPushWhereUniqueInput | KarryamReferralCampaignPushWhereUniqueInput[]
+    update?: KarryamReferralCampaignPushUpdateWithWhereUniqueWithoutCampaignInput | KarryamReferralCampaignPushUpdateWithWhereUniqueWithoutCampaignInput[]
+    updateMany?: KarryamReferralCampaignPushUpdateManyWithWhereWithoutCampaignInput | KarryamReferralCampaignPushUpdateManyWithWhereWithoutCampaignInput[]
+    deleteMany?: KarryamReferralCampaignPushScalarWhereInput | KarryamReferralCampaignPushScalarWhereInput[]
+  }
+
+  export type KarryamReferralCampaignCreateNestedOneWithoutRevisionsInput = {
+    create?: XOR<KarryamReferralCampaignCreateWithoutRevisionsInput, KarryamReferralCampaignUncheckedCreateWithoutRevisionsInput>
+    connectOrCreate?: KarryamReferralCampaignCreateOrConnectWithoutRevisionsInput
+    connect?: KarryamReferralCampaignWhereUniqueInput
+  }
+
+  export type KarryamReferralCampaignUpdateOneRequiredWithoutRevisionsNestedInput = {
+    create?: XOR<KarryamReferralCampaignCreateWithoutRevisionsInput, KarryamReferralCampaignUncheckedCreateWithoutRevisionsInput>
+    connectOrCreate?: KarryamReferralCampaignCreateOrConnectWithoutRevisionsInput
+    upsert?: KarryamReferralCampaignUpsertWithoutRevisionsInput
+    connect?: KarryamReferralCampaignWhereUniqueInput
+    update?: XOR<XOR<KarryamReferralCampaignUpdateToOneWithWhereWithoutRevisionsInput, KarryamReferralCampaignUpdateWithoutRevisionsInput>, KarryamReferralCampaignUncheckedUpdateWithoutRevisionsInput>
+  }
+
+  export type KarryamReferralCampaignCreateNestedOneWithoutTermsInput = {
+    create?: XOR<KarryamReferralCampaignCreateWithoutTermsInput, KarryamReferralCampaignUncheckedCreateWithoutTermsInput>
+    connectOrCreate?: KarryamReferralCampaignCreateOrConnectWithoutTermsInput
+    connect?: KarryamReferralCampaignWhereUniqueInput
+  }
+
+  export type KarryamReferralCampaignUpdateOneRequiredWithoutTermsNestedInput = {
+    create?: XOR<KarryamReferralCampaignCreateWithoutTermsInput, KarryamReferralCampaignUncheckedCreateWithoutTermsInput>
+    connectOrCreate?: KarryamReferralCampaignCreateOrConnectWithoutTermsInput
+    upsert?: KarryamReferralCampaignUpsertWithoutTermsInput
+    connect?: KarryamReferralCampaignWhereUniqueInput
+    update?: XOR<XOR<KarryamReferralCampaignUpdateToOneWithWhereWithoutTermsInput, KarryamReferralCampaignUpdateWithoutTermsInput>, KarryamReferralCampaignUncheckedUpdateWithoutTermsInput>
+  }
+
+  export type KarryamReferralCampaignCreateNestedOneWithoutPushesInput = {
+    create?: XOR<KarryamReferralCampaignCreateWithoutPushesInput, KarryamReferralCampaignUncheckedCreateWithoutPushesInput>
+    connectOrCreate?: KarryamReferralCampaignCreateOrConnectWithoutPushesInput
+    connect?: KarryamReferralCampaignWhereUniqueInput
+  }
+
+  export type KarryamReferralCampaignUpdateOneRequiredWithoutPushesNestedInput = {
+    create?: XOR<KarryamReferralCampaignCreateWithoutPushesInput, KarryamReferralCampaignUncheckedCreateWithoutPushesInput>
+    connectOrCreate?: KarryamReferralCampaignCreateOrConnectWithoutPushesInput
+    upsert?: KarryamReferralCampaignUpsertWithoutPushesInput
+    connect?: KarryamReferralCampaignWhereUniqueInput
+    update?: XOR<XOR<KarryamReferralCampaignUpdateToOneWithWhereWithoutPushesInput, KarryamReferralCampaignUpdateWithoutPushesInput>, KarryamReferralCampaignUncheckedUpdateWithoutPushesInput>
   }
 
   export type NestedStringFilter<$PrismaModel = never> = {
@@ -436296,6 +442653,417 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type KarryamReferralCampaignRevisionCreateWithoutCampaignInput = {
+    id?: string
+    revision: number
+    content: JsonNullValueInput | InputJsonValue
+    contentSha256: string
+    note?: string | null
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionUncheckedCreateWithoutCampaignInput = {
+    id?: string
+    revision: number
+    content: JsonNullValueInput | InputJsonValue
+    contentSha256: string
+    note?: string | null
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionCreateOrConnectWithoutCampaignInput = {
+    where: KarryamReferralCampaignRevisionWhereUniqueInput
+    create: XOR<KarryamReferralCampaignRevisionCreateWithoutCampaignInput, KarryamReferralCampaignRevisionUncheckedCreateWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignRevisionCreateManyCampaignInputEnvelope = {
+    data: KarryamReferralCampaignRevisionCreateManyCampaignInput | KarryamReferralCampaignRevisionCreateManyCampaignInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type KarryamReferralCampaignTermsCreateWithoutCampaignInput = {
+    id?: string
+    revision: number
+    title: string
+    body: string
+    contentSha256: string
+    requiresAcceptance: boolean
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignTermsUncheckedCreateWithoutCampaignInput = {
+    id?: string
+    revision: number
+    title: string
+    body: string
+    contentSha256: string
+    requiresAcceptance: boolean
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignTermsCreateOrConnectWithoutCampaignInput = {
+    where: KarryamReferralCampaignTermsWhereUniqueInput
+    create: XOR<KarryamReferralCampaignTermsCreateWithoutCampaignInput, KarryamReferralCampaignTermsUncheckedCreateWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignTermsCreateManyCampaignInputEnvelope = {
+    data: KarryamReferralCampaignTermsCreateManyCampaignInput | KarryamReferralCampaignTermsCreateManyCampaignInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type KarryamReferralCampaignPushCreateWithoutCampaignInput = {
+    id?: string
+    action: string
+    revision?: number | null
+    termsRevision?: number | null
+    commandId: string
+    commandDigest: string
+    expectedVersion: number
+    mode: string
+    actionRequestId?: string | null
+    outcome: string
+    httpStatus?: number | null
+    reason?: string | null
+    operationId?: string | null
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignPushUncheckedCreateWithoutCampaignInput = {
+    id?: string
+    action: string
+    revision?: number | null
+    termsRevision?: number | null
+    commandId: string
+    commandDigest: string
+    expectedVersion: number
+    mode: string
+    actionRequestId?: string | null
+    outcome: string
+    httpStatus?: number | null
+    reason?: string | null
+    operationId?: string | null
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignPushCreateOrConnectWithoutCampaignInput = {
+    where: KarryamReferralCampaignPushWhereUniqueInput
+    create: XOR<KarryamReferralCampaignPushCreateWithoutCampaignInput, KarryamReferralCampaignPushUncheckedCreateWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignPushCreateManyCampaignInputEnvelope = {
+    data: KarryamReferralCampaignPushCreateManyCampaignInput | KarryamReferralCampaignPushCreateManyCampaignInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type KarryamReferralCampaignRevisionUpsertWithWhereUniqueWithoutCampaignInput = {
+    where: KarryamReferralCampaignRevisionWhereUniqueInput
+    update: XOR<KarryamReferralCampaignRevisionUpdateWithoutCampaignInput, KarryamReferralCampaignRevisionUncheckedUpdateWithoutCampaignInput>
+    create: XOR<KarryamReferralCampaignRevisionCreateWithoutCampaignInput, KarryamReferralCampaignRevisionUncheckedCreateWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignRevisionUpdateWithWhereUniqueWithoutCampaignInput = {
+    where: KarryamReferralCampaignRevisionWhereUniqueInput
+    data: XOR<KarryamReferralCampaignRevisionUpdateWithoutCampaignInput, KarryamReferralCampaignRevisionUncheckedUpdateWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignRevisionUpdateManyWithWhereWithoutCampaignInput = {
+    where: KarryamReferralCampaignRevisionScalarWhereInput
+    data: XOR<KarryamReferralCampaignRevisionUpdateManyMutationInput, KarryamReferralCampaignRevisionUncheckedUpdateManyWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignRevisionScalarWhereInput = {
+    AND?: KarryamReferralCampaignRevisionScalarWhereInput | KarryamReferralCampaignRevisionScalarWhereInput[]
+    OR?: KarryamReferralCampaignRevisionScalarWhereInput[]
+    NOT?: KarryamReferralCampaignRevisionScalarWhereInput | KarryamReferralCampaignRevisionScalarWhereInput[]
+    id?: UuidFilter<"KarryamReferralCampaignRevision"> | string
+    campaignId?: UuidFilter<"KarryamReferralCampaignRevision"> | string
+    revision?: IntFilter<"KarryamReferralCampaignRevision"> | number
+    content?: JsonFilter<"KarryamReferralCampaignRevision">
+    contentSha256?: StringFilter<"KarryamReferralCampaignRevision"> | string
+    note?: StringNullableFilter<"KarryamReferralCampaignRevision"> | string | null
+    createdBy?: StringFilter<"KarryamReferralCampaignRevision"> | string
+    createdAt?: DateTimeFilter<"KarryamReferralCampaignRevision"> | Date | string
+  }
+
+  export type KarryamReferralCampaignTermsUpsertWithWhereUniqueWithoutCampaignInput = {
+    where: KarryamReferralCampaignTermsWhereUniqueInput
+    update: XOR<KarryamReferralCampaignTermsUpdateWithoutCampaignInput, KarryamReferralCampaignTermsUncheckedUpdateWithoutCampaignInput>
+    create: XOR<KarryamReferralCampaignTermsCreateWithoutCampaignInput, KarryamReferralCampaignTermsUncheckedCreateWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignTermsUpdateWithWhereUniqueWithoutCampaignInput = {
+    where: KarryamReferralCampaignTermsWhereUniqueInput
+    data: XOR<KarryamReferralCampaignTermsUpdateWithoutCampaignInput, KarryamReferralCampaignTermsUncheckedUpdateWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignTermsUpdateManyWithWhereWithoutCampaignInput = {
+    where: KarryamReferralCampaignTermsScalarWhereInput
+    data: XOR<KarryamReferralCampaignTermsUpdateManyMutationInput, KarryamReferralCampaignTermsUncheckedUpdateManyWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignTermsScalarWhereInput = {
+    AND?: KarryamReferralCampaignTermsScalarWhereInput | KarryamReferralCampaignTermsScalarWhereInput[]
+    OR?: KarryamReferralCampaignTermsScalarWhereInput[]
+    NOT?: KarryamReferralCampaignTermsScalarWhereInput | KarryamReferralCampaignTermsScalarWhereInput[]
+    id?: UuidFilter<"KarryamReferralCampaignTerms"> | string
+    campaignId?: UuidFilter<"KarryamReferralCampaignTerms"> | string
+    revision?: IntFilter<"KarryamReferralCampaignTerms"> | number
+    title?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    body?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    contentSha256?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    requiresAcceptance?: BoolFilter<"KarryamReferralCampaignTerms"> | boolean
+    createdBy?: StringFilter<"KarryamReferralCampaignTerms"> | string
+    createdAt?: DateTimeFilter<"KarryamReferralCampaignTerms"> | Date | string
+  }
+
+  export type KarryamReferralCampaignPushUpsertWithWhereUniqueWithoutCampaignInput = {
+    where: KarryamReferralCampaignPushWhereUniqueInput
+    update: XOR<KarryamReferralCampaignPushUpdateWithoutCampaignInput, KarryamReferralCampaignPushUncheckedUpdateWithoutCampaignInput>
+    create: XOR<KarryamReferralCampaignPushCreateWithoutCampaignInput, KarryamReferralCampaignPushUncheckedCreateWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignPushUpdateWithWhereUniqueWithoutCampaignInput = {
+    where: KarryamReferralCampaignPushWhereUniqueInput
+    data: XOR<KarryamReferralCampaignPushUpdateWithoutCampaignInput, KarryamReferralCampaignPushUncheckedUpdateWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignPushUpdateManyWithWhereWithoutCampaignInput = {
+    where: KarryamReferralCampaignPushScalarWhereInput
+    data: XOR<KarryamReferralCampaignPushUpdateManyMutationInput, KarryamReferralCampaignPushUncheckedUpdateManyWithoutCampaignInput>
+  }
+
+  export type KarryamReferralCampaignPushScalarWhereInput = {
+    AND?: KarryamReferralCampaignPushScalarWhereInput | KarryamReferralCampaignPushScalarWhereInput[]
+    OR?: KarryamReferralCampaignPushScalarWhereInput[]
+    NOT?: KarryamReferralCampaignPushScalarWhereInput | KarryamReferralCampaignPushScalarWhereInput[]
+    id?: UuidFilter<"KarryamReferralCampaignPush"> | string
+    campaignId?: UuidFilter<"KarryamReferralCampaignPush"> | string
+    action?: StringFilter<"KarryamReferralCampaignPush"> | string
+    revision?: IntNullableFilter<"KarryamReferralCampaignPush"> | number | null
+    termsRevision?: IntNullableFilter<"KarryamReferralCampaignPush"> | number | null
+    commandId?: UuidFilter<"KarryamReferralCampaignPush"> | string
+    commandDigest?: StringFilter<"KarryamReferralCampaignPush"> | string
+    expectedVersion?: IntFilter<"KarryamReferralCampaignPush"> | number
+    mode?: StringFilter<"KarryamReferralCampaignPush"> | string
+    actionRequestId?: UuidNullableFilter<"KarryamReferralCampaignPush"> | string | null
+    outcome?: StringFilter<"KarryamReferralCampaignPush"> | string
+    httpStatus?: IntNullableFilter<"KarryamReferralCampaignPush"> | number | null
+    reason?: StringNullableFilter<"KarryamReferralCampaignPush"> | string | null
+    operationId?: StringNullableFilter<"KarryamReferralCampaignPush"> | string | null
+    createdBy?: StringFilter<"KarryamReferralCampaignPush"> | string
+    createdAt?: DateTimeFilter<"KarryamReferralCampaignPush"> | Date | string
+  }
+
+  export type KarryamReferralCampaignCreateWithoutRevisionsInput = {
+    id?: string
+    code: string
+    currentRevision: number
+    currentTermsRevision?: number | null
+    createdBy: string
+    updatedBy: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    terms?: KarryamReferralCampaignTermsCreateNestedManyWithoutCampaignInput
+    pushes?: KarryamReferralCampaignPushCreateNestedManyWithoutCampaignInput
+  }
+
+  export type KarryamReferralCampaignUncheckedCreateWithoutRevisionsInput = {
+    id?: string
+    code: string
+    currentRevision: number
+    currentTermsRevision?: number | null
+    createdBy: string
+    updatedBy: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    terms?: KarryamReferralCampaignTermsUncheckedCreateNestedManyWithoutCampaignInput
+    pushes?: KarryamReferralCampaignPushUncheckedCreateNestedManyWithoutCampaignInput
+  }
+
+  export type KarryamReferralCampaignCreateOrConnectWithoutRevisionsInput = {
+    where: KarryamReferralCampaignWhereUniqueInput
+    create: XOR<KarryamReferralCampaignCreateWithoutRevisionsInput, KarryamReferralCampaignUncheckedCreateWithoutRevisionsInput>
+  }
+
+  export type KarryamReferralCampaignUpsertWithoutRevisionsInput = {
+    update: XOR<KarryamReferralCampaignUpdateWithoutRevisionsInput, KarryamReferralCampaignUncheckedUpdateWithoutRevisionsInput>
+    create: XOR<KarryamReferralCampaignCreateWithoutRevisionsInput, KarryamReferralCampaignUncheckedCreateWithoutRevisionsInput>
+    where?: KarryamReferralCampaignWhereInput
+  }
+
+  export type KarryamReferralCampaignUpdateToOneWithWhereWithoutRevisionsInput = {
+    where?: KarryamReferralCampaignWhereInput
+    data: XOR<KarryamReferralCampaignUpdateWithoutRevisionsInput, KarryamReferralCampaignUncheckedUpdateWithoutRevisionsInput>
+  }
+
+  export type KarryamReferralCampaignUpdateWithoutRevisionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    currentRevision?: IntFieldUpdateOperationsInput | number
+    currentTermsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    updatedBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    terms?: KarryamReferralCampaignTermsUpdateManyWithoutCampaignNestedInput
+    pushes?: KarryamReferralCampaignPushUpdateManyWithoutCampaignNestedInput
+  }
+
+  export type KarryamReferralCampaignUncheckedUpdateWithoutRevisionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    currentRevision?: IntFieldUpdateOperationsInput | number
+    currentTermsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    updatedBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    terms?: KarryamReferralCampaignTermsUncheckedUpdateManyWithoutCampaignNestedInput
+    pushes?: KarryamReferralCampaignPushUncheckedUpdateManyWithoutCampaignNestedInput
+  }
+
+  export type KarryamReferralCampaignCreateWithoutTermsInput = {
+    id?: string
+    code: string
+    currentRevision: number
+    currentTermsRevision?: number | null
+    createdBy: string
+    updatedBy: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    revisions?: KarryamReferralCampaignRevisionCreateNestedManyWithoutCampaignInput
+    pushes?: KarryamReferralCampaignPushCreateNestedManyWithoutCampaignInput
+  }
+
+  export type KarryamReferralCampaignUncheckedCreateWithoutTermsInput = {
+    id?: string
+    code: string
+    currentRevision: number
+    currentTermsRevision?: number | null
+    createdBy: string
+    updatedBy: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    revisions?: KarryamReferralCampaignRevisionUncheckedCreateNestedManyWithoutCampaignInput
+    pushes?: KarryamReferralCampaignPushUncheckedCreateNestedManyWithoutCampaignInput
+  }
+
+  export type KarryamReferralCampaignCreateOrConnectWithoutTermsInput = {
+    where: KarryamReferralCampaignWhereUniqueInput
+    create: XOR<KarryamReferralCampaignCreateWithoutTermsInput, KarryamReferralCampaignUncheckedCreateWithoutTermsInput>
+  }
+
+  export type KarryamReferralCampaignUpsertWithoutTermsInput = {
+    update: XOR<KarryamReferralCampaignUpdateWithoutTermsInput, KarryamReferralCampaignUncheckedUpdateWithoutTermsInput>
+    create: XOR<KarryamReferralCampaignCreateWithoutTermsInput, KarryamReferralCampaignUncheckedCreateWithoutTermsInput>
+    where?: KarryamReferralCampaignWhereInput
+  }
+
+  export type KarryamReferralCampaignUpdateToOneWithWhereWithoutTermsInput = {
+    where?: KarryamReferralCampaignWhereInput
+    data: XOR<KarryamReferralCampaignUpdateWithoutTermsInput, KarryamReferralCampaignUncheckedUpdateWithoutTermsInput>
+  }
+
+  export type KarryamReferralCampaignUpdateWithoutTermsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    currentRevision?: IntFieldUpdateOperationsInput | number
+    currentTermsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    updatedBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revisions?: KarryamReferralCampaignRevisionUpdateManyWithoutCampaignNestedInput
+    pushes?: KarryamReferralCampaignPushUpdateManyWithoutCampaignNestedInput
+  }
+
+  export type KarryamReferralCampaignUncheckedUpdateWithoutTermsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    currentRevision?: IntFieldUpdateOperationsInput | number
+    currentTermsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    updatedBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revisions?: KarryamReferralCampaignRevisionUncheckedUpdateManyWithoutCampaignNestedInput
+    pushes?: KarryamReferralCampaignPushUncheckedUpdateManyWithoutCampaignNestedInput
+  }
+
+  export type KarryamReferralCampaignCreateWithoutPushesInput = {
+    id?: string
+    code: string
+    currentRevision: number
+    currentTermsRevision?: number | null
+    createdBy: string
+    updatedBy: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    revisions?: KarryamReferralCampaignRevisionCreateNestedManyWithoutCampaignInput
+    terms?: KarryamReferralCampaignTermsCreateNestedManyWithoutCampaignInput
+  }
+
+  export type KarryamReferralCampaignUncheckedCreateWithoutPushesInput = {
+    id?: string
+    code: string
+    currentRevision: number
+    currentTermsRevision?: number | null
+    createdBy: string
+    updatedBy: string
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    revisions?: KarryamReferralCampaignRevisionUncheckedCreateNestedManyWithoutCampaignInput
+    terms?: KarryamReferralCampaignTermsUncheckedCreateNestedManyWithoutCampaignInput
+  }
+
+  export type KarryamReferralCampaignCreateOrConnectWithoutPushesInput = {
+    where: KarryamReferralCampaignWhereUniqueInput
+    create: XOR<KarryamReferralCampaignCreateWithoutPushesInput, KarryamReferralCampaignUncheckedCreateWithoutPushesInput>
+  }
+
+  export type KarryamReferralCampaignUpsertWithoutPushesInput = {
+    update: XOR<KarryamReferralCampaignUpdateWithoutPushesInput, KarryamReferralCampaignUncheckedUpdateWithoutPushesInput>
+    create: XOR<KarryamReferralCampaignCreateWithoutPushesInput, KarryamReferralCampaignUncheckedCreateWithoutPushesInput>
+    where?: KarryamReferralCampaignWhereInput
+  }
+
+  export type KarryamReferralCampaignUpdateToOneWithWhereWithoutPushesInput = {
+    where?: KarryamReferralCampaignWhereInput
+    data: XOR<KarryamReferralCampaignUpdateWithoutPushesInput, KarryamReferralCampaignUncheckedUpdateWithoutPushesInput>
+  }
+
+  export type KarryamReferralCampaignUpdateWithoutPushesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    currentRevision?: IntFieldUpdateOperationsInput | number
+    currentTermsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    updatedBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revisions?: KarryamReferralCampaignRevisionUpdateManyWithoutCampaignNestedInput
+    terms?: KarryamReferralCampaignTermsUpdateManyWithoutCampaignNestedInput
+  }
+
+  export type KarryamReferralCampaignUncheckedUpdateWithoutPushesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    code?: StringFieldUpdateOperationsInput | string
+    currentRevision?: IntFieldUpdateOperationsInput | number
+    currentTermsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    updatedBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revisions?: KarryamReferralCampaignRevisionUncheckedUpdateManyWithoutCampaignNestedInput
+    terms?: KarryamReferralCampaignTermsUncheckedUpdateManyWithoutCampaignNestedInput
+  }
+
   export type AdminSessionCreateManyAdminUserInput = {
     id?: string
     mode: string
@@ -454176,6 +460944,162 @@ export namespace Prisma {
     confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionCreateManyCampaignInput = {
+    id?: string
+    revision: number
+    content: JsonNullValueInput | InputJsonValue
+    contentSha256: string
+    note?: string | null
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignTermsCreateManyCampaignInput = {
+    id?: string
+    revision: number
+    title: string
+    body: string
+    contentSha256: string
+    requiresAcceptance: boolean
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignPushCreateManyCampaignInput = {
+    id?: string
+    action: string
+    revision?: number | null
+    termsRevision?: number | null
+    commandId: string
+    commandDigest: string
+    expectedVersion: number
+    mode: string
+    actionRequestId?: string | null
+    outcome: string
+    httpStatus?: number | null
+    reason?: string | null
+    operationId?: string | null
+    createdBy: string
+    createdAt?: Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionUpdateWithoutCampaignInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    content?: JsonNullValueInput | InputJsonValue
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionUncheckedUpdateWithoutCampaignInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    content?: JsonNullValueInput | InputJsonValue
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignRevisionUncheckedUpdateManyWithoutCampaignInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    content?: JsonNullValueInput | InputJsonValue
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    note?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignTermsUpdateWithoutCampaignInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    title?: StringFieldUpdateOperationsInput | string
+    body?: StringFieldUpdateOperationsInput | string
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    requiresAcceptance?: BoolFieldUpdateOperationsInput | boolean
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignTermsUncheckedUpdateWithoutCampaignInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    title?: StringFieldUpdateOperationsInput | string
+    body?: StringFieldUpdateOperationsInput | string
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    requiresAcceptance?: BoolFieldUpdateOperationsInput | boolean
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignTermsUncheckedUpdateManyWithoutCampaignInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revision?: IntFieldUpdateOperationsInput | number
+    title?: StringFieldUpdateOperationsInput | string
+    body?: StringFieldUpdateOperationsInput | string
+    contentSha256?: StringFieldUpdateOperationsInput | string
+    requiresAcceptance?: BoolFieldUpdateOperationsInput | boolean
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignPushUpdateWithoutCampaignInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    revision?: NullableIntFieldUpdateOperationsInput | number | null
+    termsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    mode?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    outcome?: StringFieldUpdateOperationsInput | string
+    httpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignPushUncheckedUpdateWithoutCampaignInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    revision?: NullableIntFieldUpdateOperationsInput | number | null
+    termsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    mode?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    outcome?: StringFieldUpdateOperationsInput | string
+    httpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type KarryamReferralCampaignPushUncheckedUpdateManyWithoutCampaignInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    revision?: NullableIntFieldUpdateOperationsInput | number | null
+    termsRevision?: NullableIntFieldUpdateOperationsInput | number | null
+    commandId?: StringFieldUpdateOperationsInput | string
+    commandDigest?: StringFieldUpdateOperationsInput | string
+    expectedVersion?: IntFieldUpdateOperationsInput | number
+    mode?: StringFieldUpdateOperationsInput | string
+    actionRequestId?: NullableStringFieldUpdateOperationsInput | string | null
+    outcome?: StringFieldUpdateOperationsInput | string
+    httpStatus?: NullableIntFieldUpdateOperationsInput | number | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    operationId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdBy?: StringFieldUpdateOperationsInput | string
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
 

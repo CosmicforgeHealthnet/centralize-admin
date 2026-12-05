@@ -91,6 +91,7 @@ function loadRoutes() {
     productGateway: require("./modules/product-gateway"),
     productActionRequests: require("./modules/product-action-requests"),
     verificationInbox: require("./modules/verification/inbox"),
+    karryamReferralCampaigns: require("./modules/marketing/karryam-referral"),
   };
 }
 
@@ -253,6 +254,10 @@ app.use(
   app.use("/api/analytics", routes.analyticsRouter);
   app.use("/api/admin-settings", routes.adminSettingsRoutes);
   app.use("/api/healthnet", routes.healthnetRoutes);
+  // Marketing's Karryam referral campaigns push through the shared product
+  // action request service. Mounted before /api/marketing so its own section
+  // checks (karryam/referral) decide access.
+  app.use("/api/marketing/karryam/referral-campaigns", routes.karryamReferralCampaigns.createKarryamReferralCampaigns({ picClient: productGateway.picClient, actionRequests: productActionRequests.service, env }).router);
   app.use("/api/marketing", routes.marketingRoutes);
   app.use("/api/v1/marketing/social", routes.socialOperationsRoutes);
   app.use(
