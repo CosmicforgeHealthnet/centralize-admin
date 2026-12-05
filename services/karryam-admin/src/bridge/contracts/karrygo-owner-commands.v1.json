@@ -3,12 +3,14 @@
  "source": "KarryGo shared/go/admincommand (ActionSpec.RequiresApproval)",
  "source_files_hash": "sha256 of the file with line endings normalized to LF",
  "source_files": {
+  "shared/go/admincommand/notification.go": "fceec3ef71943a1b2f1088ffac75c20ab8c3f31c2a49c1e08cfe82487eb99c65",
+  "shared/go/admincommand/partner.go": "d2836a98f3d46cec5ad394932ee14d1411f581e033be797185b241e8bf51a682",
   "shared/go/admincommand/referral.go": "0a14469c19d42f8a05103a7fad66a6ea9780307079f26a178131b3f380c3b5f0",
-  "shared/go/admincommand/specs.go": "fda79f988e14284fc1942e9b3c249862b3d568a231688c47b21c995e7abcae18",
-  "shared/go/admincommand/support.go": "d05d0b2123cf5f1be27de69584622c2aa93483af6636f939872c46a9921c0e67",
-  "shared/go/admincommand/vendor.go": "0aa6a942a3e55077cab57a772c65dc5ff26ce46ed7cab7099fbc6617e82066e3",
+  "shared/go/admincommand/specs.go": "9cc6ce98e051caac0b5c1d92ee743906bea3ab4eed97d6e1b69791eed4eb8c70",
+  "shared/go/admincommand/support.go": "4082114c96ff4f97b845c3b7f61cc4ac1200144381042492fa6c58a12bcdb401",
+  "shared/go/admincommand/vendor.go": "a8ffa1d1cbf0856ff498763055511370626bd2bb2b632e5bfe0f0216ee88ba67",
   "shared/go/admincommand/verification.go": "b9f45a4ccb8bc1905687f05e5d0d54175ca3178351e66b08ea9d0bae90b53edd",
-  "shared/go/admincommand/wallet.go": "f25462c9a1da07215b85fa4ee87d415f73040fd06a3407b10905740d29efb4ff"
+  "shared/go/admincommand/wallet.go": "3c99cf29b43e6eb6c85a123e4a62ecdd78d77a266019c7eb07041dbe10bfd7d7"
  },
  "approval_field": "params.body.action",
  "domains": {
@@ -49,8 +51,14 @@
    "submit_capability": "dispatch.command.submit",
    "contract": "dispatch.admin-command.v1",
    "actions": {
+    "CANCEL_BOOKING": {
+     "requires_approval": true
+    },
     "ESCALATE_INCIDENT_RECOVERY": {
      "requires_approval": false
+    },
+    "REINSTATE_RIDER": {
+     "requires_approval": true
     },
     "REQUEST_DELIVERY_REPLAN": {
      "requires_approval": true
@@ -63,6 +71,9 @@
     },
     "RETRY_RETURN_ASSIGNMENT": {
      "requires_approval": false
+    },
+    "SUSPEND_RIDER": {
+     "requires_approval": true
     }
    }
   },
@@ -82,10 +93,16 @@
     "RECORD_FINDING": {
      "requires_approval": false
     },
+    "REINSTATE_MEMBERSHIP": {
+     "requires_approval": true
+    },
     "REQUEST_AUDIT_EXPORT": {
      "requires_approval": true
     },
     "RESTRICT_ORGANIZATION": {
+     "requires_approval": true
+    },
+    "SUSPEND_MEMBERSHIP": {
      "requires_approval": true
     }
    }
@@ -96,6 +113,9 @@
    "actions": {
     "ATTACH_INSPECTION_EVIDENCE": {
      "requires_approval": false
+    },
+    "CANCEL_BOOKING": {
+     "requires_approval": true
     },
     "COMPLETE_CARGO_REMEDIATION": {
      "requires_approval": false
@@ -125,6 +145,39 @@
      "requires_approval": true
     },
     "RESTRICT_TRUCK": {
+     "requires_approval": true
+    }
+   }
+  },
+  "notification": {
+   "submit_capability": "notification.command.submit",
+   "contract": "notification.admin-command.v1",
+   "actions": {
+    "DISABLE_TEMPLATE": {
+     "requires_approval": false
+    },
+    "ENABLE_TEMPLATE": {
+     "requires_approval": false
+    },
+    "RESEND_MESSAGE": {
+     "requires_approval": false
+    },
+    "UPSERT_TEMPLATE": {
+     "requires_approval": false
+    }
+   }
+  },
+  "partner": {
+   "submit_capability": "partner.command.submit",
+   "contract": "partner.admin-command.v1",
+   "actions": {
+    "REINSTATE_PARTNER": {
+     "requires_approval": true
+    },
+    "REVOKE_PARTNER_KEY": {
+     "requires_approval": true
+    },
+    "SUSPEND_PARTNER": {
      "requires_approval": true
     }
    }
@@ -202,10 +255,19 @@
     "CLOSE_CASE": {
      "requires_approval": false
     },
+    "CREATE_HELP_ARTICLE": {
+     "requires_approval": false
+    },
+    "CREATE_HELP_CATEGORY": {
+     "requires_approval": false
+    },
     "ESCALATE_CASE": {
      "requires_approval": false
     },
     "ESCALATE_SOS": {
+     "requires_approval": false
+    },
+    "PUBLISH_HELP_ARTICLE": {
      "requires_approval": false
     },
     "RECORD_DISPUTE_REMEDY": {
@@ -217,7 +279,22 @@
     "RESOLVE_DISPUTE": {
      "requires_approval": true
     },
+    "RESTORE_HELP_CATEGORY": {
+     "requires_approval": false
+    },
+    "RETIRE_HELP_CATEGORY": {
+     "requires_approval": false
+    },
     "TRANSITION_CASE": {
+     "requires_approval": false
+    },
+    "UNPUBLISH_HELP_ARTICLE": {
+     "requires_approval": false
+    },
+    "UPDATE_HELP_ARTICLE": {
+     "requires_approval": false
+    },
+    "UPDATE_HELP_CATEGORY": {
      "requires_approval": false
     }
    }
@@ -226,6 +303,9 @@
    "submit_capability": "taxi.command.submit",
    "contract": "taxi.admin-command.v1",
    "actions": {
+    "CANCEL_BOOKING": {
+     "requires_approval": true
+    },
     "CLOSE_INCIDENT": {
      "requires_approval": false
     },
@@ -292,6 +372,9 @@
     "RECORD_SELLER_APPEAL": {
      "requires_approval": false
     },
+    "REINSTATE_VENDOR_STAFF_ACCESS": {
+     "requires_approval": true
+    },
     "REOPEN_BRANCH": {
      "requires_approval": true
     },
@@ -308,6 +391,9 @@
      "requires_approval": true
     },
     "RESUME_PRODUCTION": {
+     "requires_approval": true
+    },
+    "SUSPEND_VENDOR_STAFF_ACCESS": {
      "requires_approval": true
     },
     "TAKE_DOWN_LISTING": {
@@ -373,6 +459,9 @@
     "ACTIVATE_ACCOUNT": {
      "requires_approval": true
     },
+    "ADJUST_WALLET": {
+     "requires_approval": true
+    },
     "APPROVE_PROVIDER_WITHDRAWAL": {
      "requires_approval": true
     },
@@ -412,10 +501,19 @@
     "REQUEST_SETTLEMENT": {
      "requires_approval": false
     },
+    "RESET_TRANSACTION_PIN": {
+     "requires_approval": true
+    },
     "RESTRICT_ACCOUNT": {
      "requires_approval": true
     },
+    "RESTRICT_WALLET": {
+     "requires_approval": true
+    },
     "SUSPEND_ACCOUNT": {
+     "requires_approval": true
+    },
+    "UNRESTRICT_WALLET": {
      "requires_approval": true
     }
    }

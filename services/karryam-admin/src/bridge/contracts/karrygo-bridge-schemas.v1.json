@@ -9380,7 +9380,7 @@
       "additionalProperties": {
        "type": "string",
        "minLength": 1,
-       "maxLength": 512
+       "maxLength": 6000
       }
      },
      "approval_id": {
@@ -9470,7 +9470,7 @@
       "additionalProperties": {
        "type": "string",
        "minLength": 1,
-       "maxLength": 512
+       "maxLength": 6000
       }
      }
     },
@@ -11269,6 +11269,1956 @@
      "created_at"
     ]
    },
+   "NotificationOwnerCommandSubmission": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "contract_version": {
+      "enum": [
+       "notification.admin-command.v1"
+      ]
+     },
+     "operation_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "case_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "expected_version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "idempotency_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "reason_code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "params": {
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": {
+       "pattern": "^[a-z][a-z0-9_]{0,63}$"
+      },
+      "additionalProperties": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 6000
+      }
+     },
+     "approval_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "requested_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "contract_version",
+     "operation_id",
+     "subject_kind",
+     "subject_id",
+     "case_ref",
+     "action",
+     "expected_version",
+     "idempotency_key",
+     "reason_code",
+     "params",
+     "approval_id",
+     "requested_at"
+    ]
+   },
+   "NotificationOwnerCommandProposal": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "contract_version": {
+      "enum": [
+       "notification.admin-command.v1"
+      ]
+     },
+     "approval_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "case_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "expected_version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "reason_code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "params": {
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": {
+       "pattern": "^[a-z][a-z0-9_]{0,63}$"
+      },
+      "additionalProperties": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 6000
+      }
+     }
+    },
+    "required": [
+     "contract_version",
+     "approval_id",
+     "subject_kind",
+     "subject_id",
+     "case_ref",
+     "action",
+     "expected_version",
+     "reason_code",
+     "params"
+    ]
+   },
+   "NotificationOwnerCommandApprovalDecision": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "decision": {
+      "enum": [
+       "APPROVE",
+       "REJECT"
+      ]
+     },
+     "reason_code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     }
+    },
+    "required": [
+     "decision",
+     "reason_code"
+    ]
+   },
+   "NotificationOwnerCommandReceipt": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "contract_version": {
+      "enum": [
+       "notification.admin-command.v1"
+      ]
+     },
+     "owner": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "operation_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "decision_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "case_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "idempotency_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "intent_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "approval_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "prior_state": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "resulting_state": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "recorded_version": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "outcome": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "product": {
+        "const": "karryam"
+       },
+       "market": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "zone": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "organization": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "tenant": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       }
+      },
+      "required": [
+       "product",
+       "market",
+       "zone",
+       "organization",
+       "tenant"
+      ]
+     },
+     "recorded_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "contract_version",
+     "owner",
+     "operation_id",
+     "decision_id",
+     "subject_kind",
+     "subject_id",
+     "case_ref",
+     "action",
+     "idempotency_key",
+     "intent_digest",
+     "approval_id",
+     "prior_state",
+     "resulting_state",
+     "recorded_version",
+     "outcome",
+     "scope",
+     "recorded_at"
+    ]
+   },
+   "NotificationOwnerCommandOperation": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "operation_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "owner": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "case_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "expected_version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "approval_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "product": {
+        "const": "karryam"
+       },
+       "market": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "zone": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "organization": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "tenant": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       }
+      },
+      "required": [
+       "product",
+       "market",
+       "zone",
+       "organization",
+       "tenant"
+      ]
+     },
+     "status": {
+      "enum": [
+       "EXECUTING",
+       "UNKNOWN_OUTCOME",
+       "CONFIRMED",
+       "REJECTED"
+      ]
+     },
+     "rejection_code": {
+      "enum": [
+       "owner_refused",
+       "superseded_by_owner_version"
+      ]
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "contract_version": {
+        "enum": [
+         "notification.admin-command.v1"
+        ]
+       },
+       "owner": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       "operation_id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "decision_id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "subject_kind": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       "subject_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       "case_ref": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+          "maxLength": 128
+         },
+         {
+          "const": ""
+         }
+        ]
+       },
+       "action": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+       },
+       "idempotency_key": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       "intent_digest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       "approval_id": {
+        "anyOf": [
+         {
+          "type": "string",
+          "format": "uuid"
+         },
+         {
+          "const": ""
+         }
+        ]
+       },
+       "prior_state": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+       },
+       "resulting_state": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+       },
+       "recorded_version": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "outcome": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+       },
+       "scope": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "product": {
+          "const": "karryam"
+         },
+         "market": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+         },
+         "zone": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+         },
+         "organization": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+         },
+         "tenant": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+         }
+        },
+        "required": [
+         "product",
+         "market",
+         "zone",
+         "organization",
+         "tenant"
+        ]
+       },
+       "recorded_at": {
+        "type": "string",
+        "format": "date-time"
+       }
+      },
+      "required": [
+       "contract_version",
+       "owner",
+       "operation_id",
+       "decision_id",
+       "subject_kind",
+       "subject_id",
+       "case_ref",
+       "action",
+       "idempotency_key",
+       "intent_digest",
+       "approval_id",
+       "prior_state",
+       "resulting_state",
+       "recorded_version",
+       "outcome",
+       "scope",
+       "recorded_at"
+      ]
+     }
+    },
+    "required": [
+     "operation_id",
+     "owner",
+     "action",
+     "subject_kind",
+     "subject_id",
+     "case_ref",
+     "expected_version",
+     "scope",
+     "status",
+     "created_at",
+     "as_of"
+    ],
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "status": {
+         "const": "CONFIRMED"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "receipt"
+       ]
+      },
+      "else": {
+       "not": {
+        "required": [
+         "receipt"
+        ]
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "status": {
+         "const": "REJECTED"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "rejection_code"
+       ]
+      },
+      "else": {
+       "not": {
+        "required": [
+         "rejection_code"
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "NotificationOwnerCommandHistory": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "contract_version": {
+      "enum": [
+       "notification.admin-command.v1"
+      ]
+     },
+     "owner": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "current_version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "current_state": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "decisions": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "contract_version": {
+         "enum": [
+          "notification.admin-command.v1"
+         ]
+        },
+        "owner": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+         "maxLength": 128
+        },
+        "operation_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "decision_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "subject_kind": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+         "maxLength": 128
+        },
+        "subject_id": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+         "maxLength": 128
+        },
+        "case_ref": {
+         "anyOf": [
+          {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+           "maxLength": 128
+          },
+          {
+           "const": ""
+          }
+         ]
+        },
+        "action": {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+        },
+        "idempotency_key": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+         "maxLength": 128
+        },
+        "intent_digest": {
+         "type": "string",
+         "pattern": "^[0-9a-f]{64}$"
+        },
+        "approval_id": {
+         "anyOf": [
+          {
+           "type": "string",
+           "format": "uuid"
+          },
+          {
+           "const": ""
+          }
+         ]
+        },
+        "prior_state": {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+        },
+        "resulting_state": {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+        },
+        "recorded_version": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "outcome": {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+        },
+        "scope": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "product": {
+           "const": "karryam"
+          },
+          "market": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+          },
+          "zone": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+          },
+          "organization": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+          },
+          "tenant": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+          }
+         },
+         "required": [
+          "product",
+          "market",
+          "zone",
+          "organization",
+          "tenant"
+         ]
+        },
+        "recorded_at": {
+         "type": "string",
+         "format": "date-time"
+        }
+       },
+       "required": [
+        "contract_version",
+        "owner",
+        "operation_id",
+        "decision_id",
+        "subject_kind",
+        "subject_id",
+        "case_ref",
+        "action",
+        "idempotency_key",
+        "intent_digest",
+        "approval_id",
+        "prior_state",
+        "resulting_state",
+        "recorded_version",
+        "outcome",
+        "scope",
+        "recorded_at"
+       ]
+      }
+     },
+     "truncated": {
+      "type": "boolean"
+     },
+     "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "product": {
+        "const": "karryam"
+       },
+       "market": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "zone": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "organization": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "tenant": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       }
+      },
+      "required": [
+       "product",
+       "market",
+       "zone",
+       "organization",
+       "tenant"
+      ]
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "contract_version",
+     "owner",
+     "subject_kind",
+     "subject_id",
+     "current_version",
+     "current_state",
+     "decisions",
+     "truncated",
+     "scope",
+     "as_of"
+    ]
+   },
+   "NotificationOwnerCommandApproval": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "approval_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "owner": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "case_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "expected_version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "intent_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "status": {
+      "enum": [
+       "PENDING",
+       "APPROVED",
+       "REJECTED",
+       "CONSUMED",
+       "EXPIRED"
+      ]
+     },
+     "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "product": {
+        "const": "karryam"
+       },
+       "market": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "zone": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "organization": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "tenant": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       }
+      },
+      "required": [
+       "product",
+       "market",
+       "zone",
+       "organization",
+       "tenant"
+      ]
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "decided_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "approval_id",
+     "owner",
+     "action",
+     "subject_kind",
+     "subject_id",
+     "case_ref",
+     "expected_version",
+     "intent_digest",
+     "status",
+     "scope",
+     "expires_at",
+     "created_at"
+    ]
+   },
+   "PartnerOwnerCommandSubmission": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "contract_version": {
+      "enum": [
+       "partner.admin-command.v1"
+      ]
+     },
+     "operation_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "case_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "expected_version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "idempotency_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "reason_code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "params": {
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": {
+       "pattern": "^[a-z][a-z0-9_]{0,63}$"
+      },
+      "additionalProperties": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 512
+      }
+     },
+     "approval_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "requested_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "contract_version",
+     "operation_id",
+     "subject_kind",
+     "subject_id",
+     "case_ref",
+     "action",
+     "expected_version",
+     "idempotency_key",
+     "reason_code",
+     "params",
+     "approval_id",
+     "requested_at"
+    ]
+   },
+   "PartnerOwnerCommandProposal": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "contract_version": {
+      "enum": [
+       "partner.admin-command.v1"
+      ]
+     },
+     "approval_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "case_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "expected_version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "reason_code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "params": {
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": {
+       "pattern": "^[a-z][a-z0-9_]{0,63}$"
+      },
+      "additionalProperties": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 512
+      }
+     }
+    },
+    "required": [
+     "contract_version",
+     "approval_id",
+     "subject_kind",
+     "subject_id",
+     "case_ref",
+     "action",
+     "expected_version",
+     "reason_code",
+     "params"
+    ]
+   },
+   "PartnerOwnerCommandApprovalDecision": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "decision": {
+      "enum": [
+       "APPROVE",
+       "REJECT"
+      ]
+     },
+     "reason_code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     }
+    },
+    "required": [
+     "decision",
+     "reason_code"
+    ]
+   },
+   "PartnerOwnerCommandReceipt": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "contract_version": {
+      "enum": [
+       "partner.admin-command.v1"
+      ]
+     },
+     "owner": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "operation_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "decision_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "case_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "idempotency_key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "intent_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "approval_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "prior_state": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "resulting_state": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "recorded_version": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "outcome": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "product": {
+        "const": "karryam"
+       },
+       "market": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "zone": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "organization": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "tenant": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       }
+      },
+      "required": [
+       "product",
+       "market",
+       "zone",
+       "organization",
+       "tenant"
+      ]
+     },
+     "recorded_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "contract_version",
+     "owner",
+     "operation_id",
+     "decision_id",
+     "subject_kind",
+     "subject_id",
+     "case_ref",
+     "action",
+     "idempotency_key",
+     "intent_digest",
+     "approval_id",
+     "prior_state",
+     "resulting_state",
+     "recorded_version",
+     "outcome",
+     "scope",
+     "recorded_at"
+    ]
+   },
+   "PartnerOwnerCommandOperation": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "operation_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "owner": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "case_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "expected_version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "approval_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "product": {
+        "const": "karryam"
+       },
+       "market": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "zone": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "organization": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "tenant": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       }
+      },
+      "required": [
+       "product",
+       "market",
+       "zone",
+       "organization",
+       "tenant"
+      ]
+     },
+     "status": {
+      "enum": [
+       "EXECUTING",
+       "UNKNOWN_OUTCOME",
+       "CONFIRMED",
+       "REJECTED"
+      ]
+     },
+     "rejection_code": {
+      "enum": [
+       "owner_refused",
+       "superseded_by_owner_version"
+      ]
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "contract_version": {
+        "enum": [
+         "partner.admin-command.v1"
+        ]
+       },
+       "owner": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       "operation_id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "decision_id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "subject_kind": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       "subject_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       "case_ref": {
+        "anyOf": [
+         {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+          "maxLength": 128
+         },
+         {
+          "const": ""
+         }
+        ]
+       },
+       "action": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+       },
+       "idempotency_key": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       "intent_digest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+       },
+       "approval_id": {
+        "anyOf": [
+         {
+          "type": "string",
+          "format": "uuid"
+         },
+         {
+          "const": ""
+         }
+        ]
+       },
+       "prior_state": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+       },
+       "resulting_state": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+       },
+       "recorded_version": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "outcome": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+       },
+       "scope": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "product": {
+          "const": "karryam"
+         },
+         "market": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+         },
+         "zone": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+         },
+         "organization": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+         },
+         "tenant": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+         }
+        },
+        "required": [
+         "product",
+         "market",
+         "zone",
+         "organization",
+         "tenant"
+        ]
+       },
+       "recorded_at": {
+        "type": "string",
+        "format": "date-time"
+       }
+      },
+      "required": [
+       "contract_version",
+       "owner",
+       "operation_id",
+       "decision_id",
+       "subject_kind",
+       "subject_id",
+       "case_ref",
+       "action",
+       "idempotency_key",
+       "intent_digest",
+       "approval_id",
+       "prior_state",
+       "resulting_state",
+       "recorded_version",
+       "outcome",
+       "scope",
+       "recorded_at"
+      ]
+     }
+    },
+    "required": [
+     "operation_id",
+     "owner",
+     "action",
+     "subject_kind",
+     "subject_id",
+     "case_ref",
+     "expected_version",
+     "scope",
+     "status",
+     "created_at",
+     "as_of"
+    ],
+    "allOf": [
+     {
+      "if": {
+       "properties": {
+        "status": {
+         "const": "CONFIRMED"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "receipt"
+       ]
+      },
+      "else": {
+       "not": {
+        "required": [
+         "receipt"
+        ]
+       }
+      }
+     },
+     {
+      "if": {
+       "properties": {
+        "status": {
+         "const": "REJECTED"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "rejection_code"
+       ]
+      },
+      "else": {
+       "not": {
+        "required": [
+         "rejection_code"
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "PartnerOwnerCommandHistory": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "contract_version": {
+      "enum": [
+       "partner.admin-command.v1"
+      ]
+     },
+     "owner": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "current_version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "current_state": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "decisions": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "contract_version": {
+         "enum": [
+          "partner.admin-command.v1"
+         ]
+        },
+        "owner": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+         "maxLength": 128
+        },
+        "operation_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "decision_id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "subject_kind": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+         "maxLength": 128
+        },
+        "subject_id": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+         "maxLength": 128
+        },
+        "case_ref": {
+         "anyOf": [
+          {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+           "maxLength": 128
+          },
+          {
+           "const": ""
+          }
+         ]
+        },
+        "action": {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+        },
+        "idempotency_key": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+         "maxLength": 128
+        },
+        "intent_digest": {
+         "type": "string",
+         "pattern": "^[0-9a-f]{64}$"
+        },
+        "approval_id": {
+         "anyOf": [
+          {
+           "type": "string",
+           "format": "uuid"
+          },
+          {
+           "const": ""
+          }
+         ]
+        },
+        "prior_state": {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+        },
+        "resulting_state": {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+        },
+        "recorded_version": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "outcome": {
+         "type": "string",
+         "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+        },
+        "scope": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "product": {
+           "const": "karryam"
+          },
+          "market": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+          },
+          "zone": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+          },
+          "organization": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+          },
+          "tenant": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+          }
+         },
+         "required": [
+          "product",
+          "market",
+          "zone",
+          "organization",
+          "tenant"
+         ]
+        },
+        "recorded_at": {
+         "type": "string",
+         "format": "date-time"
+        }
+       },
+       "required": [
+        "contract_version",
+        "owner",
+        "operation_id",
+        "decision_id",
+        "subject_kind",
+        "subject_id",
+        "case_ref",
+        "action",
+        "idempotency_key",
+        "intent_digest",
+        "approval_id",
+        "prior_state",
+        "resulting_state",
+        "recorded_version",
+        "outcome",
+        "scope",
+        "recorded_at"
+       ]
+      }
+     },
+     "truncated": {
+      "type": "boolean"
+     },
+     "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "product": {
+        "const": "karryam"
+       },
+       "market": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "zone": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "organization": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "tenant": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       }
+      },
+      "required": [
+       "product",
+       "market",
+       "zone",
+       "organization",
+       "tenant"
+      ]
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "contract_version",
+     "owner",
+     "subject_kind",
+     "subject_id",
+     "current_version",
+     "current_state",
+     "decisions",
+     "truncated",
+     "scope",
+     "as_of"
+    ]
+   },
+   "PartnerOwnerCommandApproval": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "approval_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "owner": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "action": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+     },
+     "subject_kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "subject_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "case_ref": {
+      "anyOf": [
+       {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       {
+        "const": ""
+       }
+      ]
+     },
+     "expected_version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "intent_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "status": {
+      "enum": [
+       "PENDING",
+       "APPROVED",
+       "REJECTED",
+       "CONSUMED",
+       "EXPIRED"
+      ]
+     },
+     "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "product": {
+        "const": "karryam"
+       },
+       "market": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "zone": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "organization": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       },
+       "tenant": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$"
+       }
+      },
+      "required": [
+       "product",
+       "market",
+       "zone",
+       "organization",
+       "tenant"
+      ]
+     },
+     "expires_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "decided_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    },
+    "required": [
+     "approval_id",
+     "owner",
+     "action",
+     "subject_kind",
+     "subject_id",
+     "case_ref",
+     "expected_version",
+     "intent_digest",
+     "status",
+     "scope",
+     "expires_at",
+     "created_at"
+    ]
+   },
    "PricingAdminRequest": {
     "type": "object",
     "additionalProperties": false,
@@ -11392,6 +13342,18 @@
      },
      "mode": {
       "type": "string"
+     },
+     "approval_id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "expected_version": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "payload": {
+      "type": "object",
+      "additionalProperties": true
      }
     },
     "required": []
@@ -14682,6 +16644,711 @@
             "enum": [
              "cases",
              "case-messages"
+            ]
+           }
+          }
+         },
+         "else": {
+          "not": {
+           "required": [
+            "label"
+           ]
+          }
+         }
+        }
+       ]
+      }
+     },
+     "next_cursor": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 4096
+     }
+    },
+    "required": [
+     "contract_version",
+     "owner",
+     "kind",
+     "scope",
+     "policy_id",
+     "policy_version",
+     "policy_checksum",
+     "as_of",
+     "coverage",
+     "items",
+     "next_cursor"
+    ]
+   },
+   "SupportHelpResourcesSnapshot": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "contract_version": {
+      "const": "karryam.owner-resources.v1"
+     },
+     "owner": {
+      "const": "support-dispute-service"
+     },
+     "kind": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "product": {
+        "const": "karryam"
+       },
+       "market": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       "zone": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       "organization": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       },
+       "tenant": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+        "maxLength": 128
+       }
+      },
+      "required": [
+       "product",
+       "market",
+       "zone",
+       "organization",
+       "tenant"
+      ]
+     },
+     "policy_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+      "maxLength": 128
+     },
+     "policy_version": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "policy_checksum": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "as_of": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "coverage": {
+      "const": "CONTEXT_SCOPED_PARTIAL"
+     },
+     "items": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "reference": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+         "maxLength": 128
+        },
+        "kind": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+         "maxLength": 128
+        },
+        "status": {
+         "anyOf": [
+          {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+           "maxLength": 128
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "source_version": {
+         "type": [
+          "integer",
+          "null"
+         ],
+         "minimum": 1
+        },
+        "snapshot_etag": {
+         "type": "string",
+         "pattern": "^[0-9a-f]{64}$"
+        },
+        "created_at": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "updated_at": {
+         "type": "string",
+         "format": "date-time"
+        },
+        "dimensions": {
+         "type": "array",
+         "maxItems": 16,
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+            "maxLength": 128
+           },
+           "value": {
+            "anyOf": [
+             {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "flag": {
+            "type": [
+             "boolean",
+             "null"
+            ]
+           }
+          },
+          "required": [
+           "name",
+           "value",
+           "flag"
+          ]
+         }
+        },
+        "counters": {
+         "type": "array",
+         "maxItems": 16,
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+            "maxLength": 128
+           },
+           "value": {
+            "type": [
+             "integer",
+             "null"
+            ],
+            "minimum": 0
+           }
+          },
+          "required": [
+           "name",
+           "value"
+          ]
+         }
+        },
+        "references": {
+         "type": "array",
+         "maxItems": 16,
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "kind": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+            "maxLength": 128
+           },
+           "reference": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+            "maxLength": 128
+           }
+          },
+          "required": [
+           "kind",
+           "reference"
+          ]
+         }
+        },
+        "timeline": {
+         "type": "array",
+         "maxItems": 200,
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+           "reference": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+            "maxLength": 128
+           },
+           "type": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+            "maxLength": 128
+           },
+           "at": {
+            "type": [
+             "string",
+             "null"
+            ],
+            "format": "date-time"
+           }
+          },
+          "required": [
+           "reference",
+           "type",
+           "at"
+          ]
+         }
+        },
+        "timeline_truncated": {
+         "type": "boolean"
+        },
+        "custody": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "contract_version": {
+           "const": "custody.inventory.v1"
+          },
+          "authority": {
+           "type": "string",
+           "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+           "maxLength": 128
+          },
+          "mode": {
+           "enum": [
+            "LEGACY_SINGLE",
+            "MULTI_MANIFEST"
+           ]
+          },
+          "legacy_manifest": {
+           "anyOf": [
+            {
+             "type": "object",
+             "additionalProperties": false,
+             "properties": {
+              "reference": {
+               "type": "string",
+               "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+               "maxLength": 128
+              },
+              "version": {
+               "type": "integer",
+               "minimum": 1
+              },
+              "pickup_stop": {
+               "type": "string",
+               "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+               "maxLength": 128
+              },
+              "package_count": {
+               "type": "integer",
+               "minimum": 1
+              },
+              "parcel_references": {
+               "type": "array",
+               "minItems": 1,
+               "maxItems": 100,
+               "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+                "maxLength": 128
+               }
+              },
+              "frozen_at": {
+               "type": "string",
+               "format": "date-time"
+              }
+             },
+             "required": [
+              "reference",
+              "version",
+              "pickup_stop",
+              "package_count",
+              "parcel_references",
+              "frozen_at"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "stops": {
+           "type": "array",
+           "maxItems": 100,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+             "reference": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "type": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "sequence": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "status": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "version": {
+              "type": "integer",
+              "minimum": 1
+             }
+            },
+            "required": [
+             "reference",
+             "type",
+             "sequence",
+             "status",
+             "version"
+            ]
+           }
+          },
+          "manifests": {
+           "type": "array",
+           "maxItems": 100,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+             "reference": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "manifest_version": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "pickup_stop": {
+              "anyOf": [
+               {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+                "maxLength": 128
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "authority": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "package_count": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "weight_grams": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "volume_ml": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "required": {
+              "type": "boolean"
+             },
+             "status": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "custodian": {
+              "anyOf": [
+               {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+                "maxLength": 128
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "version": {
+              "type": "integer",
+              "minimum": 1
+             }
+            },
+            "required": [
+             "reference",
+             "manifest_version",
+             "pickup_stop",
+             "authority",
+             "package_count",
+             "weight_grams",
+             "volume_ml",
+             "required",
+             "status",
+             "custodian",
+             "version"
+            ]
+           }
+          },
+          "packages": {
+           "type": "array",
+           "maxItems": 100,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+             "reference": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "manifest": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "manifest_version": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "package_count": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "weight_grams": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "volume_ml": {
+              "type": "integer",
+              "minimum": 0
+             },
+             "status": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             }
+            },
+            "required": [
+             "reference",
+             "manifest",
+             "manifest_version",
+             "package_count",
+             "weight_grams",
+             "volume_ml",
+             "status"
+            ]
+           }
+          },
+          "holdings": {
+           "type": "array",
+           "maxItems": 100,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+             "reference": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "manifest": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "manifest_version": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "custodian": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "acquired_via": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "acquired_at": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "release_reason": {
+              "anyOf": [
+               {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+                "maxLength": 128
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "released_at": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time"
+             }
+            },
+            "required": [
+             "reference",
+             "manifest",
+             "manifest_version",
+             "custodian",
+             "acquired_via",
+             "acquired_at",
+             "release_reason",
+             "released_at"
+            ]
+           }
+          },
+          "transfers": {
+           "type": "array",
+           "maxItems": 100,
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+             "operation": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "manifest": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "manifest_version": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "from": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "to": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+              "maxLength": 128
+             },
+             "package_count": {
+              "type": "integer",
+              "minimum": 1
+             },
+             "at": {
+              "type": "string",
+              "format": "date-time"
+             }
+            },
+            "required": [
+             "operation",
+             "manifest",
+             "manifest_version",
+             "from",
+             "to",
+             "package_count",
+             "at"
+            ]
+           }
+          },
+          "truncated": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "contract_version",
+          "authority",
+          "mode",
+          "legacy_manifest",
+          "stops",
+          "manifests",
+          "packages",
+          "holdings",
+          "transfers",
+          "truncated"
+         ]
+        },
+        "label": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 240,
+         "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]+$"
+        }
+       },
+       "required": [
+        "reference",
+        "kind",
+        "status",
+        "source_version",
+        "snapshot_etag",
+        "created_at",
+        "updated_at",
+        "dimensions",
+        "counters",
+        "references",
+        "timeline",
+        "timeline_truncated"
+       ],
+       "allOf": [
+        {
+         "if": {
+          "properties": {
+           "kind": {
+            "const": "custody-missions"
+           }
+          }
+         },
+         "else": {
+          "not": {
+           "required": [
+            "custody"
+           ]
+          }
+         }
+        },
+        {
+         "if": {
+          "properties": {
+           "kind": {
+            "enum": [
+             "help-articles",
+             "help-categories"
             ]
            }
           }

@@ -25,7 +25,7 @@ const OWNER_COMMANDS_FILE = path.join(OUT_DIR, "karrygo-owner-commands.v1.json")
 // OpenAPI only constrains `action` by pattern; which action needs an
 // independent approval (ActionSpec.RequiresApproval) lives only here.
 const OWNER_COMMAND_DIR = "shared/go/admincommand";
-const OWNER_COMMAND_FILES = Object.freeze(["specs.go", "vendor.go", "wallet.go", "referral.go", "support.go", "verification.go"]);
+const OWNER_COMMAND_FILES = Object.freeze(["specs.go", "vendor.go", "wallet.go", "referral.go", "support.go", "verification.go", "notification.go", "partner.go"]);
 const ACTION = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
@@ -34,7 +34,7 @@ const sha256 = (buf) => createHash("sha256").update(buf).digest("hex");
 // exactly one inventory module so coverage is never double counted.
 const MODULE_BY_PREFIX = Object.freeze({
   customer: "customer", taxi: "taxi", dispatch: "dispatch", hauling: "hauling", fleet: "fleet",
-  vendor: "vendor", wallet: "wallet", pricing: "pricing", referral: "referral",
+  vendor: "vendor", wallet: "wallet", pricing: "pricing", referral: "referral", notification: "notification", partner: "partner",
   verification: "verification", support: "support", media: "media", analytics: "analytics",
   hq: "governance", campaigns: "marketing", finance: "finance",
   bridge: "platform", overview: "platform", search: "platform", entities: "platform",
@@ -216,25 +216,69 @@ function closingBrace(src, open) {
   throw new Error("OWNER_COMMANDS_UNBALANCED_BRACES");
 }
 
-function parseActions(block) {
+// ActionSpec-returning helpers of one file: `name := func(...) ActionSpec {`
+// and `func name(...) ActionSpec {`. Their body is read like an inline
+// literal (a parameter-driven RequiresApproval is refused).
+function actionHelpers(src) {
+  const helpers = {};
+  for (const re of [/\b([A-Za-z_][A-Za-z0-9_]*)\s*:=\s*func\s*\([^)]*\)\s*ActionSpec\s*\{/g, /\bfunc\s+([A-Za-z_][A-Za-z0-9_]*)\s*\([^)]*\)\s*ActionSpec\s*\{/g]) {
+    for (const m of src.matchAll(re)) {
+      const open = m.index + m[0].length - 1;
+      if (helpers[m[1]]) throw new Error("OWNER_COMMANDS_HELPER_DUPLICATE:" + m[1]);
+      helpers[m[1]] = src.slice(open + 1, closingBrace(src, open));
+    }
+  }
+  return helpers;
+}
+
+function approvalFlag(name, body) {
+  const flags = [...body.matchAll(/\bRequiresApproval\s*:\s*([A-Za-z0-9_.]+)/g)].map((x) => x[1]);
+  if (flags.length > 1 || (flags.length === 1 && !["true", "false"].includes(flags[0]))) throw new Error("OWNER_COMMANDS_APPROVAL_NOT_LITERAL:" + name);
+  return flags[0] === "true";
+}
+
+// Index of the parenthesis closing the one opened at `open` (strings skipped).
+function closingParen(src, open) {
+  let depth = 0;
+  for (let i = open; i < src.length; i += 1) {
+    const c = src[i];
+    if (c === '"') { i += 1; while (i < src.length && src[i] !== '"') { if (src[i] === "\\") i += 1; i += 1; } continue; }
+    if (c === "(") depth += 1;
+    else if (c === ")") { depth -= 1; if (depth === 0) return i; }
+  }
+  throw new Error("OWNER_COMMANDS_UNBALANCED_CALL");
+}
+
+function parseActions(block, helpers = {}) {
   // block: the text between the braces of map[string]ActionSpec{ ... }
+  // Entries are `"NAME": { ...literal... }` or `"NAME": helper(args)` where
+  // helper returns ActionSpec and is defined in the same file.
   const actions = {};
   const entry = /\s*"([^"]+)"\s*:\s*\{/y;
+  const call = /\s*"([^"]+)"\s*:\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(/y;
   let i = 0;
   while (i < block.length) {
     if (/^[\s,]*$/.test(block.slice(i))) break;
     entry.lastIndex = i;
-    const m = entry.exec(block);
-    if (!m) throw new Error("OWNER_COMMANDS_UNRECOGNISED_ENTRY:" + block.slice(i, i + 60).trim());
-    const name = m[1];
+    call.lastIndex = i;
+    let m = entry.exec(block);
+    let name;
+    let close;
+    let body;
+    if (m) {
+      name = m[1];
+      const open = entry.lastIndex - 1;
+      close = closingBrace(block, open);
+      body = block.slice(open + 1, close);
+    } else if ((m = call.exec(block))) {
+      name = m[1];
+      if (!Object.prototype.hasOwnProperty.call(helpers, m[2])) throw new Error("OWNER_COMMANDS_UNKNOWN_HELPER:" + m[2]);
+      close = closingParen(block, call.lastIndex - 1);
+      body = helpers[m[2]];
+    } else throw new Error("OWNER_COMMANDS_UNRECOGNISED_ENTRY:" + block.slice(i, i + 60).trim());
     if (!ACTION.test(name)) throw new Error("OWNER_COMMANDS_ACTION_INVALID:" + name);
     if (actions[name]) throw new Error("OWNER_COMMANDS_ACTION_DUPLICATE:" + name);
-    const open = entry.lastIndex - 1;
-    const close = closingBrace(block, open);
-    const body = block.slice(open + 1, close);
-    const flags = [...body.matchAll(/\bRequiresApproval\s*:\s*([A-Za-z0-9_.]+)/g)].map((x) => x[1]);
-    if (flags.length > 1 || (flags.length === 1 && !["true", "false"].includes(flags[0]))) throw new Error("OWNER_COMMANDS_APPROVAL_NOT_LITERAL:" + name);
-    actions[name] = { requires_approval: flags[0] === "true" };
+    actions[name] = { requires_approval: approvalFlag(name, body) };
     i = close + 1;
     while (i < block.length && /[\s,]/.test(block[i])) i += 1;
   }
@@ -261,7 +305,7 @@ function buildOwnerCommands(checkout, capabilities) {
       const open = m.index + head.index + head[0].length - 1;
       const close = closingBrace(src, open);
       if (domains[m[1]]) throw new Error("OWNER_COMMANDS_DOMAIN_DUPLICATE:" + m[1]);
-      domains[m[1]] = { contract: contract ? contract[1] : null, actions: parseActions(src.slice(open + 1, close)) };
+      domains[m[1]] = { contract: contract ? contract[1] : null, actions: parseActions(src.slice(open + 1, close), actionHelpers(src)) };
     });
   }
   if (!Object.keys(domains).length) throw new Error("OWNER_COMMANDS_NOT_FOUND");
@@ -310,4 +354,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { buildPinnedRegistry, buildOwnerCommands, stripGoComments, parseActions, serialize, MODULE_BY_PREFIX, REGISTRY_FILE, SCHEMAS_FILE, OWNER_COMMANDS_FILE, kindOf, RETIRED_APPROVAL };
+module.exports = { buildPinnedRegistry, buildOwnerCommands, stripGoComments, parseActions, actionHelpers, serialize, MODULE_BY_PREFIX, REGISTRY_FILE, SCHEMAS_FILE, OWNER_COMMANDS_FILE, kindOf, RETIRED_APPROVAL };

@@ -147,7 +147,7 @@ test("owner-command dictionary reader: exact RequiresApproval literals, every su
   assert.throws(() => parseActions(`spread...`), /OWNER_COMMANDS_UNRECOGNISED_ENTRY/);
   // Every owner submit capability in the pinned registry has its dictionary, and the contract matches the body schema.
   const submits = R.CAPABILITIES.filter((c) => /^[a-z]+\.command\.submit$/.test(c.id));
-  assert.equal(submits.length, 10);
+  assert.equal(submits.length, 12);
   const components = require("../src/bridge/contracts/karrygo-bridge-schemas.v1.json").components.schemas;
   for (const cap of submits) {
     const d = pinned.domains[cap.id.split(".")[0]];
