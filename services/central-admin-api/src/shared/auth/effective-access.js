@@ -115,6 +115,66 @@ function registerDepartmentOwnership(department, sections) {
   DEPARTMENT_OWNERSHIP[department] = [...(DEPARTMENT_OWNERSHIP[department] || []), ...sections.map(([m, s, mode]) => own(m, s, mode || null))];
 }
 
+// ── Karryam (product module "karryam") ───────────────────────────────────
+// HQ control of the Karryam product (docs: Karryam admin-bridge build plan,
+// contract C1). [section, owning departments, staff mode]. The EXECUTIVE and
+// MANAGEMENT departments own every Karryam section, so their Team Leads and
+// Managers hold EDIT on all of them; the SUPER and EXECUTIVE tiers receive
+// EDIT on every Karryam section (see tierGrants). These sections authorise
+// HQ staff; Product Integration Core product grants still decide product
+// access, and approvals still follow the product action request rules.
+const KARRYAM_MODULE = "karryam";
+const KARRYAM_SECTION_TABLE = Object.freeze([
+  ["verification", ["VERIFICATION"], "VIEW"],
+  ["referral", ["MARKETING"], "EDIT"],
+  ["campaigns", ["MARKETING", "SOCIAL_MEDIA"], "VIEW"],
+  ["support", ["CUSTOMER_CARE"], "EDIT"],
+  ["customers", ["CUSTOMER_CARE"], "VIEW"],
+  ["finance", ["FINANCE"], "VIEW"],
+  ["pricing", ["FINANCE"], "VIEW"],
+  ["operations", ["OPERATIONS"], "VIEW"],
+  ["providers", ["OPERATIONS"], "VIEW"],
+  ["vendors", ["OPERATIONS"], "VIEW"],
+  ["platform", ["DEVELOPMENT"], "VIEW"],
+  ["analytics", ["MANAGEMENT"], "VIEW"],
+].map((row) => Object.freeze([row[0], Object.freeze(row[1]), row[2]])));
+const KARRYAM_SECTIONS = Object.freeze(KARRYAM_SECTION_TABLE.map(([section]) => section));
+const KARRYAM_ALL_SECTION_DEPARTMENTS = Object.freeze(["EXECUTIVE", "MANAGEMENT"]);
+
+function karryamOwners(section) {
+  const row = KARRYAM_SECTION_TABLE.find(([s]) => s === section);
+  return row ? [...new Set([...row[1], ...KARRYAM_ALL_SECTION_DEPARTMENTS])] : [];
+}
+
+for (const [section, departments, staffMode] of KARRYAM_SECTION_TABLE) {
+  for (const department of departments) registerDepartmentOwnership(department, [[KARRYAM_MODULE, section, staffMode]]);
+}
+for (const department of KARRYAM_ALL_SECTION_DEPARTMENTS) {
+  const registered = new Set((DEPARTMENT_OWNERSHIP[department] || []).filter(([m]) => m === KARRYAM_MODULE).map(([, s]) => s));
+  // Leaders of these departments manage every section; their staff only view
+  // what is not already registered for the department in the table above.
+  registerDepartmentOwnership(department, KARRYAM_SECTION_TABLE.filter(([s]) => !registered.has(s)).map(([s]) => [KARRYAM_MODULE, s, "VIEW"]));
+}
+
+// Tier-wide product sections: SUPER and EXECUTIVE accounts (while ACTIVE)
+// receive EDIT on every Karryam section. Nothing else is granted by tier.
+const TIER_SECTION_GRANTS = Object.freeze({
+  SUPER: Object.freeze(KARRYAM_SECTIONS.map((section) => g(KARRYAM_MODULE, section, "EDIT"))),
+  EXECUTIVE: Object.freeze(KARRYAM_SECTIONS.map((section) => g(KARRYAM_MODULE, section, "EDIT"))),
+});
+
+function tierGrants(user) {
+  if (!user || user.status !== "ACTIVE") return [];
+  return (TIER_SECTION_GRANTS[user.tier] || []).map((entry) => ({
+    module: entry.module,
+    section: entry.section,
+    mode: entry.mode,
+    expiresAt: null,
+    source: "TIER",
+    tier: user.tier,
+  }));
+}
+
 // Departments whose members/leaders work with the Email Marketing brands
 // authorised for them (brand isolation: only these brand slugs).
 // MAIL_MARKETING_DEPARTMENT_BRANDS="MARKETING:karryam,other;SOCIAL_MEDIA:karryam"
@@ -210,7 +270,7 @@ async function explicitGrants(client, user, { module, now = new Date() } = {}) {
 // One resolver for all callers: explicit grants plus department defaults.
 async function effectiveGrants(client, user, { module, now = new Date() } = {}) {
   const explicit = await explicitGrants(client, user, { now });
-  const all = [...inheritedGrants(user, explicit), ...explicit];
+  const all = [...inheritedGrants(user, explicit), ...tierGrants(user), ...explicit];
   return module ? all.filter((grant) => grant.module === module) : all;
 }
 
@@ -240,6 +300,11 @@ module.exports = {
   accountRole,
   departmentRole,
   inheritedGrants,
+  tierGrants,
+  KARRYAM_MODULE,
+  KARRYAM_SECTIONS,
+  KARRYAM_SECTION_TABLE,
+  karryamOwners,
   explicitGrants,
   effectiveGrants,
   grantsAllow,
