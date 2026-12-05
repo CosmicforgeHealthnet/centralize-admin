@@ -5,10 +5,16 @@
 # Compose project admin-server-staging-mail (ClamAV + Mail worker).
 #
 #   --migrate-preflight   read-only: identity, ledger, checksums, name collisions
-#   --migrate-apply       backup + restore check, full rehearsal of 27-37 on the
-#                         restored copy, then 27-37 on cosmicforge_admin: one
-#                         transaction per file with its ledger row (runbook
+#   --migrate-apply       backup + restore check, full rehearsal of the pending
+#                         window migrations on the restored copy, then the same
+#                         on cosmicforge_admin: one transaction per file with
+#                         its ledger row (runbook
 #                         docs/cosmicforge-mail-staging-migration-runbook.md)
+#                         Window: manifest orders 27..N from the bundled
+#                         manifest.json of the exact workflow commit
+#                         (ca-manual-migration-window.py). N = CA_MIGRATE_THROUGH
+#                         if set, else the last manifest order on staging and
+#                         37 on production. 27-37 stay pinned.
 #   --services-preflight  read-only: memory, network, images, existing services
 #   --services-deploy     ClamAV (private network alias `clamav`, no ports) and
 #                         one Mail worker (same image + env as the staging app)
@@ -46,8 +52,8 @@
 # Never: enables any Mail flag, touches RTC (cosmicforge-db), Karryam or any
 # other project. Only --storage-setup changes the app's .env (Mail storage/key
 # settings, through ca-mail-env-install.sh with its backup and rollback).
-# Files are read from the RUNNING staging app image and must match the pinned
-# checksums below. No secret, URL or record content is printed.
+# Files are read from the RUNNING staging app image and must match the
+# manifest checksums of the window (27-37 additionally pinned). No secret, URL or record content is printed.
 set -Eeuo pipefail
 umask 077
 export LC_ALL=C
@@ -91,20 +97,27 @@ readonly BUNDLE_DIR="${CA_MAIL_BUNDLE_DIR:-$(cd "$(dirname "$0")" && pwd)}"
 RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 readonly RUN_ID
 
-# Manifest orders 27-37 (prisma/manual-migrations/manifest.json, LF-normalised).
-readonly -a MIGRATIONS=(
-  "27 20261024_add_cosmicforge_mail_m1_m6.sql a3b7d61f61fb815affb4f617481d878472d099ed48db43d60f2e52e9022ec9f0"
-  "28 20261025_add_admin_sessions_mfa.sql e8d1b5537677367aed24c2a09191bb95568cde2ad14d6b4d62c6fa083adbf883"
-  "29 20261026_mail_step_up_session_binding.sql 5bfc3b52d1eb6d4dd957d139045f1bddecb00f818c2d856997c30be8cdf56fbf"
-  "30 20261027_mail_m7_broadcasts_automation.sql 88c17ea2ca3f835f2eeb5ee4213da76a0751ccd373cedc20238f51a36232e65f"
-  "31 20261028_mail_m8_product_integration.sql c526d300c48ed6e406b6cd4ea6532e32f738c81ebdd4fa1da68bcddb11abff94"
-  "32 20261029_mail_m9_operations.sql a3bf88806a0a74bc2d06ddce972fa56f6cf2c0c6580270e9d4bf91c402686447"
-  "33 20261030_mail_m10_rollout.sql 1bc07e19b8fe54837c0b2c5ff1199c7dc2841bfa4e5be37fdeb9f305ab7a1753"
-  "34 20261031_account_setup_tokens.sql 364fa19c3b9bdd6844dcfe068a4f63e6952d8a6d631b354f0416317b9bf9a613"
-  "35 20261101_mail_spec_gap_closure.sql efc3c863c21ba0413a9d239ea53de50cf2837c3ba456caa622776ed65818f5b4"
-  "36 20261102_mail_user_preferences.sql f99c79176acf7a3f36e154d742ff487943e485413d88472a20731be1848ab3ea"
-  "37 20261103_mail_final_gap_closure.sql 70952bf8a685cfe04e230b522fa103f343cdacd36c97c25b1dba5f04f350d8e6"
-)
+# Manual migration window (prisma/manual-migrations/manifest.json of this exact
+# commit, LF-normalised checksums). Reviewed entries 27-37 are pinned in the
+# helper; later orders are taken from the manifest, never from a hardcoded range.
+CA_MIGRATE_THROUGH="${CA_MIGRATE_THROUGH:-}"
+[[ -z "$CA_MIGRATE_THROUGH" || "$CA_MIGRATE_THROUGH" =~ ^[0-9]{1,4}$ ]] || { echo 'CA_MIGRATE_THROUGH must be a manifest order.' >&2; exit 2; }
+MIGRATIONS=()
+case "${1:-}" in
+  --migrate-preflight|--migrate-apply)
+    [[ -f "$BUNDLE_DIR/manifest.json" ]] || { echo 'manifest.json is missing from the bundle.' >&2; exit 2; }
+    window="$(python3 "$BUNDLE_DIR/ca-manual-migration-window.py" "$BUNDLE_DIR/manifest.json" "$target" "$CA_MIGRATE_THROUGH")" || exit 2
+    mapfile -t MIGRATIONS <<<"$window"
+    unset window ;;
+esac
+readonly -a MIGRATIONS
+PENDING_FROM=''   # set by migrate_preflight: first window order without a ledger row
+readonly MIGRATION_COUNT="${#MIGRATIONS[@]}"
+if (( MIGRATION_COUNT )); then
+  readonly RANGE="${MIGRATIONS[0]%% *}-${MIGRATIONS[MIGRATION_COUNT-1]%% *}"
+else
+  readonly RANGE=none
+fi
 
 mode="${1:-}"
 case "$mode" in
@@ -261,7 +274,7 @@ NODE
 # --------------------------------------------------------------------------
 migration_sql() { docker exec "$APP" cat "$MIGRATION_DIR/$1"; }
 
-check_files() { # every file present in the image with the pinned checksum
+check_files() { # every window file present in the image with the manifest checksum
   local entry order file sha got bad=0
   for entry in "${MIGRATIONS[@]}"; do
     read -r order file sha <<<"$entry"
@@ -271,7 +284,7 @@ check_files() { # every file present in the image with the pinned checksum
   return "$bad"
 }
 
-ledger_rows() { # database -> number of ledger rows for 27-37 (or 'no-ledger')
+ledger_rows() { # database -> number of ledger rows for the window (or 'no-ledger')
   local db="$1" files
   files="$(for e in "${MIGRATIONS[@]}"; do read -r _ f _ <<<"$e"; printf "'%s'," "$f"; done)"
   if [[ "$(psql_db "$db" <<SQL
@@ -283,10 +296,11 @@ SELECT count(*) FROM public.$LEDGER WHERE file IN (${files%,});
 SQL
 }
 
-created_objects() { # names of tables and types the 11 files create (for collision checks)
-  local entry file
+created_objects() { # [first-order] -> tables and types created by window files from that order
+  local from="${1:-0}" entry order file
   for entry in "${MIGRATIONS[@]}"; do
-    read -r _ file _ <<<"$entry"
+    read -r order file _ <<<"$entry"
+    (( order >= from )) || continue
     migration_sql "$file" | python3 -c '
 import re, sys
 sql = sys.stdin.read()
@@ -295,9 +309,9 @@ for kind, name in re.findall(r"CREATE\s+(TABLE|TYPE)\s+(?:IF\s+NOT\s+EXISTS\s+)?
   done | sort -u
 }
 
-collisions() { # database -> list of objects created by 27-37 that already exist
+collisions() { # database [first-order] -> objects created by window files (from that order) that already exist
   local db="$1"
-  created_objects | python3 -c '
+  created_objects "${2:-0}" | python3 -c '
 import sys
 rows = [l.split() for l in sys.stdin if l.strip()]
 q = lambda names: ",".join("\x27%s\x27" % n for n in names) or "NULL"
@@ -310,7 +324,7 @@ print("SELECT \x27TABLE \x27 || c.relname FROM pg_class c JOIN pg_namespace n ON
     | psql_db "$db"
 }
 
-apply_all() { # database -> applies 27..37, one transaction per file incl. its ledger row
+apply_all() { # database -> applies the pending window files in order, one transaction per file incl. its ledger row
   local db="$1" entry order file sha
   psql_db "$db" <<SQL >/dev/null
 CREATE TABLE IF NOT EXISTS public.$LEDGER (file TEXT PRIMARY KEY, sha256 TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);
@@ -328,12 +342,39 @@ SQL
   done
 }
 
-verify_applied() { # database -> every created object exists and 11 ledger rows
-  local db="$1" expected found
+verify_applied() { # database -> every window ledger row (manifest checksum) and every created object exists
+  local db="$1" expected found rows
   expected="$(created_objects | wc -l)"
   found="$(collisions "$db" | wc -l)"
-  [[ "$(ledger_rows "$db")" == 11 && "$found" == "$expected" ]] || { echo "  $db: ledger $(ledger_rows "$db")/11, objects $found/$expected" >&2; return 1; }
-  echo "  $db: ledger 11/11, $found/$expected created tables and types present"
+  rows="$(ledger_rows "$db")"
+  [[ "$rows" == "$MIGRATION_COUNT" && "$(recorded_mismatches "$db")" == "" && "$found" == "$expected" ]] || { echo "  $db: ledger $rows/$MIGRATION_COUNT, objects $found/$expected" >&2; return 1; }
+  echo "  $db: ledger $MIGRATION_COUNT/$MIGRATION_COUNT with manifest checksums, $found/$expected created tables and types present"
+}
+
+recorded_mismatches() { # database -> window files whose ledger checksum differs from the manifest
+  local db="$1" entry file sha got
+  for entry in "${MIGRATIONS[@]}"; do
+    read -r _ file sha <<<"$entry"
+    got="$(psql_db "$db" -v "f=$file" <<SQL
+SELECT coalesce(max(sha256), '') FROM public.$LEDGER WHERE file = :'f';
+SQL
+)"
+    [[ -z "$got" || "$got" == "$sha" ]] || printf '%s ' "$file"
+  done
+}
+
+first_pending() { # database -> order of the first window file without a ledger row; fails unless recorded files form a prefix
+  local db="$1" entry order file pending='' count
+  for entry in "${MIGRATIONS[@]}"; do
+    read -r order file _ <<<"$entry"
+    count="$(psql_db "$db" -v "f=$file" <<SQL
+SELECT count(*) FROM public.$LEDGER WHERE file = :'f';
+SQL
+)"
+    if [[ "$count" == 0 ]]; then [[ -n "$pending" ]] || pending="$order"
+    elif [[ -n "$pending" ]]; then echo "order $order is recorded but earlier order $pending is not" >&2; return 1; fi
+  done
+  printf '%s' "$pending"
 }
 
 table_counts() { psql_db "$1" <<'SQL'
@@ -358,25 +399,34 @@ SQL
 migrate_preflight() {
   identity || { fail "$target identity"; return 1; }
   pass "$target identity (containers, project, volume, network); app runs on $DEST"
-  check_files || { fail 'migration files in the running staging image'; return 1; }
-  pass 'all 11 migration files (27-37) present in the running staging image with the pinned checksums'
+  info "manual migration window: orders $RANGE ($MIGRATION_COUNT files, manifest of this commit)"
+  check_files || { fail 'migration files in the running image'; return 1; }
+  pass "all $MIGRATION_COUNT migration files ($RANGE) present in the running $target image with the manifest checksums"
   local rows; rows="$(ledger_rows "$DEST")"
-  info "ledger rows for 27-37 in $DEST: $rows"
-  local hits; hits="$(collisions "$DEST")"
-  if [[ "$rows" == 11 ]]; then
-    verify_applied "$DEST" && pass "27-37 already applied and verified in $DEST" || fail "27-37 recorded but objects missing in $DEST"
+  info "ledger rows for $RANGE in $DEST: $rows"
+  if [[ "$rows" == "$MIGRATION_COUNT" ]]; then
+    verify_applied "$DEST" && pass "$RANGE already applied and verified in $DEST" || fail "$RANGE recorded but checksums or objects differ in $DEST"
+    PENDING_FROM=''
     return 0
   fi
-  if [[ "$rows" != 0 && "$rows" != no-ledger ]]; then fail "ledger records only $rows of 11; partial state needs manual review"; return 1; fi
-  if [[ -n "$hits" ]]; then fail "objects created by 27-37 already exist in $DEST (partial state): $(tr '\n' ',' <<<"$hits")"; return 1; fi
-  pass "none of the $(created_objects | wc -l) tables/types created by 27-37 exist yet in $DEST (no collision)"
+  local from=27
+  if [[ "$rows" != 0 && "$rows" != no-ledger ]]; then
+    local bad; bad="$(recorded_mismatches "$DEST")"
+    [[ -z "$bad" ]] || { fail "ledger checksums differ from the manifest: $bad(manual review)"; return 1; }
+    from="$(first_pending "$DEST")" || { fail 'recorded migrations are not a prefix of the window; partial state needs manual review'; return 1; }
+  fi
+  PENDING_FROM="$from"
+  info "pending: orders $from-${RANGE#*-} ($(( ${RANGE#*-} - from + 1 )) files)"
+  local hits; hits="$(collisions "$DEST" "$from")"
+  if [[ -n "$hits" ]]; then fail "objects created by pending orders $from+ already exist in $DEST (partial state): $(tr '\n' ',' <<<"$hits")"; return 1; fi
+  pass "none of the $(created_objects "$from" | wc -l) tables/types created by pending orders $from+ exist yet in $DEST (no collision)"
   info "Mail flags in the running $target app: $(mail_flags)"
   verify_app 3 && pass "$target app: Prisma on cosmicforge_admin, AdminUser, health, synthetic login 401" || { fail "$target app does not verify"; return 1; }
 }
 
 migrate_apply() {
   migrate_preflight || return 1
-  [[ "$(ledger_rows "$DEST")" == 11 ]] && { info 'nothing to apply'; return 0; }
+  [[ -n "$PENDING_FROM" ]] || { info 'nothing to apply'; return 0; }
   local flags_before; flags_before="$(mail_flags)"
   # Fresh backup + restore check into a marked scratch database.
   docker exec "$DB" sh -c 'exec pg_dump -U "${POSTGRES_USER:-postgres}" -Fc -d "$1"' sh "$DEST" > "$run_dir/$DEST.dump"
@@ -392,19 +442,19 @@ SQL
   table_counts "$scratch" | sort > "$run_dir/restored-counts.txt"
   cmp -s "$run_dir/source-counts.txt" "$run_dir/restored-counts.txt" || { fail 'backup restore check: row counts differ'; return 1; }
   pass "fresh backup $(du -h "$run_dir/$DEST.dump" | cut -f1) written, checksummed, restored and row counts matched ($(wc -l < "$run_dir/source-counts.txt") tables)"
-  # Rehearsal on the restored copy: nothing touches cosmicforge_admin unless all 11 succeed here.
+  # Rehearsal on the restored copy: nothing touches cosmicforge_admin unless every pending file succeeds here.
   apply_all "$scratch" || { fail 'rehearsal on the restored copy failed; cosmicforge_admin was NOT changed'; return 1; }
   verify_applied "$scratch" || { fail 'rehearsal verification failed; cosmicforge_admin was NOT changed'; return 1; }
-  # Every pre-existing table keeps its row count (the ledger itself gains 11 rows).
+  # Every pre-existing table keeps its row count (the ledger itself gains one row per applied file).
   grep -v "^public\.$LEDGER|" "$run_dir/source-counts.txt" > "$run_dir/existing-counts.txt" || true
   table_counts "$scratch" | sort | grep -Fxf "$run_dir/existing-counts.txt" > "$run_dir/rehearsal-kept.txt" || true
   cmp -s "$run_dir/rehearsal-kept.txt" "$run_dir/existing-counts.txt" || { fail 'rehearsal changed existing table row counts; cosmicforge_admin was NOT changed'; return 1; }
-  pass 'rehearsal: 27-37 applied to the restored copy, all objects present, every existing table row count unchanged'
+  pass "rehearsal: orders $PENDING_FROM-${RANGE#*-} applied to the restored copy, $RANGE verified, every existing table row count unchanged"
   drop_scratch
   # Real apply.
   apply_all "$DEST" || { fail "apply stopped; files before the failing one are committed and recorded in the ledger. Rollback scripts: docs/sql/*-rollback.sql. Backup: $run_dir/$DEST.dump"; return 1; }
   verify_applied "$DEST" || { fail "verification after apply failed; backup: $run_dir/$DEST.dump"; return 1; }
-  pass "27-37 applied to $DEST: 11 ledger rows with manifest checksums, every created object present"
+  pass "orders $PENDING_FROM-${RANGE#*-} applied to $DEST: $MIGRATION_COUNT ledger rows for $RANGE with manifest checksums, every created object present"
   # Restart (same container, same config) so the app re-reads schema readiness.
   docker restart -t 30 "$APP" >/dev/null
   verify_app 45 || { fail "$target app did not verify after restart (schema changes are additive; investigate)"; return 1; }
@@ -590,9 +640,9 @@ services_deploy() {
   status="$(docker inspect -f '{{.State.Status}}' "${MAIL_PROJECT}-mail-worker")"
   code="$(docker inspect -f '{{.State.ExitCode}}' "${MAIL_PROJECT}-mail-worker")"
   if [[ "$restart" == on-failure:5 ]]; then
-    if [[ "$status" == exited && "$code" == 0 ]] && docker logs "${MAIL_PROJECT}-mail-worker" 2>&1 | grep -q 'exiting without processing'; then
+    if [[ "$status" == exited && "$code" == 0 ]] && grep -q 'exiting without processing' < <(docker logs "${MAIL_PROJECT}-mail-worker" 2>&1); then
       pass "Mail worker deployed (image = $target app image); Mail is OFF so it exits 0 by design (restart: on-failure, no loop)"
-    elif [[ "$status" == running ]] && docker logs "${MAIL_PROJECT}-mail-worker" 2>&1 | grep -q '\[MailWorker\] idle:'; then
+    elif [[ "$status" == running ]] && grep -q '\[MailWorker\] idle:' < <(docker logs "${MAIL_PROJECT}-mail-worker" 2>&1); then
       pass "Mail worker deployed (image = $target app image); idle by configuration, processing nothing (restart: on-failure)"
     else
       fail "Mail worker: status $status exit $code (expected an idle or cleanly disabled worker)"; return 1
@@ -714,7 +764,7 @@ NODE
     fail "Karryam provisioning dry run failed (exit $rc): $(tail -2 "$run_dir/provision-dry-run.err" | tr '\n' ' ')"; bad=1
   fi
   # 5. Self-hosted storage and keys (canary object written and removed).
-  if docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' "$APP" | grep -q "$STORE_DIR"; then
+  if grep -q "$STORE_DIR" < <(docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' "$APP"); then
     storage_check || bad=1
   else
     info "self-hosted storage not set up on $target yet (run storage-setup)"

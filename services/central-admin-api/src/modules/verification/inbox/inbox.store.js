@@ -1,0 +1,83 @@
+"use strict";
+
+// Prisma persistence for the HQ verification inbox (tables
+// hq_verification_cases and hq_verification_decisions, manual migration
+// 20261206_hq_verification_inbox.sql).
+
+const OPEN_DECISION_STATUSES = Object.freeze(["AWAITING_APPROVAL", "SUBMITTING", "SUBMITTED"]);
+
+function createInboxStore(client) {
+  const cases = () => client.hqVerificationCase;
+  const decisions = () => client.hqVerificationDecision;
+
+  return {
+    OPEN_DECISION_STATUSES,
+
+    // Insert or refresh one observed case. A record older than the stored
+    // one (lower source version) only refreshes last_observed_at; the stored
+    // facts never move backwards. Returns "INSERTED" | "UPDATED" | "UNCHANGED" | "STALE".
+    async upsertObserved(productId, fields, scope, observedVia, at, attempt = 0) {
+      if (attempt > 3) throw new Error("INBOX_CASE_CONTENDED");
+      const key = { productId_caseKind_caseReference: { productId, caseKind: fields.caseKind, caseReference: fields.caseReference } };
+      const existing = await cases().findUnique({ where: key });
+      const data = {
+        sourceService: fields.sourceService, subjectType: fields.subjectType, subjectId: fields.subjectId, organizationId: fields.organizationId,
+        status: fields.status, sourceVersion: fields.sourceVersion, reasonCode: fields.reasonCode, documentRefs: fields.documentRefs,
+        snapshotEtag: fields.snapshotEtag, sourceCreatedAt: fields.sourceCreatedAt, sourceUpdatedAt: fields.sourceUpdatedAt,
+        scopeMarket: scope.market, scopeOrganization: scope.organization, scopeZone: scope.zone || null, scopeTenant: scope.tenant || null,
+        observedVia,
+      };
+      if (!existing) {
+        try {
+          await cases().create({ data: { productId, caseKind: fields.caseKind, caseReference: fields.caseReference, ...data, firstObservedAt: at, lastObservedAt: at } });
+          return "INSERTED";
+        } catch (err) {
+          if (err && err.code === "P2002") return this.upsertObserved(productId, fields, scope, observedVia, at, attempt + 1);
+          throw err;
+        }
+      }
+      const stale = Number.isInteger(existing.sourceVersion) && (!Number.isInteger(fields.sourceVersion) || fields.sourceVersion < existing.sourceVersion);
+      if (stale) {
+        await cases().updateMany({ where: { id: existing.id }, data: { lastObservedAt: at } });
+        return "STALE";
+      }
+      const changed = ["status", "sourceVersion", "reasonCode", "subjectType", "sourceService", "subjectId", "organizationId", "snapshotEtag"].some((k) => (existing[k] ?? null) !== (data[k] ?? null)) ||
+        JSON.stringify(existing.documentRefs) !== JSON.stringify(data.documentRefs);
+      // Compare-and-set on row_version so two concurrent syncs cannot both win.
+      const res = await cases().updateMany({
+        where: { id: existing.id, rowVersion: existing.rowVersion },
+        data: changed ? { ...data, lastObservedAt: at, rowVersion: { increment: 1 } } : { lastObservedAt: at },
+      });
+      if (res.count === 0) return this.upsertObserved(productId, fields, scope, observedVia, at, attempt + 1);
+      return changed ? "UPDATED" : "UNCHANGED";
+    },
+
+    findCase: (id) => cases().findUnique({ where: { id } }),
+    findCaseByKey: (productId, caseKind, caseReference) => cases().findUnique({ where: { productId_caseKind_caseReference: { productId, caseKind, caseReference } } }),
+
+    listCases: ({ products, sourceService, subjectType, status, caseKind, limit = 50, cursor }) => cases().findMany({
+      where: {
+        productId: { in: products },
+        ...(sourceService ? { sourceService } : {}),
+        ...(subjectType ? { subjectType } : {}),
+        ...(status ? { status } : {}),
+        ...(caseKind ? { caseKind } : {}),
+      },
+      orderBy: [{ lastObservedAt: "desc" }, { id: "asc" }],
+      take: limit + 1,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    }),
+
+    countByStatus: (products) => cases().groupBy({ by: ["productId", "status"], where: { productId: { in: products } }, _count: { _all: true } }),
+
+    createDecision: (data) => decisions().create({ data }),
+    findDecision: (id) => decisions().findUnique({ where: { id } }),
+    findDecisionByActionRequest: (actionRequestId) => decisions().findFirst({ where: { actionRequestId } }),
+    listDecisions: (caseId) => decisions().findMany({ where: { caseId }, orderBy: { createdAt: "desc" }, take: 50 }),
+    openDecisions: (caseId) => decisions().findMany({ where: { caseId, status: { in: OPEN_DECISION_STATUSES } } }),
+    // Compare-and-set on status; returns rows changed (0 or 1).
+    transitionDecision: async (id, fromStatus, data) => (await decisions().updateMany({ where: { id, status: fromStatus }, data })).count,
+  };
+}
+
+module.exports = { createInboxStore, OPEN_DECISION_STATUSES };

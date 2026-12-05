@@ -3,8 +3,8 @@
   "contract_version": "1.0.0",
   "source_repository": "CosmicforgeHealthnet/KarryGo",
   "source_branch": "staging",
-  "source_commit": "a4adee680f88705641c6a204caac83125d1970a5",
-  "reviewed_at": "2026-10-30",
+  "source_commit": "2612918d583762fa7dd5f3898d32e9ca0f0ad7a1",
+  "reviewed_at": "2026-12-05",
   "bridge_base_path": "/internal/karryam-admin/v1",
   "hq_principal": "cosmicforge-hq-karryam-admin",
   "product": "karryam",
@@ -15,22 +15,22 @@
     "Ed25519 staff assertion bound to request_digest"
   ],
   "artifacts": {
-    "services/admin-backoffice-service/docs/openapi/KARRYGO_ADMIN_CAPABILITY_MATRIX.json": "a0766c36003d6a5e8cf6d3395cd36b532f33521943a207fbccf86431f3210a61",
-    "services/admin-backoffice-service/docs/openapi/openapi.json": "f43527954357d9673bace7e1adaded8da128edafb9dd3ce0bda065e7e157c823",
-    "services/admin-backoffice-service/docs/openapi/SHA256SUMS": "09e28faca415ff91a7965d394134ef4abcb9907d49ec676fd34dc3417aaf600d",
+    "services/admin-backoffice-service/docs/openapi/KARRYGO_ADMIN_CAPABILITY_MATRIX.json": "51b1613f018c2c77bf9257d1eb2a573a8f5ffea24d5cd7eeefc71d4ac6675fbd",
+    "services/admin-backoffice-service/docs/openapi/openapi.json": "b6305d4c1e21de33f4a6f6865aaf8a134c2b3e914d8162bd259832b233d83c3f",
+    "services/admin-backoffice-service/docs/openapi/SHA256SUMS": "152de6b8f4874fe63c8b611a9499470d6eb1ddf10a4603ea29e86dee1c1a2ca9",
     "services/admin-backoffice-service/docs/openapi/signing-profile.md": "2157f6747a05b41526384f1747656d551965bbcd89741f4b4057ad5053f5b986"
   },
   "openapi": {
     "openapi": "3.1.0",
     "info_version": "1.0.0",
-    "path_count": 432
+    "path_count": 541
   },
-  "sha256sums_entries_verified": 104,
+  "sha256sums_entries_verified": 131,
   "capability_matrix": {
-    "total": 435,
+    "total": 545,
     "by_state": {
-      "READ_ONLY": 370,
-      "AVAILABLE": 52,
+      "READ_ONLY": 466,
+      "AVAILABLE": 66,
       "BLOCKED_DEPENDENCY": 7,
       "DISABLED": 6
     }

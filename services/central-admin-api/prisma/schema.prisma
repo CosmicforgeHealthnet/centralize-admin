@@ -38,6 +38,7 @@ enum Department {
   RTC
   TELEMEDICINE
   OPERATIONS
+  CF_MEET_OPERATIONS
 }
 
 enum SectionAccessMode {
@@ -132,6 +133,25 @@ enum AuditAction {
   EXECUTION_OVERRIDE_USED
   EXECUTION_DRIFT_ACKNOWLEDGED
   EXECUTION_OPERATION_RETRY_REVIEWED
+  PRODUCT_ACTION_REQUEST_CREATED
+  PRODUCT_ACTION_REQUEST_APPROVED
+  PRODUCT_ACTION_REQUEST_REJECTED
+  PRODUCT_ACTION_REQUEST_CANCELLED
+  PRODUCT_ACTION_REQUEST_EXECUTED
+  PRODUCT_ACTION_REQUEST_EXECUTION_FAILED
+  PRODUCT_OPERATION_SUBMITTED
+  VERIFICATION_INBOX_SYNCED
+  VERIFICATION_CASE_DECISION_REQUESTED
+  VERIFICATION_CASE_DECISION_SUBMITTED
+  VERIFICATION_CASE_DECISION_FAILED
+  VERIFICATION_CASE_DECISION_READBACK
+  KARRYAM_REFERRAL_CAMPAIGN_CREATED
+  KARRYAM_REFERRAL_CAMPAIGN_REVISED
+  KARRYAM_REFERRAL_CAMPAIGN_TERMS_DRAFTED
+  KARRYAM_REFERRAL_CAMPAIGN_PUSHED
+  KARRYAM_REFERRAL_CAMPAIGN_PUSH_FAILED
+  KARRYAM_REFERRAL_CAMPAIGN_APPROVAL_REQUESTED
+  KARRYAM_REFERRAL_CAMPAIGN_LIVE_READ
 }
 
 enum ProjectStatus {
@@ -5914,4 +5934,189 @@ model MailMessageProviderId {
 
   @@index([providerRfcMessageId], map: "IDX_mail_message_provider_ids_rfc")
   @@map("mail_message_provider_ids")
+}
+
+// HQ product action requests (Karryam admin-bridge build plan C2; manual
+// migration 20261205_product_action_requests.sql). Request, independent
+// decision and single execution of one typed product command.
+model ProductActionRequest {
+  id                  String    @id @default(uuid()) @db.Uuid
+  productId           String    @map("product_id") @db.VarChar(32)
+  module              String    @db.VarChar(32)
+  section             String    @db.VarChar(64)
+  capabilityId        String    @map("capability_id") @db.VarChar(128)
+  command             Json
+  commandDigest       String    @map("command_digest") @db.VarChar(71)
+  reason              String    @db.VarChar(1000)
+  approvalRequired    Boolean   @map("approval_required")
+  risk                String?   @db.VarChar(8)
+  contractRevision    Int?      @map("contract_revision")
+  status              String    @default("PENDING") @db.VarChar(20)
+  requesterId         String    @map("requester_id") @db.VarChar(64)
+  approverId          String?   @map("approver_id") @db.VarChar(64)
+  decisionNote        String?   @map("decision_note") @db.VarChar(1000)
+  decidedAt           DateTime? @map("decided_at") @db.Timestamptz(6)
+  approvalExpiresAt   DateTime? @map("approval_expires_at") @db.Timestamptz(6)
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(6)
+  executedAt          DateTime? @map("executed_at") @db.Timestamptz(6)
+  executionHttpStatus Int?      @map("execution_http_status")
+  executionReason     String?   @map("execution_reason") @db.VarChar(128)
+  operationId         String?   @map("operation_id") @db.VarChar(128)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([productId, status, createdAt], map: "IDX_product_action_requests_product_status")
+  @@index([requesterId, createdAt], map: "IDX_product_action_requests_requester")
+  @@map("product_action_requests")
+}
+
+// HQ verification inbox (Karryam admin-bridge build plan C6, Wave 2 HQ3;
+// manual migration 20261206_hq_verification_inbox.sql). Product cases are an
+// observed mirror written only from product reads; decisions record the
+// command HQ sent and are confirmed only by a later observation.
+model HqVerificationCase {
+  id                String                   @id @default(uuid()) @db.Uuid
+  productId         String                   @map("product_id") @db.VarChar(32)
+  caseKind          String                   @map("case_kind") @db.VarChar(64)
+  caseReference     String                   @map("case_reference") @db.VarChar(128)
+  sourceService     String                   @map("source_service") @db.VarChar(128)
+  subjectType       String                   @map("subject_type") @db.VarChar(64)
+  subjectId         String?                  @map("subject_id") @db.VarChar(128)
+  organizationId    String?                  @map("organization_id") @db.VarChar(128)
+  status            String                   @db.VarChar(64)
+  sourceVersion     Int?                     @map("source_version")
+  reasonCode        String?                  @map("reason_code") @db.VarChar(128)
+  scopeMarket       String                   @map("scope_market") @db.VarChar(64)
+  scopeOrganization String                   @map("scope_organization") @db.VarChar(64)
+  scopeZone         String?                  @map("scope_zone") @db.VarChar(64)
+  scopeTenant       String?                  @map("scope_tenant") @db.VarChar(64)
+  documentRefs      Json                     @default("[]") @map("document_refs")
+  snapshotEtag      String?                  @map("snapshot_etag") @db.VarChar(64)
+  observedVia       String                   @map("observed_via") @db.VarChar(160)
+  sourceCreatedAt   DateTime?                @map("source_created_at") @db.Timestamptz(6)
+  sourceUpdatedAt   DateTime?                @map("source_updated_at") @db.Timestamptz(6)
+  firstObservedAt   DateTime                 @map("first_observed_at") @db.Timestamptz(6)
+  lastObservedAt    DateTime                 @map("last_observed_at") @db.Timestamptz(6)
+  rowVersion        Int                      @default(1) @map("row_version")
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  decisions         HqVerificationDecision[]
+
+  @@unique([productId, caseKind, caseReference], map: "UQ_hq_verification_cases_source")
+  @@index([productId, status, lastObservedAt], map: "IDX_hq_verification_cases_queue")
+  @@index([sourceService, subjectType], map: "IDX_hq_verification_cases_origin")
+  @@map("hq_verification_cases")
+}
+
+model HqVerificationDecision {
+  id                String             @id @default(uuid()) @db.Uuid
+  caseId            String             @map("case_id") @db.Uuid
+  productId         String             @map("product_id") @db.VarChar(32)
+  action            String             @db.VarChar(32)
+  reasonCode        String             @map("reason_code") @db.VarChar(64)
+  note              String             @db.VarChar(1000)
+  mode              String             @db.VarChar(16)
+  status            String             @db.VarChar(24)
+  expectedVersion   Int                @map("expected_version")
+  capabilityId      String             @map("capability_id") @db.VarChar(128)
+  commandId         String             @unique(map: "UQ_hq_verification_decisions_command") @map("command_id") @db.Uuid
+  commandDigest     String             @map("command_digest") @db.VarChar(71)
+  actionRequestId   String?            @map("action_request_id") @db.Uuid
+  requesterId       String             @map("requester_id") @db.VarChar(64)
+  operationId       String?            @map("operation_id") @db.VarChar(128)
+  productHttpStatus Int?               @map("product_http_status")
+  productStatus     String?            @map("product_status") @db.VarChar(64)
+  failureReason     String?            @map("failure_reason") @db.VarChar(128)
+  submittedAt       DateTime?          @map("submitted_at") @db.Timestamptz(6)
+  confirmedStatus   String?            @map("confirmed_status") @db.VarChar(64)
+  confirmedVersion  Int?               @map("confirmed_version")
+  confirmedAt       DateTime?          @map("confirmed_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  verificationCase  HqVerificationCase @relation(fields: [caseId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "FK_hq_verification_decisions_case")
+
+  @@index([caseId, createdAt], map: "IDX_hq_verification_decisions_case")
+  @@map("hq_verification_decisions")
+}
+
+// HQ Marketing: Karryam referral campaigns (Karryam admin-bridge build plan
+// C7, Wave 2 HQ4; manual migration 20261206_karryam_referral_campaigns.sql).
+// HQ authors and keeps the text; Karryam keeps digests. Revisions, terms and
+// push records are append-only (database triggers).
+model KarryamReferralCampaign {
+  id                   String   @id @default(uuid()) @db.Uuid
+  code                 String   @db.VarChar(40)
+  currentRevision      Int      @map("current_revision")
+  currentTermsRevision Int?     @map("current_terms_revision")
+  createdBy            String   @map("created_by") @db.VarChar(64)
+  updatedBy            String   @map("updated_by") @db.VarChar(64)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  revisions KarryamReferralCampaignRevision[]
+  terms     KarryamReferralCampaignTerms[]
+  pushes    KarryamReferralCampaignPush[]
+
+  @@unique([code], map: "UQ_karryam_referral_campaigns_code")
+  @@map("karryam_referral_campaigns")
+}
+
+model KarryamReferralCampaignRevision {
+  id            String   @id @default(uuid()) @db.Uuid
+  campaignId    String   @map("campaign_id") @db.Uuid
+  revision      Int
+  content       Json
+  contentSha256 String   @map("content_sha256") @db.Char(64)
+  note          String?  @db.VarChar(500)
+  createdBy     String   @map("created_by") @db.VarChar(64)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  campaign KarryamReferralCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "FK_karryam_referral_campaign_revisions_campaign")
+
+  @@unique([campaignId, revision], map: "UQ_karryam_referral_campaign_revisions_campaign_revision")
+  @@index([contentSha256], map: "IDX_karryam_referral_campaign_revisions_digest")
+  @@map("karryam_referral_campaign_revisions")
+}
+
+model KarryamReferralCampaignTerms {
+  id                 String   @id @default(uuid()) @db.Uuid
+  campaignId         String   @map("campaign_id") @db.Uuid
+  revision           Int
+  title              String   @db.VarChar(160)
+  body               String
+  contentSha256      String   @map("content_sha256") @db.Char(64)
+  requiresAcceptance Boolean  @map("requires_acceptance")
+  createdBy          String   @map("created_by") @db.VarChar(64)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  campaign KarryamReferralCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "FK_karryam_referral_campaign_terms_campaign")
+
+  @@unique([campaignId, revision], map: "UQ_karryam_referral_campaign_terms_campaign_revision")
+  @@index([contentSha256], map: "IDX_karryam_referral_campaign_terms_digest")
+  @@map("karryam_referral_campaign_terms")
+}
+
+model KarryamReferralCampaignPush {
+  id              String   @id @default(uuid()) @db.Uuid
+  campaignId      String   @map("campaign_id") @db.Uuid
+  action          String   @db.VarChar(40)
+  revision        Int?
+  termsRevision   Int?     @map("terms_revision")
+  commandId       String   @map("command_id") @db.Uuid
+  commandDigest   String   @map("command_digest") @db.VarChar(71)
+  expectedVersion Int      @map("expected_version")
+  mode            String   @db.VarChar(10)
+  actionRequestId String?  @map("action_request_id") @db.Uuid
+  outcome         String   @db.VarChar(30)
+  httpStatus      Int?     @map("http_status")
+  reason          String?  @db.VarChar(128)
+  operationId     String?  @map("operation_id") @db.VarChar(128)
+  createdBy       String   @map("created_by") @db.VarChar(64)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  campaign KarryamReferralCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "FK_karryam_referral_campaign_pushes_campaign")
+
+  @@unique([commandId], map: "UQ_karryam_referral_campaign_pushes_command")
+  @@index([campaignId, createdAt], map: "IDX_karryam_referral_campaign_pushes_campaign")
+  @@map("karryam_referral_campaign_pushes")
 }

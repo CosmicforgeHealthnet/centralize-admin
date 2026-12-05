@@ -205,3 +205,27 @@ rollback drill does this).
 
 Pre-checks: `npm run db:replay:verify` (drift none) and `npm run mail:rollback:drill` on a disposable copy.
 Post-checks: every file present in the ledger; `npm run db:schema:assert`; Mail flags unchanged (all OFF).
+
+## Later manual migrations (order 38 onward)
+
+`migrate-preflight` and `migrate-apply` no longer stop at order 37. The
+workflow bundles `services/central-admin-api/prisma/manual-migrations/manifest.json`
+from the exact commit it runs, and `.github/scripts/ca-manual-migration-window.py`
+turns it into the window 27..N (contiguous orders, safe names, 64-hex
+checksums, 27-37 still pinned to their reviewed checksums).
+
+- `migrate_through` (optional workflow input): last order to include. Blank
+  means the last manifest order on staging and 37 on production.
+- Preflight lists the window and the pending orders, requires every recorded
+  window file to be a prefix with the manifest checksum, and checks that no
+  table/type created by a pending file exists yet.
+- Apply is unchanged in shape: fresh backup + restore check, rehearsal of the
+  pending files on the restored copy, then one transaction per file with its
+  ledger row, verification of the whole window, app restart and Mail-flag check.
+
+Example (staging, order 39 `20261205_product_action_requests.sql`): run
+`CA Mail staging operations (manual)` on `staging` with operation
+`migrate-preflight`, target `staging`, `migrate_through` 39 and an empty
+confirm; when it passes, run `migrate-apply` with the same inputs and confirm
+`APPLY_STAGING_MAIL_CHANGES`. The running staging image must already contain
+the files (deployed by the staging release), or preflight refuses.

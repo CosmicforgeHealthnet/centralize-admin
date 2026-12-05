@@ -4,7 +4,11 @@ name: CA Mail staging operations (manual)
 # on the Contabo VPS, for CA staging (default) or production (target input):
 #   migrate-preflight / services-preflight / storage-check / staging-checks   read-only
 #   migrate-apply      backup + restore check, rehearsal on the restored copy,
-#                      then Mail migrations 27-37 on cosmicforge_admin
+#                      then the pending manual migrations of the window on
+#                      cosmicforge_admin. Window = manifest orders 27..N of
+#                      this commit's manifest.json (27-37 pinned); N =
+#                      migrate_through, default the last order on staging and
+#                      37 on production. migrate-preflight previews it.
 #   services-deploy    ClamAV (private, no ports) + one Mail worker
 #   storage-setup      self-hosted Mail storage + keys (no AWS): store volume,
 #                      server-generated keyring file (read-only mount), recovery
@@ -12,6 +16,10 @@ name: CA Mail staging operations (manual)
 #   services-remove    remove the staging ClamAV + worker containers
 #   production-schema-names  READ-ONLY production catalog names, classified
 #                      on the runner per manifest migration (no data)
+#   nginx-upload-diagnose / -apply / -rollback  the CA API vhost of the chosen
+#                      target (stagingca or liveca); diagnose is read-only,
+#                      production apply/rollback need
+#                      confirm=APPLY_PRODUCTION_NGINX_UPLOAD_LIMITS
 # Mutating operations need confirm=APPLY_STAGING_MAIL_CHANGES (staging),
 # APPLY_PRODUCTION_MAIL_CHANGES (production services/storage) or
 # APPLY_PRODUCTION_MAIL_MIGRATIONS (production migrations).
@@ -20,6 +28,9 @@ name: CA Mail staging operations (manual)
 # PROD_USER / PROD_PASSWORD); this workflow uses it only for the CA objects
 # named in the script. It never enables Mail and never touches RTC, Karryam or
 # other projects.
+# The one-time install-product-admin-staging-capability operation reuses this
+# authorized root connection for STAGING ONLY; it installs no production
+# settings and does not deploy or enable services. Normal releases use staging SSH.
 # A push to this file runs only the no-secrets `validate` job (GitHub needs one
 # run to register a dispatch-only workflow outside the default branch).
 
@@ -28,20 +39,28 @@ on:
     branches: [staging]
     paths:
       - .github/workflows/ca-mail-staging-ops.yml
+      - .github/scripts/ca-mail-staging-ops.sh
+      - .github/scripts/ca-manual-migration-window.py
+      - .github/scripts/tests/ca-manual-migration-window-test.sh
+      - services/central-admin-api/prisma/manual-migrations/manifest.json
   workflow_dispatch:
     inputs:
       operation:
         description: Operation
         type: choice
-        options: [mail-diagnose, marketing-access-diagnose, migrate-preflight, migrate-apply, services-preflight, services-deploy, services-remove, storage-setup, storage-check, production-schema-names, containers, staging-checks, host-audit, secure-production-env, staging-env-access, pilot-storage-setup, nginx-upload-diagnose, nginx-upload-apply, nginx-upload-rollback]
+        options: [mail-diagnose, marketing-access-diagnose, migrate-preflight, migrate-apply, services-preflight, services-deploy, services-remove, storage-setup, storage-check, production-schema-names, containers, staging-checks, host-audit, secure-production-env, staging-env-access, pilot-storage-setup, nginx-upload-diagnose, nginx-upload-apply, nginx-upload-rollback, install-product-admin-staging-capability]
         default: migrate-preflight
       target:
-        description: "staging or production (migration, services, storage and check operations)"
+        description: "staging or production (migration, services, storage, check and nginx-upload operations)"
         type: choice
         options: [staging, production]
         default: staging
+      migrate_through:
+        description: "migrate-preflight/apply: last manifest order to include (blank = last on staging, 37 on production)"
+        required: false
+        default: ''
       confirm:
-        description: "Mutating: APPLY_STAGING_MAIL_CHANGES; production services/storage: APPLY_PRODUCTION_MAIL_CHANGES; production migrate-apply: APPLY_PRODUCTION_MAIL_MIGRATIONS; secure-production-env: SECURE_PRODUCTION_ENV"
+        description: "Mutating: APPLY_STAGING_MAIL_CHANGES; production services/storage: APPLY_PRODUCTION_MAIL_CHANGES; production migrate-apply: APPLY_PRODUCTION_MAIL_MIGRATIONS; secure-production-env: SECURE_PRODUCTION_ENV; production nginx-upload-apply/rollback: APPLY_PRODUCTION_NGINX_UPLOAD_LIMITS; one-time staging capability: INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY"
         required: false
         default: ''
 
@@ -62,7 +81,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: bash -n .github/scripts/ca-mail-staging-ops.sh && sha256sum .github/scripts/ca-mail-staging-ops.sh
+      - run: |
+          bash -n .github/scripts/ca-mail-staging-ops.sh
+          python3 -I .github/scripts/ca-manual-migration-window.py services/central-admin-api/prisma/manual-migrations/manifest.json staging
+          bash .github/scripts/tests/ca-manual-migration-window-test.sh
+          bash -n infrastructure/product-admin/release/install-staging-capability.sh
+          sha256sum .github/scripts/ca-mail-staging-ops.sh infrastructure/product-admin/release/install-staging-capability.sh
 
   run:
     name: Mail ${{ inputs.operation }} (${{ inputs.target }})
@@ -70,6 +94,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: production
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Check the typed confirmation
         shell: bash
@@ -77,16 +104,26 @@ jobs:
           OP: ${{ inputs.operation }}
           TARGET: ${{ inputs.target }}
           CONFIRM: ${{ inputs.confirm }}
+          THROUGH: ${{ inputs.migrate_through }}
         run: |
           set -euo pipefail
+          if [[ -n "$THROUGH" ]]; then
+            [[ "$THROUGH" =~ ^[0-9]{1,4}$ && ( "$OP" == migrate-preflight || "$OP" == migrate-apply ) ]] || { echo 'migrate_through must be a manifest order and applies to migrate-preflight/migrate-apply only. Nothing was started.'; exit 1; }
+          fi
+          if [[ "$OP" == install-product-admin-staging-capability ]]; then
+            [[ "$TARGET" == staging && "$GITHUB_REF" == refs/heads/staging && "$CONFIRM" == INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY ]] || { echo "One-time capability install requires staging and confirm=INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY. Nothing changed."; exit 1; }
+            exit 0
+          fi
           if [[ "$TARGET" == production ]]; then
             case "$OP" in
-              migrate-preflight|services-preflight|storage-check|staging-checks|mail-diagnose|marketing-access-diagnose)
+              migrate-preflight|services-preflight|storage-check|staging-checks|mail-diagnose|marketing-access-diagnose|nginx-upload-diagnose)
                 [[ -z "$CONFIRM" ]] || { echo 'Read-only operations take no confirmation.'; exit 1; }; exit 0 ;;
               migrate-apply)
                 [[ "$CONFIRM" == APPLY_PRODUCTION_MAIL_MIGRATIONS ]] || { echo 'Production migrations need confirm=APPLY_PRODUCTION_MAIL_MIGRATIONS. Nothing was started.'; exit 1; }; exit 0 ;;
               services-deploy|storage-setup)
                 [[ "$CONFIRM" == APPLY_PRODUCTION_MAIL_CHANGES ]] || { echo "Production $OP needs confirm=APPLY_PRODUCTION_MAIL_CHANGES. Nothing was started."; exit 1; }; exit 0 ;;
+              nginx-upload-apply|nginx-upload-rollback)
+                [[ "$CONFIRM" == APPLY_PRODUCTION_NGINX_UPLOAD_LIMITS ]] || { echo "Production $OP needs confirm=APPLY_PRODUCTION_NGINX_UPLOAD_LIMITS. Nothing was started."; exit 1; }; exit 0 ;;
               *) echo "target=production does not apply to $OP."; exit 1 ;;
             esac
           fi
@@ -104,9 +141,23 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Require green exact-commit staging CI for capability installation
+        if: inputs.operation == 'install-product-admin-staging-capability'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/staging && "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/staging" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&per_page=100" > ci-runs.json
+          for p in .github/workflows/product-admin-platform-ci.yml .github/workflows/product-admin-infrastructure-ci.yml .github/workflows/monorepo-layout-ci.yml .github/workflows/staging.yml; do
+            jq -e --arg p "$p" '.workflow_runs | map(select(.path == $p and .event == "push" and .head_branch == "staging")) | sort_by(.id) | last | .conclusion == "success"' ci-runs.json >/dev/null || { echo "Required CI not green: $p"; exit 1; }
+          done
+
       - name: Connect to the Contabo VPS (pinned host key, root only)
         shell: bash
         env:
+          OP: ${{ inputs.operation }}
           PROD_HOST: ${{ secrets.PROD_HOST }}
           PROD_USER: ${{ secrets.PROD_USER }}
           SSHPASS: ${{ secrets.PROD_PASSWORD }}
@@ -127,6 +178,7 @@ jobs:
           EOF
           chmod 700 "$RUNNER_TEMP/ssh"
           [[ "$("$RUNNER_TEMP/ssh" 'id -u')" == 0 ]] || { echo 'BLOCKED: the VPS account is not root. Nothing changed.'; exit 1; }
+          if [[ "$OP" == install-product-admin-staging-capability ]]; then exit 0; fi
           # Pinned bundle: the script and the ClamAV configuration from this commit.
           bundle="$RUNNER_TEMP/bundle.tgz"
           # Recovery PUBLIC keys (not secret) are bundled when committed.
@@ -135,7 +187,7 @@ jobs:
             f="infrastructure/mail/recovery/$t.pub"
             if [[ -f "$f" ]]; then cp "$f" "$staged/recovery-$t.pub"; fi
           done
-          tar -czf "$bundle" -C .github/scripts ca-mail-staging-ops.sh ca-host-ops.sh ca-mail-env-install.sh ca-mail-diagnose.js ca-marketing-access-diagnose.js -C "$GITHUB_WORKSPACE/infrastructure/mail/nginx" ca-mail-upload-limits.conf.tpl -C "$GITHUB_WORKSPACE/infrastructure/mail/clamav" clamd.conf freshclam.conf -C "$staged" .
+          tar -czf "$bundle" -C .github/scripts ca-mail-staging-ops.sh ca-manual-migration-window.py ca-host-ops.sh ca-mail-env-install.sh ca-mail-diagnose.js ca-marketing-access-diagnose.js -C "$GITHUB_WORKSPACE/services/central-admin-api/prisma/manual-migrations" manifest.json -C "$GITHUB_WORKSPACE/infrastructure/mail/nginx" ca-mail-upload-limits.conf.tpl -C "$GITHUB_WORKSPACE/infrastructure/mail/clamav" clamd.conf freshclam.conf -C "$staged" .
           sha="$(sha256sum "$bundle" | cut -d' ' -f1)"
           echo "BUNDLE_SHA256=$sha" >> "$GITHUB_ENV"
           d="\$HOME/.ca-mail-staging/$sha"
@@ -143,23 +195,49 @@ jobs:
             || { echo 'Bundle upload checksum mismatch.'; exit 1; }
           echo "Bundle $sha uploaded and verified (script sha256 $(sha256sum .github/scripts/ca-mail-staging-ops.sh | cut -d' ' -f1))."
 
+      - name: Install reviewed staging capability using the existing root connection
+        if: inputs.operation == 'install-product-admin-staging-capability'
+        env:
+          SSHPASS: ${{ secrets.PROD_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/staging && "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          "$RUNNER_TEMP/ssh" "bash -s -- $GITHUB_SHA" <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          [[ "$(id -u)" == 0 && $# == 1 && "$1" =~ ^[a-f0-9]{40}$ ]]
+          sha="$1"
+          tmp="$(mktemp -d /root/cf-staging-capability.XXXXXX)"
+          trap 'rm -rf "$tmp"' EXIT
+          git -C "$tmp" init -q
+          git -C "$tmp" remote add origin https://github.com/CosmicforgeHealthnet/centralize-admin.git
+          git -C "$tmp" -c core.hooksPath=/dev/null fetch --depth=1 origin "$sha"
+          git -C "$tmp" -c core.hooksPath=/dev/null checkout --detach -q FETCH_HEAD
+          [[ "$(git -C "$tmp" rev-parse HEAD)" == "$sha" ]]
+          bash "$tmp/infrastructure/product-admin/release/install-staging-capability.sh" "$sha"
+          REMOTE
+
       - name: Run on the VPS (detached; survives a dropped runner connection)
+        if: inputs.operation != 'install-product-admin-staging-capability'
         shell: bash
         env:
           OP: ${{ inputs.operation }}
           TARGET: ${{ inputs.target }}
+          THROUGH: ${{ inputs.migrate_through }}
           SSHPASS: ${{ secrets.PROD_PASSWORD }}
         run: |
           set -euo pipefail
+          [[ -z "$THROUGH" || "$THROUGH" =~ ^[0-9]{1,4}$ ]]
           ssh="$RUNNER_TEMP/ssh"
           d="\$HOME/.ca-mail-staging/$BUNDLE_SHA256"
           run="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           case "$OP" in
-            host-audit|secure-production-env|staging-env-access|nginx-upload-diagnose|nginx-upload-apply|nginx-upload-rollback) cmd="bash $d/ca-host-ops.sh --$OP" ;;
+            host-audit|secure-production-env|staging-env-access) cmd="bash $d/ca-host-ops.sh --$OP" ;;
+            nginx-upload-diagnose|nginx-upload-apply|nginx-upload-rollback) cmd="bash $d/ca-host-ops.sh --$OP --target=$TARGET" ;;
             *) cmd="bash $d/ca-mail-staging-ops.sh --$OP"
                if [[ "$TARGET" == production ]]; then cmd="$cmd --target=production"; fi ;;
           esac
-          "$ssh" "cd $d && setsid nohup bash -c 'CA_MAIL_BUNDLE_DIR=$d $cmd > $d/run-$run.out 2>&1; echo \$? > $d/run-$run.rc' < /dev/null > /dev/null 2>&1 & echo started"
+          "$ssh" "cd $d && setsid nohup bash -c 'CA_MAIL_BUNDLE_DIR=$d CA_MIGRATE_THROUGH=$THROUGH $cmd > $d/run-$run.out 2>&1; echo \$? > $d/run-$run.rc' < /dev/null > /dev/null 2>&1 & echo started"
           shown=0; : > run.out
           for _ in $(seq 1 250); do
             sleep 10

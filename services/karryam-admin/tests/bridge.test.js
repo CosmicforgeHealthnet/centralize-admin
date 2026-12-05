@@ -51,13 +51,17 @@ test("Ed25519 assertion uses exact bridge claims and signed request binding", ()
   assert.equal(h["X-HQ-Key-ID"], "kid-1");
 });
 
-test("staff context: recent MFA, mapped product role and granted scope are required locally", () => {
-  const bridge = { market: "LAGOS", organization: "COSMICFORGE", acr: "mfa", roleMap: { "karryam.capabilities.viewer": "hq.karryam.read" } };
-  const d = { sub: "s1", sid: "sess", mfa_at: nowS - 10, role: "karryam.capabilities.viewer", scope: { market: ["LAGOS"], organization: ["COSMICFORGE"] } };
-  assert.equal(bridgeStaffContext(d, bridge, nowS).authTime, nowS - 10);
+test("staff context: recent MFA, an HQ section and granted scope are required locally", () => {
+  const bridge = { market: "LAGOS", organization: "COSMICFORGE", acr: "mfa" };
+  const d = { sub: "s1", sid: "sess", mfa_at: nowS - 10, role: "karryam.capabilities.viewer", sections: [{ s: "platform", m: "VIEW" }], scope: { market: ["LAGOS"], organization: ["COSMICFORGE"] } };
+  const ctx = bridgeStaffContext(d, bridge, nowS);
+  assert.equal(ctx.authTime, nowS - 10);
+  assert.equal(ctx.role, "hq_staff");
+  assert.ok(ctx.permissions.includes("bridge.capabilities.read"));
   assert.throws(() => bridgeStaffContext({ ...d, mfa_at: null }, bridge, nowS), (e) => e.reason === "RECENT_MFA_REQUIRED");
   assert.throws(() => bridgeStaffContext({ ...d, mfa_at: nowS - 301 }, bridge, nowS), (e) => e.reason === "RECENT_MFA_REQUIRED");
-  assert.throws(() => bridgeStaffContext({ ...d, role: "SUPER" }, bridge, nowS), (e) => e.reason === "ROLE_NOT_APPROVED");
+  assert.throws(() => bridgeStaffContext({ ...d, sections: [] }, bridge, nowS), (e) => e.reason === "SECTION_NOT_GRANTED");
+  assert.equal(bridgeStaffContext({ ...d, role: "SUPER" }, bridge, nowS).role, "hq_staff", "staff tier or product role never decides");
   assert.throws(() => bridgeStaffContext({ ...d, scope: { market: ["ABUJA"], organization: ["COSMICFORGE"] } }, bridge, nowS), (e) => e.reason === "SCOPE_NOT_GRANTED");
 });
 
@@ -89,7 +93,7 @@ function bridgeConfig(pki, port, staffPrivateKey) {
   return {
     enabled: true, hostname: pki.serverName, port, address: "127.0.0.1",
     market: "NG-LAGOS", organization: "karryam-ng", acr: "mfa", serviceKid: "svc-1", staffKid: "staff-1",
-    issuer: "cosmicforge-hq", audience: "karryam-bridge", roleMap: { "karryam.capabilities.viewer": "hq.karryam.read" },
+    issuer: "cosmicforge-hq", audience: "karryam-bridge",
     serverCa: pki.ca, clientCert: pki.clientCert, clientKey: pki.clientKey, serviceKey: secret, staffPrivateKey,
   };
 }
@@ -110,7 +114,7 @@ test("live bridge read over TLS 1.3 mutual TLS to a pinned private address", asy
   t.after(() => { fake.server.close(); pki.cleanup(); });
   const bridge = bridgeConfig(pki, fake.port, privateKey);
   const client = createBridgeClient(bridge);
-  const ctx = { sub: "staff-17", sessionId: "session-17", authTime: Math.floor(Date.now() / 1000) - 20, acr: "mfa", role: "hq.karryam.read", market: "NG-LAGOS", organization: "karryam-ng" };
+  const ctx = { sub: "staff-17", sessionId: "session-17", authTime: Math.floor(Date.now() / 1000) - 20, acr: "mfa", role: "hq_staff", permissions: ["bridge.capabilities.read"], market: "NG-LAGOS", organization: "karryam-ng" };
 
   const payload = await client.capabilities(ctx);
   assert.equal(payload.product, "karryam");
@@ -119,7 +123,8 @@ test("live bridge read over TLS 1.3 mutual TLS to a pinned private address", asy
   assert.equal(fake.state.last.host, "bridge.karryam.internal:" + fake.port, "SNI/Host from configured origin while connecting to the pinned IP");
   assert.equal(fake.state.last.url, "/internal/karryam-admin/v1/capabilities?market=NG-LAGOS&organization=karryam-ng&purpose=admin_ui_capabilities");
   assert.ok(fake.state.last.hmacOk && fake.state.last.assertionOk && fake.state.last.digestOk);
-  assert.deepEqual(fake.state.last.claims.roles, ["hq.karryam.read"]);
+  assert.deepEqual(fake.state.last.claims.roles, ["hq_staff"]);
+  await assert.rejects(client.capabilities({ ...ctx, permissions: [] }), (e) => e.reason === "SECTION_NOT_GRANTED");
 
   for (const [m, reason] of [["big", "BRIDGE_RESPONSE_TOO_LARGE"], ["redirect", "BRIDGE_UNAVAILABLE"], ["wrong-product", "BRIDGE_RESPONSE_INVALID"], ["blocked", "BRIDGE_UNAVAILABLE"]]) {
     mode = m;
@@ -133,7 +138,7 @@ test("live bridge read over TLS 1.3 mutual TLS to a pinned private address", asy
   await assert.rejects(wrongName.capabilities(ctx), (e) => e.reason === "BRIDGE_UNAVAILABLE");
 });
 
-test("capabilities endpoint uses the bridge only with a valid staff delegation", async (t) => {
+test("capabilities endpoint uses the bridge only with a valid staff delegation", { skip: F.HQ_CLAIMS_SKIP }, async (t) => {
   let pki;
   try { pki = generatePki({ serverName: "bridge.karryam.internal" }); } catch { t.skip("openssl unavailable"); return; }
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
@@ -162,8 +167,8 @@ test("capabilities endpoint uses the bridge only with a valid staff delegation",
   assert.equal((await client.getCapabilities()).json.result.bridge_live, null, "no staff context, no bridge call");
   const noMfa = await client.getCapabilities({ delegation: mk({ mfa_at: null }) });
   assert.deepEqual(noMfa.json.result.bridge_live, { state: "BLOCKED_POLICY", reason: "RECENT_MFA_REQUIRED" });
-  const unmapped = await client.getCapabilities({ delegation: mk({ role: "karryam.unknown.role" }) });
-  assert.deepEqual(unmapped.json.result.bridge_live, { state: "BLOCKED_POLICY", reason: "ROLE_NOT_APPROVED" });
+  const noSection = await client.getCapabilities({ delegation: mk({ sections: [] }) });
+  assert.deepEqual(noSection.json.result.bridge_live, { state: "BLOCKED_POLICY", reason: "SECTION_NOT_GRANTED" });
   const outOfScope = await client.getCapabilities({ delegation: mk({ scope: { market: ["NG-ABUJA"], organization: ["karryam-ng"] } }) });
   assert.deepEqual(outOfScope.json.result.bridge_live, { state: "BLOCKED_POLICY", reason: "SCOPE_NOT_GRANTED" });
   assert.equal(fake.state.requests, 1, "policy denials never reach the network");

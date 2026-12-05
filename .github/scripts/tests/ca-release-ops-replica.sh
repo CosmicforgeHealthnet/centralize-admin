@@ -106,9 +106,9 @@ EOF
   # keyring CLI, restore verifier run inside this image).
   local api; api="$(cd "$scripts/../.." && pwd)/services/central-admin-api"
   mkdir -p "$work/app/src/modules" "$work/app/src/shared" "$work/app/src/generated"
-  cp -r "$api/src/modules/mail" "$work/app/src/modules/"
-  cp -r "$api/src/shared/auth" "$api/src/shared/utils" "$work/app/src/shared/"
-  cp -r "$api/src/generated/admin-client" "$work/app/src/generated/"
+  cp -R "$api/src/modules/mail" "$work/app/src/modules/"
+  cp -R "$api/src/shared/auth" "$api/src/shared/utils" "$work/app/src/shared/"
+  cp -R "$api/src/generated/admin-client" "$work/app/src/generated/"
   cp "$api/scripts/mail/keyring.js" "$api/scripts/mail/verify-restored-content.js" "$work/app/scripts/mail/"
   (cd "$work/app" && npm init -y >/dev/null && npm install --silent --no-audit --no-fund pg@8.13.1 xss@1.0.15 @prisma/client-runtime-utils@7.10.1 >/dev/null)
   docker build -q -t ghcr.io/cosmicforgehealthnet/admin-backend:production-1111111111111111111111111111111111111111 "$work/app" >/dev/null

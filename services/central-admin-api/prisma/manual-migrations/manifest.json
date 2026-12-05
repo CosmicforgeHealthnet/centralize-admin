@@ -187,6 +187,26 @@
       "order": 37,
       "file": "20261103_mail_final_gap_closure.sql",
       "sha256": "70952bf8a685cfe04e230b522fa103f343cdacd36c97c25b1dba5f04f350d8e6"
+    },
+    {
+      "order": 38,
+      "file": "20261119_hr_department_cf_meet_operations.sql",
+      "sha256": "2406103710de59cac244a093c467bbc9e2e60c6d0dfdda62ceb66ba80da95dc9"
+    },
+    {
+      "order": 39,
+      "file": "20261205_product_action_requests.sql",
+      "sha256": "8b4002ff0bd69af7d4e408566d53efcbe456cf4edc7a159f5725bde07fcf8ad6"
+    },
+    {
+      "order": 40,
+      "file": "20261206_hq_verification_inbox.sql",
+      "sha256": "944e569df5a9330a035f01fdec3688327c0e1c568227284cbfaa285ff1aca212"
+    },
+    {
+      "order": 41,
+      "file": "20261206_karryam_referral_campaigns.sql",
+      "sha256": "1c9e7c41e62ff8f2e07489d709719267380e96783250b33a354e5fe298b3c492"
     }
   ]
 }
