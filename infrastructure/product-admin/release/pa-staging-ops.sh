@@ -1040,6 +1040,37 @@ status() {
 # Run only through the root-installed capability. Candidate migrations are
 # backed up and applied BEFORE switching the application images. The active
 # release manifest is not changed until the normal verified deployment.
+# Keep the reviewed non-secret keys of pa-staging-managed-env.py in the PIC and
+# Karryam Admin env files. Every other line is preserved. A candidate is used
+# only if the candidate image accepts it; the original is kept in the run dir.
+reconcile_managed_env() { # pic-image karryam-image
+  local pic="$1" ka="$2" staged="$RUN_DIR/managed-env" file state dest cfg
+  rm -rf "$staged"; install -d -m 0700 "$staged"
+  local plan
+  plan="$(python3 -I "$HERE/pa-staging-managed-env.py" stage "$PA_CONFIG_ROOT" "$staged")" || die "managed env reconciliation failed; nothing was changed"
+  local changed=()
+  while read -r file state _; do
+    [[ "$file" =~ ^(product-integration-core|karryam-admin)\.env$ && "$state" =~ ^(changed|unchanged)$ ]] || die "unexpected managed env plan; nothing was changed"
+    if [[ "$state" == changed ]]; then changed+=("$file"); fi
+  done <<<"$plan"
+  echo "Managed env keys: $(tr '\n' ';' <<<"$plan")"
+  (( ${#changed[@]} )) || { rm -rf "$staged"; return 0; }
+  cfg="$(config_check "$pic" "$staged/product-integration-core.env" "$PA_CONFIG_ROOT/secrets/product-integration-core" /run/secrets/product-integration-core PIC_ENABLED PIC_EXPECT_ENVIRONMENT PIC_ENVIRONMENT)"
+  [[ "$cfg" == *'"event":"config_valid"'* ]] || die "PIC rejects the managed env keys; nothing was changed"
+  cfg="$(config_check "$ka" "$staged/karryam-admin.env" "$PA_CONFIG_ROOT/secrets/karryam-admin" /run/secrets/karryam-admin KARRYAM_ADMIN_ENABLED KARRYAM_ADMIN_EXPECT_ENVIRONMENT KARRYAM_ADMIN_ENVIRONMENT)"
+  [[ "$cfg" == *'"event":"config_valid"'* ]] || die "Karryam Admin rejects the managed env keys; nothing was changed"
+  install -d -m 0700 "$RUN_DIR/env-before"
+  for file in "${changed[@]}"; do
+    dest="$PA_CONFIG_ROOT/$file"
+    [[ -f "$dest" && ! -L "$dest" ]] || die "unsafe env file: $dest"
+    cp -p "$dest" "$RUN_DIR/env-before/$file"
+    install -o "$(stat -c %u "$dest")" -g "$(stat -c %g "$dest")" -m "$(stat -c %a "$dest")" "$staged/$file" "$dest.managed.new"
+    mv -f "$dest.managed.new" "$dest"
+    echo "Managed env keys installed in $file (previous copy: $RUN_DIR/env-before/$file)"
+  done
+  rm -rf "$staged"
+}
+
 auto_deploy() {
   require_root
   [[ "$PA_REHEARSAL" == 0 ]] || die "auto-deploy is reserved for the installed staging capability"
@@ -1098,6 +1129,9 @@ auto_deploy() {
     [[ "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" == "$sha" ]] || { rm -rf "$auth"; die "candidate image revision mismatch"; }
   done
   rm -rf "$auth"
+  # Reviewed managed keys (pa-staging-managed-env.py, root bundle): stage,
+  # validate inside the candidate images, then install with a backup.
+  reconcile_managed_env "$pic" "$ka"
   # Refuse invalid runtime configurations before creating a database or migrating.
   local cfg
   cfg="$(config_check "$pic" "$PA_CONFIG_ROOT/product-integration-core.env" "$PA_CONFIG_ROOT/secrets/product-integration-core" /run/secrets/product-integration-core PIC_ENABLED PIC_EXPECT_ENVIRONMENT PIC_ENVIRONMENT)"

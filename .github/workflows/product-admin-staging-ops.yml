@@ -101,7 +101,7 @@ jobs:
           bash -n infrastructure/product-admin/release/pa-staging-ops.sh
           bash -n infrastructure/product-admin/firewall/docker-user-rules.sh
           bash -n infrastructure/product-admin/release/install-staging-capability.sh
-          python3 -I -m py_compile infrastructure/product-admin/release/pa-staging-capability.py infrastructure/product-admin/release/pa-staging-db-bootstrap.py
+          python3 -I -m py_compile infrastructure/product-admin/release/pa-staging-capability.py infrastructure/product-admin/release/pa-staging-db-bootstrap.py infrastructure/product-admin/release/pa-staging-managed-env.py
           sha256sum infrastructure/product-admin/release/pa-staging-ops.sh infrastructure/product-admin/staging/docker-compose.yml
 
   plan:

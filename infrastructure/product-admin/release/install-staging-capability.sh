@@ -21,6 +21,7 @@ trap 'rm -rf "$tmp"' EXIT
 git -C "$repo" archive "$1" infrastructure/product-admin/release/pa-staging-ops.sh \
   infrastructure/product-admin/release/pa-staging-db-bootstrap.py \
   infrastructure/product-admin/release/pa-staging-capability.py \
+  infrastructure/product-admin/release/pa-staging-managed-env.py \
   infrastructure/product-admin/staging/network-policy.json \
   infrastructure/product-admin/staging/docker-compose.yml \
   infrastructure/product-admin/nginx/internal-deny.conf \
@@ -30,7 +31,7 @@ git -C "$repo" archive "$1" infrastructure/product-admin/release/pa-staging-ops.
 chown -R root:root "$tmp"; chmod -R go-w "$tmp"; chmod 0755 "$tmp"
 bash -n "$tmp/infrastructure/product-admin/release/pa-staging-ops.sh"
 bash -n "$tmp/infrastructure/product-admin/firewall/docker-user-rules.sh"
-python3 -I -m py_compile "$tmp/infrastructure/product-admin/release/pa-staging-capability.py" "$tmp/infrastructure/product-admin/release/pa-staging-db-bootstrap.py"
+python3 -I -m py_compile "$tmp/infrastructure/product-admin/release/pa-staging-capability.py" "$tmp/infrastructure/product-admin/release/pa-staging-db-bootstrap.py" "$tmp/infrastructure/product-admin/release/pa-staging-managed-env.py"
 rule="$tmp/sudoers"
 printf '%s\n' 'cf-staging-deploy ALL=(root) NOPASSWD: /usr/local/sbin/cf-product-admin-staging ""' > "$rule"
 chmod 0440 "$rule"; visudo -cf "$rule"

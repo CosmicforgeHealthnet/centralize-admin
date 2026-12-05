@@ -491,3 +491,23 @@ The CF Meet Admin env file then names the bridge endpoint and TLS identity:
 ## Automatic staging capability (one-time authorized host installation)
 
 The staging-push workflow now requests deployment through a fixed root-owned entry point rather than uploading scripts for root execution. The installer must run once as an authorized VPS administrator from a clean, reviewed, full-SHA checkout of this repository. Run `bash infrastructure/product-admin/release/install-staging-capability.sh FULL_REVIEWED_SHA`. The helper accepts only exact staging-push CI-certified service digests, checks the installed privileged bundle against the candidate revision and keeps production credentials out of staging. Normal application releases do not need host approval. Changes to the privileged bundle itself require a reviewed reinstall. Missing service-specific runtime/migration configuration or source-owned bridge enrollment still fails closed; this is not automatic authorization of S3–S7 business activation. The helper prepares configured service infrastructure, backs up staging data, previews and applies candidate migrations, deploys and verifies images, and records an automatic deployment receipt. This path requires live-host verification before certification.
+
+### Managed non-secret env keys
+
+`release/pa-staging-managed-env.py` (part of the root bundle) names the only
+keys the capability keeps in the operator env files during `auto-deploy`:
+`PIC_HQ_GOVERNED_PRODUCTS=karryam` in `product-integration-core.env`, and
+`KARRYAM_ADMIN_ENABLED_COMMANDS=*` plus the removal of the retired
+`KARRYAM_ADMIN_ROLE_MAP` in `karryam-admin.env`. Every other line is preserved.
+The reconciled copy is validated inside the candidate images
+(`scripts/check-config.js`) before it replaces the file (owner and mode kept);
+the previous file stays in the run directory (`env-before/`). Secret, URL,
+path or credential names are refused by the helper itself.
+
+Because the helper is root-installed, adding or changing a managed key takes
+effect only after the reviewed reinstall: run the `CA Mail staging operations
+(manual)` workflow on `staging` with operation
+`install-product-admin-staging-capability`, target `staging` and confirm
+`INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY` (it requires the `production`
+environment approval and green exact-commit CI, and only accepts the current
+`staging` head). The next staging push then deploys and reconciles.
