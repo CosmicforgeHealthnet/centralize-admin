@@ -17,6 +17,8 @@ const FORMATS = {
   uuid: (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v),
   date: (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + "T00:00:00Z")),
   binary: () => true,
+  // Absolute URI (RFC 3986): a scheme and nothing a URL parser rejects.
+  uri: (v) => { if (!/^[A-Za-z][A-Za-z0-9+.-]*:[^\s]+$/.test(v)) return false; try { new URL(v); return true; } catch { return false; } },
 };
 const TYPES = {
   string: (v) => typeof v === "string",

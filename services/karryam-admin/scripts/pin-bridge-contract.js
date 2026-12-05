@@ -39,17 +39,29 @@ const MODULE_BY_PREFIX = Object.freeze({
 //  RETRIEVAL  sensitive single-use content/evidence retrieval (governed)
 //  SYNC       Stage A event pipeline only (never staff-facing)
 //  COMMAND    anything that changes source or Bridge state
+//  RETIRED    still in the source matrix, but the Bridge refuses it
+//             (410 approval_moved_to_hq): bridge-local approvals moved to
+//             HQ (KarryGo docs/admin-bridge/hq-approvals-and-authorization.md).
+//             Never carried, never granted, never enabled.
 const NON_GET_KIND = Object.freeze({
   "hq.finance.report": "READ",
   "hq.media.legacy-mapping": "READ",
   "media.case.content.read": "RETRIEVAL",
   "hq.exports.download": "RETRIEVAL",
+  // HQ support chats: case-bound lookups, transcripts and single-use file
+  // links of private conversations. Governed like other sensitive retrievals.
+  "hq.chats.find": "RETRIEVAL",
+  "hq.chats.read": "RETRIEVAL",
+  "hq.chats.file": "RETRIEVAL",
   "hq.events.ack": "SYNC",
 });
 const SYNC_READS = new Set(["hq.events.feed"]);
+// Bridge-local approval routes answered 410 approval_moved_to_hq.
+const RETIRED_APPROVAL = /^(?:[a-z]+\.command\.approval|hq\.approvals)\.(?:propose|decide)$/;
 
 function kindOf(cap) {
   if (cap.method === "GET") return SYNC_READS.has(cap.id) ? "SYNC" : "READ";
+  if (RETIRED_APPROVAL.test(cap.id)) return "RETIRED";
   return NON_GET_KIND[cap.id] || "COMMAND";
 }
 
@@ -169,4 +181,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { buildPinnedRegistry, serialize, MODULE_BY_PREFIX, REGISTRY_FILE, SCHEMAS_FILE, kindOf };
+module.exports = { buildPinnedRegistry, serialize, MODULE_BY_PREFIX, REGISTRY_FILE, SCHEMAS_FILE, kindOf, RETIRED_APPROVAL };

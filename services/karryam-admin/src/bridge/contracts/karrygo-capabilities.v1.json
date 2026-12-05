@@ -3,16 +3,16 @@
  "contract_version": "1.0.0",
  "bridge_base_path": "/internal/karryam-admin/v1",
  "source_artifacts": {
-  "openapi_sha256": "f43527954357d9673bace7e1adaded8da128edafb9dd3ce0bda065e7e157c823",
-  "capability_matrix_sha256": "a0766c36003d6a5e8cf6d3395cd36b532f33521943a207fbccf86431f3210a61"
+  "openapi_sha256": "d0456798e11c36077c4753abbfbf0379a91d289b2a16ebcf99320fbc2c7eda57",
+  "capability_matrix_sha256": "fc70faf043389dc26e7e12c2ebce6e1164daf43d41d6ff70c4d61aada52d0b43"
  },
  "totals": {
-  "capabilities": 435,
+  "capabilities": 457,
   "by_state": {
-   "READ_ONLY": 370,
+   "READ_ONLY": 389,
    "BLOCKED_DEPENDENCY": 7,
    "DISABLED": 6,
-   "AVAILABLE": 52
+   "AVAILABLE": 55
   }
  },
  "capabilities": [
@@ -19250,6 +19250,357 @@
    ]
   },
   {
+   "id": "referral.resources.programmes.list",
+   "version": "1.0",
+   "module": "referral",
+   "kind": "READ",
+   "owner": "referral-service",
+   "method": "GET",
+   "path": "/referral/resources/programmes",
+   "source_endpoint": "/internal/referral/v1/admin-owner/resources/programmes",
+   "path_params": [],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+     },
+     {
+      "properties": {
+       "items": {
+        "items": {
+         "not": {
+          "required": [
+           "custody"
+          ]
+         },
+         "properties": {
+          "timeline": {
+           "maxItems": 0
+          },
+          "timeline_truncated": {
+           "const": false
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "referral.programmes.read",
+   "risk": "R1",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_REFERRAL_RESOURCE_READ_ENABLED; REFERRAL_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestCampaignAdminCommandsThroughOwnerLedger"
+   ]
+  },
+  {
+   "id": "referral.resources.programmes.detail",
+   "version": "1.0",
+   "module": "referral",
+   "kind": "READ",
+   "owner": "referral-service",
+   "method": "GET",
+   "path": "/referral/resources/programmes/{id}",
+   "source_endpoint": "/internal/referral/v1/admin-owner/resources/programmes/{id}",
+   "path_params": [
+    {
+     "name": "id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "referral.programmes.read",
+   "risk": "R1",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_REFERRAL_RESOURCE_READ_ENABLED; REFERRAL_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestCampaignAdminCommandsThroughOwnerLedger"
+   ]
+  },
+  {
+   "id": "referral.resources.campaigns.list",
+   "version": "1.0",
+   "module": "referral",
+   "kind": "READ",
+   "owner": "referral-service",
+   "method": "GET",
+   "path": "/referral/resources/campaigns",
+   "source_endpoint": "/internal/referral/v1/admin-owner/resources/campaigns",
+   "path_params": [],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+     },
+     {
+      "properties": {
+       "items": {
+        "items": {
+         "not": {
+          "required": [
+           "custody"
+          ]
+         },
+         "properties": {
+          "timeline": {
+           "maxItems": 0
+          },
+          "timeline_truncated": {
+           "const": false
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "referral.campaigns.read",
+   "risk": "R2",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_REFERRAL_RESOURCE_READ_ENABLED; REFERRAL_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestCampaignAdminCommandsThroughOwnerLedger"
+   ]
+  },
+  {
+   "id": "referral.resources.campaigns.detail",
+   "version": "1.0",
+   "module": "referral",
+   "kind": "READ",
+   "owner": "referral-service",
+   "method": "GET",
+   "path": "/referral/resources/campaigns/{id}",
+   "source_endpoint": "/internal/referral/v1/admin-owner/resources/campaigns/{id}",
+   "path_params": [
+    {
+     "name": "id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "referral.campaigns.read",
+   "risk": "R2",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_REFERRAL_RESOURCE_READ_ENABLED; REFERRAL_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestCampaignAdminCommandsThroughOwnerLedger"
+   ]
+  },
+  {
+   "id": "referral.resources.campaign-leaderboards.list",
+   "version": "1.0",
+   "module": "referral",
+   "kind": "READ",
+   "owner": "referral-service",
+   "method": "GET",
+   "path": "/referral/resources/campaign-leaderboards",
+   "source_endpoint": "/internal/referral/v1/admin-owner/resources/campaign-leaderboards",
+   "path_params": [],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+     },
+     {
+      "properties": {
+       "items": {
+        "items": {
+         "not": {
+          "required": [
+           "custody"
+          ]
+         },
+         "properties": {
+          "timeline": {
+           "maxItems": 0
+          },
+          "timeline_truncated": {
+           "const": false
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "referral.campaign_leaderboards.read",
+   "risk": "R2",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_REFERRAL_RESOURCE_READ_ENABLED; REFERRAL_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestCampaignAdminCommandsThroughOwnerLedger"
+   ]
+  },
+  {
+   "id": "referral.resources.campaign-leaderboards.detail",
+   "version": "1.0",
+   "module": "referral",
+   "kind": "READ",
+   "owner": "referral-service",
+   "method": "GET",
+   "path": "/referral/resources/campaign-leaderboards/{id}",
+   "source_endpoint": "/internal/referral/v1/admin-owner/resources/campaign-leaderboards/{id}",
+   "path_params": [
+    {
+     "name": "id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "referral.campaign_leaderboards.read",
+   "risk": "R2",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_REFERRAL_RESOURCE_READ_ENABLED; REFERRAL_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestCampaignAdminCommandsThroughOwnerLedger"
+   ]
+  },
+  {
    "id": "support.resources.cases.list",
    "version": "1.0",
    "module": "support",
@@ -20303,6 +20654,601 @@
    ]
   },
   {
+   "id": "verification.resources.provider-cases.list",
+   "version": "1.0",
+   "module": "verification",
+   "kind": "READ",
+   "owner": "verification-compliance-service",
+   "method": "GET",
+   "path": "/verification/resources/provider-cases",
+   "source_endpoint": "/internal/verification/v1/admin/resources/provider-cases",
+   "path_params": [],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+     },
+     {
+      "properties": {
+       "items": {
+        "items": {
+         "not": {
+          "required": [
+           "custody"
+          ]
+         },
+         "properties": {
+          "timeline": {
+           "maxItems": 0
+          },
+          "timeline_truncated": {
+           "const": false
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "verification.provider_cases.read",
+   "risk": "R3",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_RESOURCE_READ_ENABLED; VERIFICATION_COMPLIANCE_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestHQDecidesProviderCasesThroughTheBridge",
+    "TestProviderIntakeIsIdempotentAndCarriesOrigin"
+   ]
+  },
+  {
+   "id": "verification.resources.provider-cases.detail",
+   "version": "1.0",
+   "module": "verification",
+   "kind": "READ",
+   "owner": "verification-compliance-service",
+   "method": "GET",
+   "path": "/verification/resources/provider-cases/{id}",
+   "source_endpoint": "/internal/verification/v1/admin/resources/provider-cases/{id}",
+   "path_params": [
+    {
+     "name": "id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "verification.provider_cases.read",
+   "risk": "R3",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_RESOURCE_READ_ENABLED; VERIFICATION_COMPLIANCE_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestHQDecidesProviderCasesThroughTheBridge",
+    "TestProviderIntakeIsIdempotentAndCarriesOrigin"
+   ]
+  },
+  {
+   "id": "verification.resources.provider-case-documents.list",
+   "version": "1.0",
+   "module": "verification",
+   "kind": "READ",
+   "owner": "verification-compliance-service",
+   "method": "GET",
+   "path": "/verification/resources/provider-case-documents",
+   "source_endpoint": "/internal/verification/v1/admin/resources/provider-case-documents",
+   "path_params": [],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+     },
+     {
+      "properties": {
+       "items": {
+        "items": {
+         "not": {
+          "required": [
+           "custody"
+          ]
+         },
+         "properties": {
+          "timeline": {
+           "maxItems": 0
+          },
+          "timeline_truncated": {
+           "const": false
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "verification.provider_case_documents.read",
+   "risk": "R3",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_RESOURCE_READ_ENABLED; VERIFICATION_COMPLIANCE_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestHQDecidesProviderCasesThroughTheBridge",
+    "TestProviderIntakeIsIdempotentAndCarriesOrigin"
+   ]
+  },
+  {
+   "id": "verification.resources.provider-case-documents.detail",
+   "version": "1.0",
+   "module": "verification",
+   "kind": "READ",
+   "owner": "verification-compliance-service",
+   "method": "GET",
+   "path": "/verification/resources/provider-case-documents/{id}",
+   "source_endpoint": "/internal/verification/v1/admin/resources/provider-case-documents/{id}",
+   "path_params": [
+    {
+     "name": "id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "verification.provider_case_documents.read",
+   "risk": "R3",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_RESOURCE_READ_ENABLED; VERIFICATION_COMPLIANCE_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestHQDecidesProviderCasesThroughTheBridge",
+    "TestProviderIntakeIsIdempotentAndCarriesOrigin"
+   ]
+  },
+  {
+   "id": "verification.resources.provider-case-history.list",
+   "version": "1.0",
+   "module": "verification",
+   "kind": "READ",
+   "owner": "verification-compliance-service",
+   "method": "GET",
+   "path": "/verification/resources/provider-case-history",
+   "source_endpoint": "/internal/verification/v1/admin/resources/provider-case-history",
+   "path_params": [],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+     },
+     {
+      "properties": {
+       "items": {
+        "items": {
+         "not": {
+          "required": [
+           "custody"
+          ]
+         },
+         "properties": {
+          "timeline": {
+           "maxItems": 0
+          },
+          "timeline_truncated": {
+           "const": false
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "verification.provider_case_history.read",
+   "risk": "R3",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_RESOURCE_READ_ENABLED; VERIFICATION_COMPLIANCE_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestHQDecidesProviderCasesThroughTheBridge",
+    "TestProviderIntakeIsIdempotentAndCarriesOrigin"
+   ]
+  },
+  {
+   "id": "verification.resources.provider-case-history.detail",
+   "version": "1.0",
+   "module": "verification",
+   "kind": "READ",
+   "owner": "verification-compliance-service",
+   "method": "GET",
+   "path": "/verification/resources/provider-case-history/{id}",
+   "source_endpoint": "/internal/verification/v1/admin/resources/provider-case-history/{id}",
+   "path_params": [
+    {
+     "name": "id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "verification.provider_case_history.read",
+   "risk": "R3",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_RESOURCE_READ_ENABLED; VERIFICATION_COMPLIANCE_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestHQDecidesProviderCasesThroughTheBridge",
+    "TestProviderIntakeIsIdempotentAndCarriesOrigin"
+   ]
+  },
+  {
+   "id": "verification.resources.verification-cases.list",
+   "version": "1.0",
+   "module": "verification",
+   "kind": "READ",
+   "owner": "verification-compliance-service",
+   "method": "GET",
+   "path": "/verification/resources/verification-cases",
+   "source_endpoint": "/internal/verification/v1/admin/resources/verification-cases",
+   "path_params": [],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+     },
+     {
+      "properties": {
+       "items": {
+        "items": {
+         "not": {
+          "required": [
+           "custody"
+          ]
+         },
+         "properties": {
+          "timeline": {
+           "maxItems": 0
+          },
+          "timeline_truncated": {
+           "const": false
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "verification.cases.read",
+   "risk": "R3",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_RESOURCE_READ_ENABLED; VERIFICATION_COMPLIANCE_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestHQDecidesProviderCasesThroughTheBridge",
+    "TestProviderIntakeIsIdempotentAndCarriesOrigin"
+   ]
+  },
+  {
+   "id": "verification.resources.verification-cases.detail",
+   "version": "1.0",
+   "module": "verification",
+   "kind": "READ",
+   "owner": "verification-compliance-service",
+   "method": "GET",
+   "path": "/verification/resources/verification-cases/{id}",
+   "source_endpoint": "/internal/verification/v1/admin/resources/verification-cases/{id}",
+   "path_params": [
+    {
+     "name": "id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "verification.cases.read",
+   "risk": "R3",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_RESOURCE_READ_ENABLED; VERIFICATION_COMPLIANCE_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestHQDecidesProviderCasesThroughTheBridge",
+    "TestProviderIntakeIsIdempotentAndCarriesOrigin"
+   ]
+  },
+  {
+   "id": "verification.resources.verification-outcomes.list",
+   "version": "1.0",
+   "module": "verification",
+   "kind": "READ",
+   "owner": "verification-compliance-service",
+   "method": "GET",
+   "path": "/verification/resources/verification-outcomes",
+   "source_endpoint": "/internal/verification/v1/admin/resources/verification-outcomes",
+   "path_params": [],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+     },
+     {
+      "properties": {
+       "items": {
+        "items": {
+         "not": {
+          "required": [
+           "custody"
+          ]
+         },
+         "properties": {
+          "timeline": {
+           "maxItems": 0
+          },
+          "timeline_truncated": {
+           "const": false
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "verification.outcomes.read",
+   "risk": "R3",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_RESOURCE_READ_ENABLED; VERIFICATION_COMPLIANCE_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestHQDecidesProviderCasesThroughTheBridge",
+    "TestProviderIntakeIsIdempotentAndCarriesOrigin"
+   ]
+  },
+  {
+   "id": "verification.resources.verification-outcomes.detail",
+   "version": "1.0",
+   "module": "verification",
+   "kind": "READ",
+   "owner": "verification-compliance-service",
+   "method": "GET",
+   "path": "/verification/resources/verification-outcomes/{id}",
+   "source_endpoint": "/internal/verification/v1/admin/resources/verification-outcomes/{id}",
+   "path_params": [
+    {
+     "name": "id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": null,
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/OwnerResourcesSnapshot"
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "verification.outcomes.read",
+   "risk": "R3",
+   "privacy": "MINIMIZED_OPERATIONAL_METADATA",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff and current signed source-owner context",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "BLOCKED_POLICY until independently signed owner context and approved governance policy exist",
+   "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_RESOURCE_READ_ENABLED; VERIFICATION_COMPLIANCE_ADMIN_RESOURCE_READ_ENABLED",
+   "blocker": "Disabled by default; draft policy documents provide no access grants. Missing or conflicting source authority denies access.",
+   "source_tests": [
+    "TestActualOwnerMigrationsAndSourceDictionary",
+    "TestOwnerResourcesDelegation",
+    "TestHQDecidesProviderCasesThroughTheBridge",
+    "TestProviderIntakeIsIdempotentAndCarriesOrigin"
+   ]
+  },
+  {
    "id": "vendor.command.submit",
    "version": "1.0",
    "module": "vendor",
@@ -20342,7 +21288,7 @@
    "feature_flag": "ADMIN_VENDOR_COMMAND_WRITES_ENABLED; ADMIN_VENDOR_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20392,7 +21338,7 @@
    "feature_flag": "ADMIN_VENDOR_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20447,7 +21393,7 @@
    "feature_flag": "ADMIN_VENDOR_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20457,7 +21403,7 @@
    "id": "vendor.command.approval.propose",
    "version": "1.0",
    "module": "vendor",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "vendor-service",
    "method": "POST",
    "path": "/vendor/command-approvals",
@@ -20493,7 +21439,7 @@
    "feature_flag": "ADMIN_VENDOR_COMMAND_WRITES_ENABLED; ADMIN_VENDOR_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20543,7 +21489,7 @@
    "feature_flag": "ADMIN_VENDOR_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20553,7 +21499,7 @@
    "id": "vendor.command.approval.decide",
    "version": "1.0",
    "module": "vendor",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "vendor-service",
    "method": "POST",
    "path": "/vendor/command-approvals/{approval_id}/decisions",
@@ -20595,7 +21541,7 @@
    "feature_flag": "ADMIN_VENDOR_COMMAND_WRITES_ENABLED; ADMIN_VENDOR_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20641,7 +21587,7 @@
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_WRITES_ENABLED; ADMIN_CUSTOMER_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20691,7 +21637,7 @@
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20746,7 +21692,7 @@
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20756,7 +21702,7 @@
    "id": "customer.command.approval.propose",
    "version": "1.0",
    "module": "customer",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "customer-service",
    "method": "POST",
    "path": "/customer/command-approvals",
@@ -20792,7 +21738,7 @@
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_WRITES_ENABLED; ADMIN_CUSTOMER_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20842,7 +21788,7 @@
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20852,7 +21798,7 @@
    "id": "customer.command.approval.decide",
    "version": "1.0",
    "module": "customer",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "customer-service",
    "method": "POST",
    "path": "/customer/command-approvals/{approval_id}/decisions",
@@ -20894,7 +21840,7 @@
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_WRITES_ENABLED; ADMIN_CUSTOMER_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20940,7 +21886,7 @@
    "feature_flag": "ADMIN_TAXI_COMMAND_WRITES_ENABLED; ADMIN_TAXI_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -20990,7 +21936,7 @@
    "feature_flag": "ADMIN_TAXI_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21045,7 +21991,7 @@
    "feature_flag": "ADMIN_TAXI_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21055,7 +22001,7 @@
    "id": "taxi.command.approval.propose",
    "version": "1.0",
    "module": "taxi",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "driver-taxi-service",
    "method": "POST",
    "path": "/taxi/command-approvals",
@@ -21091,7 +22037,7 @@
    "feature_flag": "ADMIN_TAXI_COMMAND_WRITES_ENABLED; ADMIN_TAXI_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21141,7 +22087,7 @@
    "feature_flag": "ADMIN_TAXI_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21151,7 +22097,7 @@
    "id": "taxi.command.approval.decide",
    "version": "1.0",
    "module": "taxi",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "driver-taxi-service",
    "method": "POST",
    "path": "/taxi/command-approvals/{approval_id}/decisions",
@@ -21193,7 +22139,7 @@
    "feature_flag": "ADMIN_TAXI_COMMAND_WRITES_ENABLED; ADMIN_TAXI_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21239,7 +22185,7 @@
    "feature_flag": "ADMIN_DISPATCH_COMMAND_WRITES_ENABLED; ADMIN_DISPATCH_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21289,7 +22235,7 @@
    "feature_flag": "ADMIN_DISPATCH_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21344,7 +22290,7 @@
    "feature_flag": "ADMIN_DISPATCH_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21354,7 +22300,7 @@
    "id": "dispatch.command.approval.propose",
    "version": "1.0",
    "module": "dispatch",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "driver-dispatch-delivery-service",
    "method": "POST",
    "path": "/dispatch/command-approvals",
@@ -21390,7 +22336,7 @@
    "feature_flag": "ADMIN_DISPATCH_COMMAND_WRITES_ENABLED; ADMIN_DISPATCH_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21440,7 +22386,7 @@
    "feature_flag": "ADMIN_DISPATCH_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21450,7 +22396,7 @@
    "id": "dispatch.command.approval.decide",
    "version": "1.0",
    "module": "dispatch",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "driver-dispatch-delivery-service",
    "method": "POST",
    "path": "/dispatch/command-approvals/{approval_id}/decisions",
@@ -21492,7 +22438,7 @@
    "feature_flag": "ADMIN_DISPATCH_COMMAND_WRITES_ENABLED; ADMIN_DISPATCH_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21538,7 +22484,7 @@
    "feature_flag": "ADMIN_HAULING_COMMAND_WRITES_ENABLED; ADMIN_HAULING_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21588,7 +22534,7 @@
    "feature_flag": "ADMIN_HAULING_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21643,7 +22589,7 @@
    "feature_flag": "ADMIN_HAULING_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21653,7 +22599,7 @@
    "id": "hauling.command.approval.propose",
    "version": "1.0",
    "module": "hauling",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "driver-hauling-service",
    "method": "POST",
    "path": "/hauling/command-approvals",
@@ -21689,7 +22635,7 @@
    "feature_flag": "ADMIN_HAULING_COMMAND_WRITES_ENABLED; ADMIN_HAULING_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21739,7 +22685,7 @@
    "feature_flag": "ADMIN_HAULING_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21749,7 +22695,7 @@
    "id": "hauling.command.approval.decide",
    "version": "1.0",
    "module": "hauling",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "driver-hauling-service",
    "method": "POST",
    "path": "/hauling/command-approvals/{approval_id}/decisions",
@@ -21791,7 +22737,7 @@
    "feature_flag": "ADMIN_HAULING_COMMAND_WRITES_ENABLED; ADMIN_HAULING_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21837,7 +22783,7 @@
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_WRITES_ENABLED; ADMIN_FLEET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21887,7 +22833,7 @@
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21942,7 +22888,7 @@
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -21952,7 +22898,7 @@
    "id": "fleet.command.approval.propose",
    "version": "1.0",
    "module": "fleet",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "fleet-partner-service",
    "method": "POST",
    "path": "/fleet/command-approvals",
@@ -21988,7 +22934,7 @@
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_WRITES_ENABLED; ADMIN_FLEET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22038,7 +22984,7 @@
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22048,7 +22994,7 @@
    "id": "fleet.command.approval.decide",
    "version": "1.0",
    "module": "fleet",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "fleet-partner-service",
    "method": "POST",
    "path": "/fleet/command-approvals/{approval_id}/decisions",
@@ -22090,7 +23036,7 @@
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_WRITES_ENABLED; ADMIN_FLEET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22136,7 +23082,7 @@
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_WRITES_ENABLED; ADMIN_WALLET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22186,7 +23132,7 @@
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22241,7 +23187,7 @@
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22251,7 +23197,7 @@
    "id": "wallet.command.approval.propose",
    "version": "1.0",
    "module": "wallet",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "payment-wallet-service",
    "method": "POST",
    "path": "/wallet/command-approvals",
@@ -22287,7 +23233,7 @@
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_WRITES_ENABLED; ADMIN_WALLET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22337,7 +23283,7 @@
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22347,7 +23293,7 @@
    "id": "wallet.command.approval.decide",
    "version": "1.0",
    "module": "wallet",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "payment-wallet-service",
    "method": "POST",
    "path": "/wallet/command-approvals/{approval_id}/decisions",
@@ -22389,7 +23335,7 @@
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_WRITES_ENABLED; ADMIN_WALLET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22435,7 +23381,7 @@
    "feature_flag": "ADMIN_REFERRAL_COMMAND_WRITES_ENABLED; ADMIN_REFERRAL_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22485,7 +23431,7 @@
    "feature_flag": "ADMIN_REFERRAL_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22540,7 +23486,7 @@
    "feature_flag": "ADMIN_REFERRAL_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22550,7 +23496,7 @@
    "id": "referral.command.approval.propose",
    "version": "1.0",
    "module": "referral",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "referral-service",
    "method": "POST",
    "path": "/referral/command-approvals",
@@ -22586,7 +23532,7 @@
    "feature_flag": "ADMIN_REFERRAL_COMMAND_WRITES_ENABLED; ADMIN_REFERRAL_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22636,7 +23582,7 @@
    "feature_flag": "ADMIN_REFERRAL_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22646,7 +23592,7 @@
    "id": "referral.command.approval.decide",
    "version": "1.0",
    "module": "referral",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "referral-service",
    "method": "POST",
    "path": "/referral/command-approvals/{approval_id}/decisions",
@@ -22688,7 +23634,7 @@
    "feature_flag": "ADMIN_REFERRAL_COMMAND_WRITES_ENABLED; ADMIN_REFERRAL_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22734,7 +23680,7 @@
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_WRITES_ENABLED; ADMIN_SUPPORT_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22784,7 +23730,7 @@
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22839,7 +23785,7 @@
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22849,7 +23795,7 @@
    "id": "support.command.approval.propose",
    "version": "1.0",
    "module": "support",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "support-dispute-service",
    "method": "POST",
    "path": "/support/command-approvals",
@@ -22885,7 +23831,7 @@
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_WRITES_ENABLED; ADMIN_SUPPORT_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22935,7 +23881,7 @@
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -22945,7 +23891,7 @@
    "id": "support.command.approval.decide",
    "version": "1.0",
    "module": "support",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "support-dispute-service",
    "method": "POST",
    "path": "/support/command-approvals/{approval_id}/decisions",
@@ -22987,7 +23933,7 @@
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_WRITES_ENABLED; ADMIN_SUPPORT_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -23033,7 +23979,7 @@
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_WRITES_ENABLED; ADMIN_VERIFICATION_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -23083,7 +24029,7 @@
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -23138,7 +24084,7 @@
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -23148,7 +24094,7 @@
    "id": "verification.command.approval.propose",
    "version": "1.0",
    "module": "verification",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "verification-compliance-service",
    "method": "POST",
    "path": "/verification/command-approvals",
@@ -23184,7 +24130,7 @@
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_WRITES_ENABLED; ADMIN_VERIFICATION_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -23234,7 +24180,7 @@
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -23244,7 +24190,7 @@
    "id": "verification.command.approval.decide",
    "version": "1.0",
    "module": "verification",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "verification-compliance-service",
    "method": "POST",
    "path": "/verification/command-approvals/{approval_id}/decisions",
@@ -23286,7 +24232,7 @@
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_WRITES_ENABLED; ADMIN_VERIFICATION_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
-    "TestPostgresOwnerCommandTwoPersonApprovalIsBoundSingleUseAndRequesterOnly",
+    "TestPostgresOwnerCommandHQApprovalIsBoundSingleUseAndRequesterOnly",
     "TestPostgresOwnerCommandUncertainOutcomeReconcilesWithoutResubmit",
     "TestPostgresOwnerCommandRefusalAndSupersessionReleaseOnlyProvenSlots",
     "TestPostgresOwnerCommandBridgeMTLSRoundTrip"
@@ -23470,7 +24416,7 @@
    "id": "hq.approvals.propose",
    "version": "1.0",
    "module": "governance",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "admin-backoffice-service",
    "method": "POST",
    "path": "/hq/approvals",
@@ -23564,7 +24510,7 @@
    "id": "hq.approvals.decide",
    "version": "1.0",
    "module": "governance",
-   "kind": "COMMAND",
+   "kind": "RETIRED",
    "owner": "admin-backoffice-service",
    "method": "POST",
    "path": "/hq/approvals/{approval_id}/decisions",
@@ -24085,6 +25031,312 @@
     "TestPostgresEventInboxDedupeVersionFenceGapAndQuarantine",
     "TestPostgresBackfillReconciliationAndPartialCoverage",
     "TestPostgresHQBridgeRoutesEndToEnd"
+   ]
+  },
+  {
+   "id": "hq.chats.find",
+   "version": "1.0",
+   "module": "governance",
+   "kind": "RETRIEVAL",
+   "owner": "communication-service",
+   "method": "POST",
+   "path": "/hq/support/chats/lookups",
+   "source_endpoint": "/internal/communication/v1/support/threads[/{id}/messages|attachments|join|leave]",
+   "path_params": [],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": {
+    "$ref": "#/components/schemas/HQSupportChatLookup"
+   },
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/HQSupportChats"
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "hq.chats.find",
+   "risk": "R2",
+   "privacy": "PRIVATE_CONVERSATION",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff; signed policy rule naming owner and karryam.support-chats.v1",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "Signed governance policy required; no production approval supplied.",
+   "feature_flag": "ADMIN_HQ_SUPPORT_CHATS_ENABLED",
+   "blocker": "Default disabled. Every request needs a support case reference; the agent is the verified staff subject. communication-service logs each lookup, read, file, join, leave and legal hold append-only. Chats carry no market or tenant at the source, so the signed rule must grant these only to platform-wide support roles. A join is time-limited (5-240 minutes) and shows to participants as Karryam Support.",
+   "source_tests": [
+    "TestHQSupportChatsActForVerifiedStaffOnly",
+    "TestHQSupportChatsRefuseBadRequests",
+    "TestHQSupportChatsMapOwnerRefusalsAndNeedTheFlag",
+    "TestHQRoutesDefaultDisabledAndWritesKillSwitch"
+   ]
+  },
+  {
+   "id": "hq.chats.read",
+   "version": "1.0",
+   "module": "governance",
+   "kind": "RETRIEVAL",
+   "owner": "communication-service",
+   "method": "POST",
+   "path": "/hq/support/chats/{thread_id}/transcripts",
+   "source_endpoint": "/internal/communication/v1/support/threads[/{id}/messages|attachments|join|leave]",
+   "path_params": [
+    {
+     "name": "thread_id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": {
+    "$ref": "#/components/schemas/HQSupportChatRead"
+   },
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/HQSupportChatTranscript"
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "hq.chats.read",
+   "risk": "R2",
+   "privacy": "PRIVATE_CONVERSATION",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff; signed policy rule naming owner and karryam.support-chats.v1",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "Signed governance policy required; no production approval supplied.",
+   "feature_flag": "ADMIN_HQ_SUPPORT_CHATS_ENABLED",
+   "blocker": "Default disabled. Every request needs a support case reference; the agent is the verified staff subject. communication-service logs each lookup, read, file, join, leave and legal hold append-only. Chats carry no market or tenant at the source, so the signed rule must grant these only to platform-wide support roles. A join is time-limited (5-240 minutes) and shows to participants as Karryam Support.",
+   "source_tests": [
+    "TestHQSupportChatsActForVerifiedStaffOnly",
+    "TestHQSupportChatsRefuseBadRequests",
+    "TestHQSupportChatsMapOwnerRefusalsAndNeedTheFlag",
+    "TestHQRoutesDefaultDisabledAndWritesKillSwitch"
+   ]
+  },
+  {
+   "id": "hq.chats.file",
+   "version": "1.0",
+   "module": "governance",
+   "kind": "RETRIEVAL",
+   "owner": "communication-service",
+   "method": "POST",
+   "path": "/hq/support/chats/{thread_id}/files",
+   "source_endpoint": "/internal/communication/v1/support/threads[/{id}/messages|attachments|join|leave]",
+   "path_params": [
+    {
+     "name": "thread_id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": {
+    "$ref": "#/components/schemas/HQSupportChatFile"
+   },
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/HQSupportChatFileLink"
+   },
+   "matrix_state": "READ_ONLY",
+   "permission": "hq.chats.file",
+   "risk": "R2",
+   "privacy": "PRIVATE_CONVERSATION",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff; signed policy rule naming owner and karryam.support-chats.v1",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "Signed governance policy required; no production approval supplied.",
+   "feature_flag": "ADMIN_HQ_SUPPORT_CHATS_ENABLED",
+   "blocker": "Default disabled. Every request needs a support case reference; the agent is the verified staff subject. communication-service logs each lookup, read, file, join, leave and legal hold append-only. Chats carry no market or tenant at the source, so the signed rule must grant these only to platform-wide support roles. A join is time-limited (5-240 minutes) and shows to participants as Karryam Support.",
+   "source_tests": [
+    "TestHQSupportChatsActForVerifiedStaffOnly",
+    "TestHQSupportChatsRefuseBadRequests",
+    "TestHQSupportChatsMapOwnerRefusalsAndNeedTheFlag",
+    "TestHQRoutesDefaultDisabledAndWritesKillSwitch"
+   ]
+  },
+  {
+   "id": "hq.chats.join",
+   "version": "1.0",
+   "module": "governance",
+   "kind": "COMMAND",
+   "owner": "communication-service",
+   "method": "POST",
+   "path": "/hq/support/chats/{thread_id}/joins",
+   "source_endpoint": "/internal/communication/v1/support/threads[/{id}/messages|attachments|join|leave]",
+   "path_params": [
+    {
+     "name": "thread_id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": {
+    "$ref": "#/components/schemas/HQSupportChatJoin"
+   },
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/HQSupportChatSession"
+   },
+   "matrix_state": "AVAILABLE",
+   "permission": "hq.chats.join",
+   "risk": "R2",
+   "privacy": "PRIVATE_CONVERSATION",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff; signed policy rule naming owner and karryam.support-chats.v1",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "Signed governance policy required; no production approval supplied.",
+   "feature_flag": "ADMIN_HQ_SUPPORT_CHATS_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
+   "blocker": "Default disabled. Every request needs a support case reference; the agent is the verified staff subject. communication-service logs each lookup, read, file, join, leave and legal hold append-only. Chats carry no market or tenant at the source, so the signed rule must grant these only to platform-wide support roles. A join is time-limited (5-240 minutes) and shows to participants as Karryam Support.",
+   "source_tests": [
+    "TestHQSupportChatsActForVerifiedStaffOnly",
+    "TestHQSupportChatsRefuseBadRequests",
+    "TestHQSupportChatsMapOwnerRefusalsAndNeedTheFlag",
+    "TestHQRoutesDefaultDisabledAndWritesKillSwitch"
+   ]
+  },
+  {
+   "id": "hq.chats.leave",
+   "version": "1.0",
+   "module": "governance",
+   "kind": "COMMAND",
+   "owner": "communication-service",
+   "method": "POST",
+   "path": "/hq/support/chats/{thread_id}/leaves",
+   "source_endpoint": "/internal/communication/v1/support/threads[/{id}/messages|attachments|join|leave]",
+   "path_params": [
+    {
+     "name": "thread_id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": {
+    "$ref": "#/components/schemas/HQSupportChatCase"
+   },
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/HQSupportChatLeft"
+   },
+   "matrix_state": "AVAILABLE",
+   "permission": "hq.chats.leave",
+   "risk": "R1",
+   "privacy": "PRIVATE_CONVERSATION",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff; signed policy rule naming owner and karryam.support-chats.v1",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "Signed governance policy required; no production approval supplied.",
+   "feature_flag": "ADMIN_HQ_SUPPORT_CHATS_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
+   "blocker": "Default disabled. Every request needs a support case reference; the agent is the verified staff subject. communication-service logs each lookup, read, file, join, leave and legal hold append-only. Chats carry no market or tenant at the source, so the signed rule must grant these only to platform-wide support roles. A join is time-limited (5-240 minutes) and shows to participants as Karryam Support.",
+   "source_tests": [
+    "TestHQSupportChatsActForVerifiedStaffOnly",
+    "TestHQSupportChatsRefuseBadRequests",
+    "TestHQSupportChatsMapOwnerRefusalsAndNeedTheFlag",
+    "TestHQRoutesDefaultDisabledAndWritesKillSwitch"
+   ]
+  },
+  {
+   "id": "hq.chats.hold",
+   "version": "1.0",
+   "module": "governance",
+   "kind": "COMMAND",
+   "owner": "communication-service",
+   "method": "POST",
+   "path": "/hq/support/chats/{thread_id}/legal-holds",
+   "source_endpoint": "/internal/communication/v1/support/threads[/{id}/messages|attachments|join|leave]",
+   "path_params": [
+    {
+     "name": "thread_id",
+     "pattern": "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$",
+     "max_length": 128
+    }
+   ],
+   "query_shape": "SCOPED_WINDOW",
+   "query_required": [
+    "market",
+    "organization",
+    "purpose",
+    "zone",
+    "tenant",
+    "start",
+    "end",
+    "limit"
+   ],
+   "request_body": {
+    "$ref": "#/components/schemas/HQSupportChatHold"
+   },
+   "success_status": 200,
+   "success_media": "application/json",
+   "result_schema": {
+    "$ref": "#/components/schemas/HQSupportChatHeld"
+   },
+   "matrix_state": "AVAILABLE",
+   "permission": "hq.chats.hold",
+   "risk": "R2",
+   "privacy": "PRIVATE_CONVERSATION",
+   "scope": "karryam + exact market + zone + organization + tenant; delegated staff; signed policy rule naming owner and karryam.support-chats.v1",
+   "source_version_required": false,
+   "idempotency_required": false,
+   "approval": "Signed governance policy required; no production approval supplied.",
+   "feature_flag": "ADMIN_HQ_SUPPORT_CHATS_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
+   "blocker": "Default disabled. Every request needs a support case reference; the agent is the verified staff subject. communication-service logs each lookup, read, file, join, leave and legal hold append-only. Chats carry no market or tenant at the source, so the signed rule must grant these only to platform-wide support roles. A join is time-limited (5-240 minutes) and shows to participants as Karryam Support.",
+   "source_tests": [
+    "TestHQSupportChatsActForVerifiedStaffOnly",
+    "TestHQSupportChatsRefuseBadRequests",
+    "TestHQSupportChatsMapOwnerRefusalsAndNeedTheFlag",
+    "TestHQRoutesDefaultDisabledAndWritesKillSwitch"
    ]
   }
  ]
