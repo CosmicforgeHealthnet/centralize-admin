@@ -76,6 +76,21 @@ function view(row, now) {
  *   audit       createAuditLog-compatible function
  *   now         () => ms
  */
+// The product's approval rule for this exact command (from PIC's
+// command-requirements read of the ACTIVE contract). PER_ACTION: required
+// exactly when command.params.body.action is one of approval_actions, or is
+// missing / not a string (fails closed). Otherwise the capability-level
+// hq_approval_required answer.
+function approvalRequiredFor(result, command) {
+  if (result.approval_mode === "PER_ACTION") {
+    if (!Array.isArray(result.approval_actions)) return true;
+    const body = command && command.params && typeof command.params === "object" ? command.params.body : undefined;
+    const action = body && typeof body === "object" && !Array.isArray(body) ? body.action : undefined;
+    return typeof action !== "string" || result.approval_actions.includes(action);
+  }
+  return result.hq_approval_required === true;
+}
+
 function createActionRequestService({ store, pic, governance, access, audit, now = Date.now }) {
   function governed(productId) {
     const g = PRODUCT_ID.test(String(productId)) ? governance(productId) : null;
@@ -127,7 +142,7 @@ function createActionRequestService({ store, pic, governance, access, audit, now
       const row = await store.create({
         productId: body.product_id, module: g.module, section, capabilityId: body.command.capability_id,
         command: body.command, commandDigest: digestOf(body.command), reason,
-        approvalRequired: result.hq_approval_required === true, risk: typeof result.risk === "string" ? result.risk.slice(0, 8) : null,
+        approvalRequired: approvalRequiredFor(result, body.command), risk: typeof result.risk === "string" ? result.risk.slice(0, 8) : null,
         contractRevision: Number.isInteger(result.contract_revision) ? result.contract_revision : null,
         status: "PENDING", requesterId: String(actor.id), createdAt: new Date(created), expiresAt: new Date(created + DAY_MS),
       });
@@ -226,4 +241,4 @@ function createActionRequestService({ store, pic, governance, access, audit, now
   };
 }
 
-module.exports = { createActionRequestService, view, DAY_MS, STATUSES };
+module.exports = { approvalRequiredFor, createActionRequestService, view, DAY_MS, STATUSES };
