@@ -952,8 +952,11 @@ db_audit() {
 
 backup() {
   require_root
-  local ts d; ts="$(date -u +%Y%m%dT%H%M%SZ)"; d="$PA_HOST_ROOT/backups/$ts"
-  install -d -m 0700 "$d"
+  local ts d
+  ts="${1:-$(date -u +%Y%m%dT%H%M%SZ)}"
+  d="$PA_HOST_ROOT/backups/$ts"
+  install -d -m 0700 "$PA_HOST_ROOT/backups"
+  mkdir -m 0700 -- "$d"
   local parts=()
   if docker inspect "$PA_HQ_DB_CONTAINER" >/dev/null 2>&1; then
     docker exec "$PA_HQ_DB_CONTAINER" sh -c 'pg_dump -U "${POSTGRES_USER:-postgres}" -Fc "$1"' _ "$PA_HQ_DB_NAME" > "$d/db-a-$PA_HQ_DB_NAME.dump"
@@ -994,12 +997,36 @@ backup() {
   if (( ok )); then check backup_restorable PASS "backup $ts checksummed and restored into a disposable server: $detail"; else check backup_restorable FAIL "$detail"; fi
 }
 
-latest_verified_backup_age_ok() {
-  local last; last="$(ls -1d "$PA_HOST_ROOT"/backups/*/ 2>/dev/null | sort | tail -n 1)"
-  [[ -n "$last" && -f "$last/backup-evidence.json" ]] || return 1
-  grep -q '"restore_verified":true' "$last/backup-evidence.json" || return 1
-  (cd "$last" && sha256sum -c --quiet SHA256SUMS) || return 1
-  (( $(date +%s) - $(stat -c %Y "$last/backup-evidence.json") < 86400 ))
+latest_backup_directory() {
+  local candidate latest=""
+  for candidate in "$PA_HOST_ROOT"/backups/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z; do
+    [[ -d "$candidate" && ! -L "$candidate" ]] && latest="$candidate"
+  done
+  printf '%s\n' "$latest"
+}
+
+verified_backup_age_ok() {
+  local directory="$1" evidence="$1/backup-evidence.json" timestamp now age
+  if [[ -z "$directory" || ! -d "$directory" || -L "$directory" ||
+        ! -f "$evidence" || -L "$evidence" || ! -f "$directory/SHA256SUMS" || -L "$directory/SHA256SUMS" ]]; then
+    echo "Backup evidence or checksum manifest is missing" >&2
+    return 1
+  fi
+  if ! grep -q '"restore_verified":true' "$evidence"; then
+    echo "Backup restore evidence is not verified" >&2
+    return 1
+  fi
+  if ! (cd "$directory" && sha256sum --strict -c --quiet SHA256SUMS); then
+    echo "Backup checksum verification failed" >&2
+    return 1
+  fi
+  timestamp="$(stat -c %Y "$evidence")" || return 1
+  now="$(date +%s)" || return 1
+  age=$((now - timestamp))
+  if (( age < 0 || age >= 86400 )); then
+    echo "Backup evidence timestamp is outside the 24-hour window" >&2
+    return 1
+  fi
 }
 
 migrate_service() { # mode service
@@ -1028,7 +1055,7 @@ migrate_service() { # mode service
 migrate_preview() { migrate_service preview pic; migrate_service preview karryam; migrate_service preview cfmeet; }
 migrate_apply() {
   require_root
-  latest_verified_backup_age_ok || die "no verified, restorable backup from the last 24 hours: run backup first"
+  verified_backup_age_ok "$(latest_backup_directory)" || die "no verified, restorable backup from the last 24 hours: run backup first"
   FAILED=0; migrate_preview; (( FAILED )) && die "migration preview failed; nothing applied"
   migrate_service apply pic; migrate_service apply karryam; migrate_service apply cfmeet
   (( FAILED == 0 )) || die "migration apply failed"
@@ -1211,10 +1238,11 @@ auto_deploy() {
   (( FAILED == 0 )) || die "database role isolation audit failed"
   migrate_preview
   (( FAILED == 0 )) || die "candidate migration preview failed"
-  backup
-  (( FAILED == 0 )) && latest_verified_backup_age_ok || die "verified pre-migration backup required"
-  local last_backup
-  last_backup="$(ls -1d "$PA_HOST_ROOT"/backups/*/ | sort | tail -n 1)"
+  local backup_timestamp last_backup
+  backup_timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  last_backup="$PA_HOST_ROOT/backups/$backup_timestamp"
+  backup "$backup_timestamp"
+  (( FAILED == 0 )) && verified_backup_age_ok "$last_backup" || die "verified pre-migration backup required"
   [[ -s "$last_backup/db-a-$PA_HQ_DB_NAME.dump" && -s "$last_backup/db-b-karryam_admin.dump" ]] || die "verified backup is missing a required database"
   [[ -z "$cm" || -s "$last_backup/db-cfmeet-cfmeet_admin.dump" ]] || die "verified backup is missing CF Meet database"
   migrate_service apply pic
