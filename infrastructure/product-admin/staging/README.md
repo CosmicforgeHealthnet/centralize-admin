@@ -75,7 +75,7 @@ The Bridge's owner attaches it to `cf-staging-karryam-bridge` with a fixed
 address (`KARRYAM_BRIDGE_ADDRESS`); the Bridge's own DB-C stays on the
 owner's side.
 
-The existing Bridge is `karrygo-admin-backoffice-service` at `10.231.12.10`.
+The existing Bridge is `karrygo-admin-backoffice-service` (legacy container name, owned by Karryam Backoffice) at `10.231.12.10`.
 The root capability (`KARRYAM_BRIDGE_CONTAINER`/`KARRYAM_BRIDGE_ADDRESS` in
 `pa-staging-capability.py`) and `bootstrap-cfmeet-admin.sh` pass these to
 `pa-staging-ops.sh` as `PA_BRIDGE_CONTAINER`/`PA_BRIDGE_ADDRESS`. The network

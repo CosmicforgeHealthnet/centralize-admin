@@ -18,7 +18,7 @@
 #   /etc/hq-cfmeet-bridge-credentials/backup.key   root 0400 (created once; copy it to the offline vault)
 #   /var/lib/hq-cfmeet-bridge-credentials/         root 0700 (state, staged keys, backups)
 #   /var/log/hq-cfmeet-bridge-credentials/audit.jsonl  root 0600, chattr +a where supported
-#   /var/lib/cfmeet-bridge-rotation/{hq-to-cfmeet,cfmeet-to-hq,secrets}  root 0700 (shared spool;
+#   /var/lib/cfmeet-bridge-rotation/{hq-to-cfmeet,cfmeet-to-hq}{,/processed,/rejected},secrets  root 0700 (shared spool;
 #       the CF Meet agent may have created it first: either order is fine)
 #   /var/lib/cfmeet-bridge-rotation/status         root 0755 (read-only bind mount into cfmeet-admin)
 # Then enables the timer and runs `run --dry-run`, printing its JSON report.
@@ -75,7 +75,9 @@ chmod 0600 "$ETC/agent.env.tmp"; mv -f "$ETC/agent.env.tmp" "$ETC/agent.env"
 # agent (or Docker's create_host_path) having created any of it first.
 install -d -o root -g root -m 0700 "$SPOOL"
 chmod 0700 "$SPOOL"
-for d in hq-to-cfmeet cfmeet-to-hq secrets; do
+# The full shared layout (identical to the CF Meet agent's SPOOL_DIRS): either
+# agent's dry run refuses a spool missing any of these, whichever side installed first.
+for d in hq-to-cfmeet hq-to-cfmeet/processed hq-to-cfmeet/rejected          cfmeet-to-hq cfmeet-to-hq/processed cfmeet-to-hq/rejected secrets; do
   install -d -o root -g root -m 0700 "$SPOOL/$d"
   chmod 0700 "$SPOOL/$d"
 done

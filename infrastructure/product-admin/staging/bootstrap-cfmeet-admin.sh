@@ -116,7 +116,7 @@ PG_PASSWORD = CM_DB_SEC + "/postgres-password"
 SERVER_CRT = R + "/opt/cfmeet-core/admin-bridge/tls/server.crt"
 # The existing Karryam Backoffice Bridge (same values as the root capability's
 # KARRYAM_BRIDGE_CONTAINER/ADDRESS): prepare-host's network audit needs them.
-KARRYAM_BRIDGE_CONTAINER = "karrygo-admin-backoffice-service"
+KARRYAM_BRIDGE_CONTAINER = "karrygo-admin-backoffice-service"  # legacy container name, owned by Karryam Backoffice
 KARRYAM_BRIDGE_ADDRESS = "10.231.12.10"
 BUNDLE_OPS = R + "/opt/cosmicforge/product-admin-staging/bundle/infrastructure/product-admin/release/pa-staging-ops.sh"
 CHECKOUT = os.path.realpath(args.checkout)
