@@ -512,6 +512,15 @@ resolve_db_image() {
 
 valid_ref() { [[ "$1" =~ ^${REGISTRY_PREFIX//./\\.}(karryam-admin|cfmeet-admin|product-integration-core)@sha256:[0-9a-f]{64}$ ]]; }
 
+# The sanitized reason code a service's check-config.js printed (never a value).
+reason_of() { local r; r="$(grep -oE '"reason":"[A-Z][A-Z0-9_]{2,63}"' <<<"$1" | head -n 1 | cut -d'"' -f4 || true)"; printf '%s' "${r:-NO_REASON}"; }
+# docker run --env-file keeps quotes that Compose strips: name quoted values (never values) and refuse.
+env_quotes_refused() { # envfile label
+  local names
+  names="$(python3 -I "$HERE/pa-staging-managed-env.py" lint "$1" | cut -d' ' -f2 | paste -sd, - || true)"
+  [[ -z "$names" ]] || die "$2 has quoted values ($names): remove the surrounding quotes (Compose strips them, the release check does not); nothing was changed"
+}
+
 config_check() { # image envfile secretsdir target-dir enabled-var expect-var
   local image="$1" envf="$2" sec="$3" target="$4" en="$5" expect="$6" envname="$7" out
   local args=(--rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --env-file "$envf" -e "$envname=staging" -v "$sec:$target:ro")
@@ -597,13 +606,14 @@ deploy() {
   c2="$(config_check "$ka" "$PA_CONFIG_ROOT/karryam-admin.env" "$PA_CONFIG_ROOT/secrets/karryam-admin" /run/secrets/karryam-admin KARRYAM_ADMIN_ENABLED KARRYAM_ADMIN_EXPECT_ENVIRONMENT KARRYAM_ADMIN_ENVIRONMENT)"
   echo "PIC configuration: $c1"
   echo "Karryam Admin configuration: $c2"
-  [[ "$c1" == *'"event":"config_valid"'* ]] || die "Product Integration Core configuration is invalid; nothing was changed"
-  [[ "$c2" == *'"event":"config_valid"'* ]] || die "Karryam Admin configuration is invalid; nothing was changed"
+  [[ "$c1" == *'"event":"config_valid"'* ]] || die "Product Integration Core configuration is invalid ($(reason_of "$c1")); nothing was changed"
+  [[ "$c2" == *'"event":"config_valid"'* ]] || die "Karryam Admin configuration is invalid ($(reason_of "$c2")); nothing was changed"
   if (( cm_on )); then
     local c3
+    env_quotes_refused "$PA_CONFIG_ROOT/cfmeet-admin.env" cfmeet-admin.env
     c3="$(config_check "$cm" "$PA_CONFIG_ROOT/cfmeet-admin.env" "$PA_CONFIG_ROOT/secrets/cfmeet-admin" /run/secrets/cfmeet-admin CFMEET_ADMIN_ENABLED CFMEET_ADMIN_EXPECT_ENVIRONMENT CFMEET_ADMIN_ENVIRONMENT)"
     echo "CF Meet Admin configuration: $c3"
-    [[ "$c3" == *'"event":"config_valid"'* ]] || die "CF Meet Admin configuration is invalid; nothing was changed"
+    [[ "$c3" == *'"event":"config_valid"'* ]] || die "CF Meet Admin configuration is invalid ($(reason_of "$c3")); nothing was changed"
   fi
 
   [[ -f "$RELEASE_DIR/images.env" ]] && cp "$RELEASE_DIR/images.env" "$RELEASE_DIR/previous-images.env"
@@ -1079,7 +1089,7 @@ reconcile_managed_env() { # pic-image karryam-image
   local pic="$1" ka="$2" staged="$RUN_DIR/managed-env" file state dest cfg
   rm -rf "$staged"; install -d -m 0700 "$staged"
   local plan
-  plan="$(python3 -I "$HERE/pa-staging-managed-env.py" stage "$PA_CONFIG_ROOT" "$staged")" || die "managed env reconciliation failed; nothing was changed"
+  plan="$(python3 -I "$HERE/pa-staging-managed-env.py" stage "$PA_CONFIG_ROOT" "$staged")" || die "managed env reconciliation failed (see the line above: quoted values are named, never shown); nothing was changed"
   local changed=()
   while read -r file state _; do
     [[ "$file" =~ ^(product-integration-core|karryam-admin)\.env$ && "$state" =~ ^(changed|unchanged)$ ]] || die "unexpected managed env plan; nothing was changed"
@@ -1088,9 +1098,9 @@ reconcile_managed_env() { # pic-image karryam-image
   echo "Managed env keys: $(tr '\n' ';' <<<"$plan")"
   (( ${#changed[@]} )) || { rm -rf "$staged"; return 0; }
   cfg="$(config_check "$pic" "$staged/product-integration-core.env" "$PA_CONFIG_ROOT/secrets/product-integration-core" /run/secrets/product-integration-core PIC_ENABLED PIC_EXPECT_ENVIRONMENT PIC_ENVIRONMENT)"
-  [[ "$cfg" == *'"event":"config_valid"'* ]] || die "PIC rejects the managed env keys; nothing was changed"
+  [[ "$cfg" == *'"event":"config_valid"'* ]] || die "PIC rejects the managed env keys ($(reason_of "$cfg")); nothing was changed"
   cfg="$(config_check "$ka" "$staged/karryam-admin.env" "$PA_CONFIG_ROOT/secrets/karryam-admin" /run/secrets/karryam-admin KARRYAM_ADMIN_ENABLED KARRYAM_ADMIN_EXPECT_ENVIRONMENT KARRYAM_ADMIN_ENVIRONMENT)"
-  [[ "$cfg" == *'"event":"config_valid"'* ]] || die "Karryam Admin rejects the managed env keys; nothing was changed"
+  [[ "$cfg" == *'"event":"config_valid"'* ]] || die "Karryam Admin rejects the managed env keys ($(reason_of "$cfg")); nothing was changed"
   install -d -m 0700 "$RUN_DIR/env-before"
   for file in "${changed[@]}"; do
     dest="$PA_CONFIG_ROOT/$file"
@@ -1167,12 +1177,13 @@ auto_deploy() {
   # Refuse invalid runtime configurations before creating a database or migrating.
   local cfg
   cfg="$(config_check "$pic" "$PA_CONFIG_ROOT/product-integration-core.env" "$PA_CONFIG_ROOT/secrets/product-integration-core" /run/secrets/product-integration-core PIC_ENABLED PIC_EXPECT_ENVIRONMENT PIC_ENVIRONMENT)"
-  [[ "$cfg" == *'"event":"config_valid"'* ]] || die "PIC candidate configuration invalid"
+  [[ "$cfg" == *'"event":"config_valid"'* ]] || die "PIC candidate configuration invalid ($(reason_of "$cfg"))"
   cfg="$(config_check "$ka" "$PA_CONFIG_ROOT/karryam-admin.env" "$PA_CONFIG_ROOT/secrets/karryam-admin" /run/secrets/karryam-admin KARRYAM_ADMIN_ENABLED KARRYAM_ADMIN_EXPECT_ENVIRONMENT KARRYAM_ADMIN_ENVIRONMENT)"
-  [[ "$cfg" == *'"event":"config_valid"'* ]] || die "Karryam candidate configuration invalid"
+  [[ "$cfg" == *'"event":"config_valid"'* ]] || die "Karryam candidate configuration invalid ($(reason_of "$cfg"))"
   if [[ -n "$cm" ]]; then
+    env_quotes_refused "$PA_CONFIG_ROOT/cfmeet-admin.env" cfmeet-admin.env
     cfg="$(config_check "$cm" "$PA_CONFIG_ROOT/cfmeet-admin.env" "$PA_CONFIG_ROOT/secrets/cfmeet-admin" /run/secrets/cfmeet-admin CFMEET_ADMIN_ENABLED CFMEET_ADMIN_EXPECT_ENVIRONMENT CFMEET_ADMIN_ENVIRONMENT)"
-    [[ "$cfg" == *'"event":"config_valid"'* ]] || die "CF Meet candidate configuration invalid"
+    [[ "$cfg" == *'"event":"config_valid"'* ]] || die "CF Meet candidate configuration invalid ($(reason_of "$cfg"))"
   fi
   # The same hardened compose definition is used to create missing dedicated DB containers.
   # Existing databases are never recreated during provisioning.

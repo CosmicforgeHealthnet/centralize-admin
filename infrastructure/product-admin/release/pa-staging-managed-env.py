@@ -14,6 +14,17 @@ Usage (root, from pa-staging-ops.sh auto-deploy):
   pa-staging-managed-env.py stage <config-root> <out-dir>
     Writes a reconciled copy of each managed env file into <out-dir> and
     prints one line per file: "<file> unchanged" or "<file> changed <names>".
+  pa-staging-managed-env.py lint <env-file>...
+    Prints "<file> <NAME>" for every quoted value and exits 1 if there is one.
+
+Quoted values. Docker Compose strips surrounding quotes from env_file values,
+but `docker run --env-file` (the release config checks) keeps them, so
+KEY="15" ran fine yet failed validation as the literal "15" with quotes. The
+managed files are therefore normalised to the value Compose already uses:
+a value wholly inside one pair of matching quotes, with no character whose
+meaning differs between the two readers (that quote, a backslash, $, #,
+leading or trailing whitespace), loses its quotes. Anything else quoted is
+refused by key name (never the value) so the operator fixes it by hand.
 """
 import os
 import re
@@ -54,6 +65,46 @@ def check_policy():
             raise ValueError("a key cannot be both set and removed")
 
 
+LINE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=(.*)")
+
+
+class QuotedValueError(ValueError):
+    """A quoted value whose meaning differs between Compose and docker run (key name only)."""
+
+
+def quoted_names(text):
+    """Names whose value is quoted (any form); never returns values."""
+    names = []
+    for line in text.splitlines():
+        match = LINE.fullmatch(line.rstrip("\r"))
+        if match and match.group(2)[:1] in ("'", '"'):
+            names.append(match.group(1))
+    return names
+
+
+def normalise_quotes(text):
+    """Return (new_text, names) with unambiguous quoted values unquoted; refuse ambiguous ones."""
+    out, names, bad = [], [], []
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        match = LINE.fullmatch(body)
+        value = match.group(2) if match else ""
+        if not match or value[:1] not in ("'", '"'):
+            out.append(line)
+            continue
+        quote, inner = value[0], value[1:-1]
+        if (len(value) < 2 or value[-1] != quote or quote in inner or "\\" in inner or "$" in inner
+                or "#" in inner or inner != inner.strip()):
+            bad.append(match.group(1))
+            out.append(line)
+            continue
+        out.append(match.group(1) + "=" + inner + line[len(body):])
+        names.append(match.group(1))
+    if bad:
+        raise QuotedValueError("QUOTED_VALUE_NEEDS_OPERATOR " + ",".join(sorted(set(bad))))
+    return "".join(out), names
+
+
 def reconcile(text, sets, removes):
     """Return (new_text, changed_names). Preserves every unmanaged line."""
     managed = set(sets) | set(removes)
@@ -90,7 +141,9 @@ def stage(config_root, out_dir):
         source = os.path.join(config_root, file)
         with open(source, "r", encoding="utf-8", newline="") as handle:
             text = handle.read()
-        new_text, changed = reconcile(text, sets, removes)
+        unquoted, normalised = normalise_quotes(text)
+        new_text, changed = reconcile(unquoted, sets, removes)
+        changed = sorted(set(changed) | set(normalised))
         target = os.path.join(out_dir, file)
         fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
@@ -98,12 +151,32 @@ def stage(config_root, out_dir):
         print(file + (" changed " + ",".join(changed) if changed else " unchanged"))
 
 
+def lint(paths):
+    found = False
+    for path in paths:
+        with open(path, "r", encoding="utf-8", newline="") as handle:
+            for name in quoted_names(handle.read()):
+                print(os.path.basename(path) + " " + name)
+                found = True
+    return 1 if found else 0
+
+
 def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "lint":
+        try:
+            sys.exit(lint(sys.argv[2:]))
+        except (OSError, UnicodeDecodeError) as exc:
+            print("env lint failed: " + type(exc).__name__, file=sys.stderr)
+            sys.exit(2)
     if len(sys.argv) != 4 or sys.argv[1] != "stage":
-        print("usage: pa-staging-managed-env.py stage <config-root> <out-dir>", file=sys.stderr)
+        print("usage: pa-staging-managed-env.py stage <config-root> <out-dir> | lint <env-file>...", file=sys.stderr)
         sys.exit(2)
     try:
         stage(sys.argv[2], sys.argv[3])
+    except QuotedValueError as exc:
+        # Key names only, never a value.
+        print("managed env reconciliation failed: " + str(exc), file=sys.stderr)
+        sys.exit(1)
     except (OSError, ValueError, UnicodeDecodeError) as exc:
         print("managed env reconciliation failed: " + type(exc).__name__, file=sys.stderr)
         sys.exit(1)
