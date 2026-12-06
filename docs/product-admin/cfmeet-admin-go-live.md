@@ -327,6 +327,93 @@ rightful recipient (claim link or reveal-once), and HQ receives a reference
 only: delivery channel, `recipient_masked`, `expires_at`, and key or export
 identifiers.
 
+## Automatic credential renewal
+
+After S3, every HQ <-> CF Meet Bridge credential renews itself. Two root
+agents on the shared VPS talk through a root-only file spool
+(`/var/lib/cfmeet-bridge-rotation/`). The shared contract is
+[`cfmeet-bridge-credential-rotation-protocol.md`](cfmeet-bridge-credential-rotation-protocol.md);
+read its **Changes** section too. HQ's agent is
+`infrastructure/product-admin/staging/bridge-credentials/hq_cfmeet_bridge_credentials.py`.
+
+| Credential | Owner | Renewed | How |
+|---|---|---|---|
+| HQ mTLS client certificate | HQ key, CF Meet signs | 90 days before expiry (365-day certs) | flow 1: new key + CSR -> issued cert -> swap -> verify -> commit; CF Meet revokes the old certificate 24 h later |
+| HMAC key (`CFMEET_BRIDGE_SERVICE_KID`) | HQ | every 90 days | flow 2: new `hq-cfmeet-hmac-YYYYMMDD` |
+| Staff assertion key (`CFMEET_BRIDGE_STAFF_KID`) | HQ | every 180 days | flow 3: new `hq-cfmeet-staff-YYYYMMDD` |
+| Bridge server certificate (`CFMEET_BRIDGE_SERVER_FINGERPRINTS`) | CF Meet | 90 days before expiry | flow 4: HQ adds the new pin, CF Meet swaps, HQ verifies, HQ removes the old pin 24 h later |
+| Issuing intermediate (`bridge-ca.pem`) | CF Meet | 90 days before expiry | flow 5: the CA bundle is merged, then flows 1 and 4, then the old CA is removed |
+| Policy signing key | CF Meet operator | controlled, not automatic | see the protocol |
+
+The existing `hq-cfmeet-hmac-2026-11` and `hq-cfmeet-staff-2026-11` stay valid
+until their first rotation.
+
+**Every HQ swap is verified, or it is undone.** HQ swaps only the Bridge
+files and keys. Each swap is atomic, keeps a `.prev` copy with the same
+owner and mode, and leaves every other line of `cfmeet-admin.env` exactly as
+it was. Then the agent recreates `cfmeet-admin` and `cfmeet-admin-worker`
+with the release's own images (`images.env`). It requires `/health/ready`
+200 and passes `scripts/bridge-probe.js`: a signed `bridge.health.read` and
+`bridge.capabilities.read` through the real transport. If anything fails,
+the agent restores the `.prev` files, recreates, verifies again and tells
+CF Meet to abort, and CF Meet revokes the new principal. The old credential
+stays in use, so the Bridge connection never drops.
+
+**Install (once, as root, on the HQ staging host).** The cfmeet-admin
+bootstrap script `infrastructure/product-admin/staging/bootstrap-cfmeet-admin.sh`
+calls this as its last step. You can re-run it at any time:
+
+```bash
+sudo bash infrastructure/product-admin/staging/bridge-credentials/install.sh
+```
+
+This installs a daily systemd timer, `hq-cfmeet-bridge-credentials.timer`
+(`RandomizedDelaySec=1h`, `Persistent=true`), and a root-only backup key. It
+ends with a dry run. Copy `/etc/hq-cfmeet-bridge-credentials/backup.key` to
+the operator vault.
+
+**Prerequisite at CF Meet.** CF Meet's Bridge policy must grant the probe
+principal `bridge.health.read` and `bridge.capabilities.read`. The probe
+principal is the Stage A feed principal, or `hq-cfmeet-bridge-credentials-probe`
+with the first mapped role. You can override it with
+`CFMEET_BRIDGE_PROBE_SUBJECT` and `CFMEET_BRIDGE_PROBE_ROLE` in
+`cfmeet-admin.env`. Without this grant every rotation rolls back, which is
+safe but means nothing renews.
+
+**Where to see it.**
+
+- The `cfmeet.report.connector_health` report has a `credential_renewal`
+  section with these fields for each credential: side, key id, `not_after`,
+  days left, band, state and last rotation.
+- `/health/ready` shows the summary `credential_renewal: {state, min_days_left}`.
+  It is informational and never changes readiness.
+- Metrics:
+  - `cfmeet_admin_bridge_credential_expiry_timestamp_seconds`
+  - `cfmeet_admin_bridge_credential_days_left`
+  - `cfmeet_admin_bridge_credential_state`
+  - `cfmeet_admin_bridge_credential_status_readable`
+- Alerts:
+  - `CfmeetBridgeCredentialExpiring` (30 days or fewer left)
+  - `CfmeetBridgeCredentialExpiryCritical` (7 days or fewer left)
+  - `CfmeetBridgeCredentialRotationFailed`
+  - `CfmeetBridgeCredentialStatusStale`
+- On the host:
+  - `python3 /opt/cosmicforge/hq-cfmeet-bridge-credentials/hq_cfmeet_bridge_credentials.py status`
+  - the audit log, `/var/log/hq-cfmeet-bridge-credentials/audit.jsonl`
+- CF Meet's `cfmeet-certificate-monitor` reads both status files and alerts at
+  90, 60, 30 and 7 days left, and on any FAILED.
+
+**When something fails.**
+
+1. Read the audit log and the alert reason, for example `PROBE_FAIL:TRANSPORT_SECURITY:...`.
+2. Fix the cause. To retry now, run `... rotate-now --kind client-cert|hmac|staff-key`. Otherwise the timer retries after 3 days.
+3. If the status shows `CFMEET_BRIDGE_ROLLBACK_VERIFY_FAILED`, the restored material did not verify either. Run `... probe`. Check `docker logs cf-product-admin-staging-cfmeet-admin-1` (it shows only reason codes) and the Bridge side.
+4. To return to the last good state, run `... restore /var/lib/hq-cfmeet-bridge-credentials/backups/<file>.bak --recreate`. Encrypted backups are taken daily and kept for 30 days.
+
+HQ Mail `ops.alert` is not sent for these events: cfmeet-admin has no path to
+HQ Mail. Its networks reach only the Bridge and its own database. Alerting
+goes through the Prometheus rules above and CF Meet's certificate monitor.
+
 ## Rollback
 
 - **HQ:** set `CFMEET_BRIDGE_ENABLED=false` (and `CFMEET_BRIDGE_FEED_ENABLED=false`),

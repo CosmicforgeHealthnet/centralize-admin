@@ -213,6 +213,8 @@ services:
       CFMEET_ADMIN_ENVIRONMENT: staging
       CFMEET_ADMIN_EXPECT_ENVIRONMENT: staging
       CFMEET_ADMIN_LISTEN: unix:/run/cosmicforge/cfmeet/cfmeet-admin.sock
+      # Bridge credential renewal status (rotation protocol v1), read-only.
+      CFMEET_BRIDGE_RENEWAL_STATUS_DIR: /run/cfmeet-bridge-rotation/status
     env_file:
       - ${PA_CONFIG_ROOT:-/etc/cosmicforge/staging}/cfmeet-admin.env
     volumes:
@@ -223,6 +225,16 @@ services:
         source: ${PA_CONFIG_ROOT:-/etc/cosmicforge/staging}/secrets/cfmeet-admin
         target: /run/secrets/cfmeet-admin
         read_only: true
+      # status/hq.json + status/cfmeet.json written by the HQ and CF Meet
+      # rotation agents (bridge-credentials/, staging/README.md section 7).
+      # No secrets (key ids, fingerprints, dates, states). Created empty by
+      # Docker if no agent is installed yet; install.sh sets 0755/0644.
+      - type: bind
+        source: /var/lib/cfmeet-bridge-rotation/status
+        target: /run/cfmeet-bridge-rotation/status
+        read_only: true
+        bind:
+          create_host_path: true
     networks:
       cfmeet-bridge:
         ipv4_address: 10.231.14.3

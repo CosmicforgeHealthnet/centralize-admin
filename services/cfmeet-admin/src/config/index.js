@@ -269,7 +269,16 @@ function loadConfig(env = process.env, { now = Date.now() } = {}) {
     enabledCommands,
     certifiedDatasets,
     feed,
+    renewalStatusDir: renewalStatusDir(env.CFMEET_BRIDGE_RENEWAL_STATUS_DIR),
   });
+}
+
+// Read-only Bridge credential renewal status directory (compose bind mount of
+// /var/lib/cfmeet-bridge-rotation/status; no secrets). Optional.
+function renewalStatusDir(value) {
+  if (value === undefined || value === "") return null;
+  if (!value.startsWith("/") || value.includes("..") || value.includes("\0") || value.length > 255) throw new ConfigError("CFMEET_BRIDGE_RENEWAL_STATUS_DIR_INVALID");
+  return value;
 }
 
 // Dataset IDs this Product Admin can publish (see sync/datasets.js).
@@ -360,6 +369,7 @@ function describeConfig(config) {
     enabled_commands: config.enabledCommands.length,
     certified_datasets: config.certifiedDatasets.length,
     bridge_feed: config.feed.enabled ? { partitions: config.feed.scopes.length } : "DISABLED",
+    bridge_renewal_status: config.renewalStatusDir ? "MOUNTED" : "NOT_CONFIGURED",
   };
 }
 

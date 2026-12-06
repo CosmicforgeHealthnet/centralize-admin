@@ -59,8 +59,30 @@ jobs:
       - name: Shell syntax and lint
         run: |
           set -euo pipefail
-          for f in infrastructure/product-admin/release/pa-staging-ops.sh infrastructure/product-admin/firewall/docker-user-rules.sh infrastructure/product-admin/staging/bootstrap-cfmeet-admin.sh; do bash -n "$f"; done
-          shellcheck -S warning infrastructure/product-admin/release/pa-staging-ops.sh infrastructure/product-admin/firewall/docker-user-rules.sh infrastructure/product-admin/staging/bootstrap-cfmeet-admin.sh
+          for f in infrastructure/product-admin/release/pa-staging-ops.sh infrastructure/product-admin/firewall/docker-user-rules.sh infrastructure/product-admin/staging/bootstrap-cfmeet-admin.sh infrastructure/product-admin/staging/bridge-credentials/install.sh; do bash -n "$f"; done
+          shellcheck -S warning infrastructure/product-admin/release/pa-staging-ops.sh infrastructure/product-admin/firewall/docker-user-rules.sh infrastructure/product-admin/staging/bootstrap-cfmeet-admin.sh infrastructure/product-admin/staging/bridge-credentials/install.sh
+      - name: HQ CF Meet Bridge credential rotation agent (flows 1-5, rollback, schedule, backup; throwaway CAs, fake CF Meet, fake compose/probe)
+        run: |
+          set -euo pipefail
+          python3 --version
+          openssl version
+          python3 -m py_compile infrastructure/product-admin/staging/bridge-credentials/hq_cfmeet_bridge_credentials.py
+          # Every test must run on Linux CI (the POSIX mode/owner test included): no skips.
+          python3 -m unittest discover -s infrastructure/product-admin/staging/bridge-credentials/tests -v 2>&1 | tee "$RUNNER_TEMP/hq-bcr-tests.log"
+          if grep -E "skipped|expected failure" "$RUNNER_TEMP/hq-bcr-tests.log"; then echo "a required HQ agent test was skipped"; exit 1; fi
+      - name: HQ agent install.sh on this disposable runner (root, idempotent, timer enabled, dry run INACTIVE without CF Meet files)
+        run: |
+          set -euo pipefail
+          sudo bash infrastructure/product-admin/staging/bridge-credentials/install.sh
+          sudo bash infrastructure/product-admin/staging/bridge-credentials/install.sh
+          test "$(sudo stat -c '%a %U' /var/lib/cfmeet-bridge-rotation)" = "700 root"
+          test "$(sudo stat -c '%a' /var/lib/cfmeet-bridge-rotation/status)" = "755"
+          test "$(sudo stat -c '%a %U' /etc/hq-cfmeet-bridge-credentials/backup.key)" = "400 root"
+          test "$(sudo stat -c '%a' /opt/cosmicforge/hq-cfmeet-bridge-credentials/hq_cfmeet_bridge_credentials.py)" = "755"
+          systemctl is-enabled hq-cfmeet-bridge-credentials.timer
+          systemctl cat hq-cfmeet-bridge-credentials.timer | grep -qx 'RandomizedDelaySec=1h'
+          sudo python3 /opt/cosmicforge/hq-cfmeet-bridge-credentials/hq_cfmeet_bridge_credentials.py status             | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["side"] == "hq" and d["active"] is False, d; print("status ok (inactive: no CF Meet files on the runner)")'
+          sudo systemctl disable --now hq-cfmeet-bridge-credentials.timer
       - name: Empty placeholder env files at the real host paths (disposable runner; compose requires them to exist)
         run: |
           sudo install -d /etc/cosmicforge/staging

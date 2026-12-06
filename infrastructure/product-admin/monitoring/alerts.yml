@@ -61,6 +61,38 @@ groups:
         annotations:
           summary: "CF Meet Admin {{ $labels.kind }} {{ $labels.kid }} expires in under 14 days"
           runbook: "docs/product-admin/release-runbook.md#5-trust-changes-revocation-expiry-rotation"
+      - alert: CfmeetBridgeCredentialExpiring
+        expr: cfmeet_admin_bridge_credential_days_left <= 30
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "CF Meet Bridge {{ $labels.side }} {{ $labels.credential }} {{ $labels.key_id }} has {{ $value }} days left and automatic renewal has not completed"
+          runbook: "docs/product-admin/cfmeet-admin-go-live.md#automatic-credential-renewal"
+      - alert: CfmeetBridgeCredentialExpiryCritical
+        expr: cfmeet_admin_bridge_credential_days_left <= 7
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CF Meet Bridge {{ $labels.side }} {{ $labels.credential }} {{ $labels.key_id }} expires within 7 days"
+          runbook: "docs/product-admin/cfmeet-admin-go-live.md#automatic-credential-renewal"
+      - alert: CfmeetBridgeCredentialRotationFailed
+        expr: cfmeet_admin_bridge_credential_state{state="FAILED"} == 1
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CF Meet Bridge {{ $labels.side }} {{ $labels.credential }} rotation FAILED (rolled back; the old credential is still in use)"
+          runbook: "docs/product-admin/cfmeet-admin-go-live.md#automatic-credential-renewal"
+      - alert: CfmeetBridgeCredentialStatusStale
+        expr: cfmeet_admin_bridge_credential_status_readable == 0
+        for: 6h
+        labels:
+          severity: warning
+        annotations:
+          summary: "CF Meet Bridge rotation agent status for side {{ $labels.side }} is missing, invalid or older than 3 days"
+          runbook: "docs/product-admin/cfmeet-admin-go-live.md#automatic-credential-renewal"
       - alert: ProductIntegrationKeyExpiringSoon
         expr: (pic_key_expiry_timestamp_seconds - time()) < 14 * 86400
         for: 1h

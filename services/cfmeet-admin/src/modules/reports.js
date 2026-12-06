@@ -116,7 +116,7 @@ function partitionsInScope(partitions, delegation, q) {
     has("market", p.market) && has("organization", p.organization) && has("zone", p.zone) && has("tenant", p.tenant));
 }
 
-function createReports({ config, bridgeClient, store, audit, bridgeMetrics = {}, now = Date.now }) {
+function createReports({ config, bridgeClient, store, audit, bridgeMetrics = {}, credentialRenewal = null, now = Date.now }) {
   const productId = config.productId;
 
   function envelope(ctx, report, q, { asOf = null, freshness = "UNKNOWN", coverage = "UNKNOWN", quality = "UNKNOWN", rows = [], blockers = [], source, scope, extra = {} }) {
@@ -168,7 +168,11 @@ function createReports({ config, bridgeClient, store, audit, bridgeMetrics = {},
     const scope = { market: q.market, organization: q.organization, zone: q.zone || null, tenant: q.tenant || null, partitions: parts.map((p) => p.partition_key) };
     const source = { kind: "LOCAL", owner: "cfmeet-admin", derived_from: report.sources ? report.sources.map((x) => x.source_service + "/" + x.entity_type).join(", ") + " via Bridge feed" : "cfmeet-admin pipeline state" };
     if (report.id === "connector_health") {
-      const rows = [{ bridge: config.bridge.enabled ? "CONFIGURED_NOT_CERTIFIED" : "DISABLED", client_certificate_not_after: config.bridge.enabled ? config.bridge.clientIdentity.notAfter : null, feed: config.feed.enabled ? "ENABLED" : "DISABLED", counters: { ...bridgeMetrics } }];
+      // credential_renewal: per-credential key id, expiry, days left, state and
+      // last rotation from the HQ and CF Meet rotation agents' status files.
+      let renewal;
+      try { renewal = credentialRenewal ? credentialRenewal.read() : { configured: false, state: "NOT_CONFIGURED", sides: [], credentials: [] }; } catch { renewal = { configured: true, state: "UNKNOWN", sides: [], credentials: [] }; }
+      const rows = [{ bridge: config.bridge.enabled ? "CONFIGURED_NOT_CERTIFIED" : "DISABLED", client_certificate_not_after: config.bridge.enabled ? config.bridge.clientIdentity.notAfter : null, feed: config.feed.enabled ? "ENABLED" : "DISABLED", counters: { ...bridgeMetrics }, credential_renewal: renewal }];
       for (const p of parts) rows.push({ partition_key: p.partition_key, last_success_at: p.last_success_at, last_ack_at: p.last_ack_at, last_error_code: p.last_error_code });
       return envelope(ctx, report, q, { asOf: new Date(now()).toISOString(), freshness: "FRESH", coverage: "COMPLETE", quality: "LIVE", rows, source, scope });
     }

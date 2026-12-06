@@ -590,6 +590,94 @@ The CF Meet Admin env file then names the bridge endpoint and TLS identity:
 `CFMEET_BRIDGE_ENABLED` stays `false` until S3 is approved.
 
 
+### Automatic Bridge credential renewal
+
+HQ's half of the HQ <-> CF Meet credential rotation protocol v1
+([`docs/product-admin/cfmeet-bridge-credential-rotation-protocol.md`](../../../docs/product-admin/cfmeet-bridge-credential-rotation-protocol.md))
+lives in [`bridge-credentials/`](bridge-credentials/). It is a root agent
+(Python 3 standard library and the openssl CLI) that renews:
+
+- the client certificate 90 days before it expires
+- the HMAC key every 90 days
+- the staff key every 180 days
+
+It also applies CF Meet's server-pin and CA-bundle changes. For the
+operator view, see "Automatic credential renewal" in
+[`cfmeet-admin-go-live.md`](../../../docs/product-admin/cfmeet-admin-go-live.md#automatic-credential-renewal).
+
+**Install.** Run this as root. It is idempotent, and
+`bootstrap-cfmeet-admin.sh` runs it as its last step:
+
+```bash
+sudo bash infrastructure/product-admin/staging/bridge-credentials/install.sh
+```
+
+| Path | Owner / mode | What |
+|---|---|---|
+| `/opt/cosmicforge/hq-cfmeet-bridge-credentials/hq_cfmeet_bridge_credentials.py` | root 0755 | the agent |
+| `hq-cfmeet-bridge-credentials.service` / `.timer` | systemd | oneshot `run`, daily, `RandomizedDelaySec=1h`, `Persistent=true`; the agent takes a `flock`, so runs never overlap |
+| `/var/lib/cfmeet-bridge-rotation/{hq-to-cfmeet,cfmeet-to-hq,secrets}` | root 0700 | shared spool. The CF Meet agent may create it first; either order works |
+| `/var/lib/cfmeet-bridge-rotation/status/` | root 0755, files 0644 | `hq.json` and `cfmeet.json`. No secrets. Mounted read-only into `cfmeet-admin` at `/run/cfmeet-bridge-rotation/status` (`CFMEET_BRIDGE_RENEWAL_STATUS_DIR`) |
+| `/var/lib/hq-cfmeet-bridge-credentials/` | root 0700 | `state.json`, staged keys (`pending/<id>/`), `backups/*.bak` (encrypted, 30 days) |
+| `/var/log/hq-cfmeet-bridge-credentials/audit.jsonl` | root 0600, `chattr +a` | append-only audit: ids, kids, fingerprints and outcome codes only |
+| `/etc/hq-cfmeet-bridge-credentials/backup.key` | root 0400 | backup key, created once. Keep a copy in the operator vault |
+
+**What it changes.** The agent writes only the Bridge files in
+`secrets/cfmeet-admin/`: `bridge-ca.pem`, `bridge-client.pem`,
+`bridge-client.key`, `bridge-hmac-key` and `bridge-staff-ed25519.pem`. It
+keeps each file's owner and mode (root:10003 0440) and keeps a `.prev`
+copy. In `cfmeet-admin.env` (root 0600) it changes only these three keys,
+and leaves every other byte as it was:
+
+- `CFMEET_BRIDGE_SERVICE_KID`
+- `CFMEET_BRIDGE_STAFF_KID`
+- `CFMEET_BRIDGE_SERVER_FINGERPRINTS`
+
+**How it applies a change.** It recreates the two services with the
+deployed release's images:
+
+```bash
+docker compose --project-name cf-product-admin-staging --env-file /srv/cosmicforge/staging/release/images.env -f /opt/cosmicforge/product-admin-staging/bundle/infrastructure/product-admin/staging/docker-compose.yml --profile cfmeet up -d --force-recreate cfmeet-admin cfmeet-admin-worker
+```
+
+Then it requires both of these to pass:
+
+- `/health/ready` returns 200 on `run/cfmeet-admin/cfmeet-admin.sock`
+- `docker exec cf-product-admin-staging-cfmeet-admin-1 node scripts/bridge-probe.js` succeeds
+
+If either fails, it puts the `.prev` files back, recreates and verifies
+again, then sends CF Meet the abort.
+
+The agent does nothing while `cfmeet-admin.env` has
+`CFMEET_ADMIN_ENABLED` or `CFMEET_BRIDGE_ENABLED` not set to `true`, or
+while the release has no `CFMEET_ADMIN_IMAGE`. In that case the status
+shows `CFMEET_BRIDGE_AGENT_INACTIVE`.
+
+**Commands.** `python3 /opt/cosmicforge/hq-cfmeet-bridge-credentials/hq_cfmeet_bridge_credentials.py <command>`:
+
+| Command | What it does |
+|---|---|
+| `run [--dry-run]` | the timer's pass |
+| `status` | prints the current status (read-only) |
+| `rotate-now --kind client-cert\|hmac\|staff-key` | starts a rotation now |
+| `probe` | runs the readiness check and the signed probe against the running service |
+| `backup` | writes an encrypted backup |
+| `restore <file.bak> [--recreate]` | checks the backup's tag, then restores the agent state, the spool, the Bridge secret files and the three env values. With `--recreate` it also recreates the services and verifies |
+
+**Recovery.**
+
+1. Read the status `alerts` and the audit log.
+2. Fix the cause. Then run `rotate-now`, or wait: retries start automatically after 3 days.
+3. If the status shows `CFMEET_BRIDGE_ROLLBACK_VERIFY_FAILED`, run `probe`, then run `restore` with the newest good backup and `--recreate`.
+4. Last resort: copy the `.prev` files back by hand, keeping the same owner and mode, and run `deploy`.
+
+**Deploy note.** The compose change (the status mount) is part of the
+privileged root bundle. It takes effect only after the reviewed reinstall
+of the staging capability (see below). Until then the deployed compose has
+no status mount, and `connector_health` reports `credential_renewal` as
+`NOT_CONFIGURED`.
+
+
 ## Automatic staging capability (one-time authorized host installation)
 
 The staging-push workflow now requests deployment through a fixed root-owned entry point rather than uploading scripts for root execution. The installer must run once as an authorized VPS administrator from a clean, reviewed, full-SHA checkout of this repository. Run `bash infrastructure/product-admin/release/install-staging-capability.sh FULL_REVIEWED_SHA`. The helper accepts only exact staging-push CI-certified service digests, checks the installed privileged bundle against the candidate revision and keeps production credentials out of staging. Normal application releases do not need host approval. Changes to the privileged bundle itself require a reviewed reinstall. Missing service-specific runtime/migration configuration or source-owned bridge enrollment still fails closed; this is not automatic authorization of S3–S7 business activation. The helper prepares configured service infrastructure, backs up staging data, previews and applies candidate migrations, deploys and verifies images, and records an automatic deployment receipt. This path requires live-host verification before certification.

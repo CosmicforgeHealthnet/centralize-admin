@@ -21,6 +21,7 @@ const { memoryAccessLog } = require("../db/access-log");
 const { memoryApprovals } = require("../db/approvals");
 const { createCfmeetMetrics } = require("../observability/metrics");
 const { createSyncStatus } = require("../observability/sync-status");
+const { createCredentialRenewal } = require("../observability/credential-renewal");
 
 // Private operator routes on this service's own listener (Unix socket 0660 /
 // mTLS): Prometheus metrics and sanitized sync status. Never proxied by HQ.
@@ -74,7 +75,8 @@ function disabledHandler({ logger = () => {} } = {}) {
  * deps: { nonceStore, audit, operations, approvals, accessLog, pipeline, governance?, dbReady, bridgeClient?, logger, now }
  */
 function createApp(config, deps) {
-  const observability = deps.observability || createCfmeetMetrics({ config, pool: deps.pool || null });
+  const credentialRenewal = deps.credentialRenewal || createCredentialRenewal({ dir: config.renewalStatusDir || null });
+  const observability = deps.observability || createCfmeetMetrics({ config, pool: deps.pool || null, credentialRenewal });
   if (!config.enabled) return withObservability(disabledHandler(deps), { observability, enabled: false });
   const now = deps.now || Date.now;
   const catalog = buildCatalog(config);
@@ -86,9 +88,9 @@ function createApp(config, deps) {
   const approvals = deps.approvals || memoryApprovals({ now });
   const reads = createReads({ config, bridgeClient, continuation, audit: deps.audit, accessLog, now, logger: deps.logger });
   const approvalsInbox = createApprovalsInbox({ config, approvals, continuation, audit: deps.audit, accessLog, now });
-  const reports = createReports({ config, bridgeClient, store: deps.pipeline || null, audit: deps.audit, bridgeMetrics, now });
+  const reports = createReports({ config, bridgeClient, store: deps.pipeline || null, audit: deps.audit, bridgeMetrics, credentialRenewal, now });
   const operationsService = createOperations({ config, catalog, operations: deps.operations, approvals, bridgeClient, certifications: deps.certifications || null, governance: deps.governance || null, now, logger: deps.logger, signal: observability.signal });
-  const syncStatus = createSyncStatus({ config, store: deps.pipeline || null, lastBridgeOutcome: observability.lastBridgeOutcome, now });
+  const syncStatus = createSyncStatus({ config, store: deps.pipeline || null, lastBridgeOutcome: observability.lastBridgeOutcome, credentialRenewal, now });
   const handlers = createHandlers({ config, catalog, manifest, bridgeClient, operations: deps.operations, operationsService, reads, reports, approvalsInbox, pipeline: deps.pipeline || null, audit: deps.audit, governance: deps.governance || null, dbReady: deps.dbReady, readinessDetail: syncStatus.readiness, logger: deps.logger, now });
   return withObservability(clients.createProductAdminHandler({
     productId: config.productId,
