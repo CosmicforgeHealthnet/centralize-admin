@@ -77,6 +77,9 @@ jobs:
           sudo bash infrastructure/product-admin/staging/bridge-credentials/install.sh
           test "$(sudo stat -c '%a %U' /var/lib/cfmeet-bridge-rotation)" = "700 root"
           test "$(sudo stat -c '%a' /var/lib/cfmeet-bridge-rotation/status)" = "755"
+          for d in hq-to-cfmeet hq-to-cfmeet/processed hq-to-cfmeet/rejected cfmeet-to-hq cfmeet-to-hq/processed cfmeet-to-hq/rejected secrets; do
+            test "$(sudo stat -c '%a %U %G' "/var/lib/cfmeet-bridge-rotation/$d")" = "700 root root" || { echo "::error::spool $d is not root 0700"; exit 1; }
+          done
           test "$(sudo stat -c '%a %U' /etc/hq-cfmeet-bridge-credentials/backup.key)" = "400 root"
           test "$(sudo stat -c '%a' /opt/cosmicforge/hq-cfmeet-bridge-credentials/hq_cfmeet_bridge_credentials.py)" = "755"
           systemctl is-enabled hq-cfmeet-bridge-credentials.timer

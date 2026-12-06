@@ -18,6 +18,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -443,6 +444,28 @@ class Lifecycle(unittest.TestCase):
 
     def assert_probe_ok(self):
         self.assertIsNone(self.w.hooks.simulate())
+
+    # ---------------- shared spool layout ----------------
+    def test_spool_layout_is_the_full_shared_layout_from_both_installers(self):
+        # CF Meet's dry run refuses a spool missing any of these (its SPOOL_DIRS), so HQ
+        # creates the whole layout too, whichever side installed first.
+        cf_layout = ("hq-to-cfmeet", "hq-to-cfmeet/processed", "hq-to-cfmeet/rejected",
+                     "cfmeet-to-hq", "cfmeet-to-hq/processed", "cfmeet-to-hq/rejected", "secrets")
+        self.assertEqual(A.SPOOL_SUBDIRS, cf_layout)
+        w = self.w
+        shutil.rmtree(w.paths.rotation_root, ignore_errors=True)
+        a = w.agent()
+        a.ensure_spool()
+        for d in cf_layout + ("status",):
+            path = os.path.join(w.paths.rotation_root, *d.split("/"))
+            self.assertTrue(os.path.isdir(path), d)
+            if POSIX:
+                self.assertEqual(os.stat(path).st_mode & 0o777, 0o755 if d == "status" else 0o700, d)
+        installer = rd(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "install.sh")).decode("utf-8")
+        loop = installer[installer.index("for d in hq-to-cfmeet"):]
+        loop = loop[:loop.index("; do")]
+        tokens = [t for t in re.split(r"[\s\\]+", loop) if t]
+        self.assertEqual(tuple(tokens[3:]), cf_layout, "install.sh provisions the same layout")
 
     # ---------------- flow 1 ----------------
     def test_flow1_client_cert_overlap_then_retirement(self):

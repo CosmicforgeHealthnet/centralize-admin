@@ -141,6 +141,15 @@ def band_for(days_left):
 # Paths and hooks
 # --------------------------------------------------------------------------
 
+# The shared spool layout, identical to the CF Meet agent's SPOOL_DIRS (status/ apart, 0755).
+SPOOL_SUBDIRS = ("hq-to-cfmeet", "hq-to-cfmeet/processed", "hq-to-cfmeet/rejected",
+                 "cfmeet-to-hq", "cfmeet-to-hq/processed", "cfmeet-to-hq/rejected", "secrets")
+
+
+def SPOOL_LAYOUT_DIRS(paths):
+    return [os.path.join(paths.rotation_root, *d.split("/")) for d in SPOOL_SUBDIRS]
+
+
 class Paths:
     def __init__(self, env=None):
         env = os.environ if env is None else env
@@ -478,7 +487,7 @@ class Agent:
     def ensure_spool(self):
         p = self.paths
         self.ensure_dir(p.rotation_root, 0o700)
-        for d in (p.outbox, p.inbox, p.spool_secrets, os.path.join(p.inbox, "processed"), os.path.join(p.inbox, "rejected")):
+        for d in SPOOL_LAYOUT_DIRS(p):
             self.ensure_dir(d, 0o700)
         # status/ is readable (0755, files 0644): it is bind-mounted read-only
         # into cfmeet-admin (uid 10003) and holds no secrets.
