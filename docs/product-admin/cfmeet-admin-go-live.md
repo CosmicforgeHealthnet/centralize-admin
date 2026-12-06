@@ -372,13 +372,18 @@ This installs a daily systemd timer, `hq-cfmeet-bridge-credentials.timer`
 ends with a dry run. Copy `/etc/hq-cfmeet-bridge-credentials/backup.key` to
 the operator vault.
 
-**Prerequisite at CF Meet.** CF Meet's Bridge policy must grant the probe
-principal `bridge.health.read` and `bridge.capabilities.read`. The probe
-principal is the Stage A feed principal, or `hq-cfmeet-bridge-credentials-probe`
-with the first mapped role. You can override it with
+**Prerequisite at CF Meet.** The probe reads `bridge.health.read` (purpose
+`ops-incident`) and `bridge.capabilities.read` as the staff subject
+`hq-cfmeet-bridge-credentials-probe` with the first mapped role the Bridge
+ceiling lets read health (`cfmeet.viewer`, then `cfmeet.platform_ops`,
+`cfmeet.release_manager`, `cfmeet.security_admin`); CF Meet's policy must grant
+that role both reads. It never uses the feed role `cfmeet.source_sync`, which
+the ceiling limits to `event-sync` and `metrics-read`. While the feed is on it
+also reads one `hq.events.feed` page as the feed principal (nothing is
+acknowledged), so the policy must grant `cfmeet.source_sync` `hq.events.read`.
 `CFMEET_BRIDGE_PROBE_SUBJECT` and `CFMEET_BRIDGE_PROBE_ROLE` in
-`cfmeet-admin.env`. Without this grant every rotation rolls back, which is
-safe but means nothing renews.
+`cfmeet-admin.env` override the staff identity. Without these grants every
+rotation rolls back, which is safe but means nothing renews.
 
 **Where to see it.**
 

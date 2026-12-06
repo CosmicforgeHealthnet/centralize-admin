@@ -1071,7 +1071,7 @@ class Pure(unittest.TestCase):
 
         class R:
             returncode = 0
-            stdout = b'{"probe":"cfmeet-bridge","result":"FAIL","health":"TRANSPORT_SECURITY","capabilities":"BRIDGE_UNAVAILABLE"}\n'
+            stdout = b'{"probe":"cfmeet-bridge","result":"FAIL","health":"TRANSPORT_SECURITY","capabilities":"BRIDGE_UNAVAILABLE","feed":"NOT_ENABLED"}\n'
 
         def fake_run(cmd, **kw):
             calls.append((cmd, kw.get("env", {}).get("PA_CONFIG_ROOT")))
@@ -1082,7 +1082,7 @@ class Pure(unittest.TestCase):
             h = A.Hooks(paths)
             self.assertEqual(h.recreate(), (True, "OK"))
             R.returncode = 1
-            self.assertEqual(h.probe(), (False, "PROBE_FAIL:TRANSPORT_SECURITY:BRIDGE_UNAVAILABLE"))
+            self.assertEqual(h.probe(), (False, "PROBE_FAIL:TRANSPORT_SECURITY:BRIDGE_UNAVAILABLE:NOT_ENABLED"))
         finally:
             A.subprocess.run = orig
         cmd, cfg = calls[0]

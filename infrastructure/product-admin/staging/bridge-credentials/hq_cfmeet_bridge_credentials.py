@@ -250,7 +250,8 @@ class Hooks:
             except ValueError:
                 continue
             if isinstance(out, dict):
-                code = "PROBE_" + reason_code(out.get("result", "FAIL")) + ":" + reason_code(out.get("health", "-")) + ":" + reason_code(out.get("capabilities", "-"))
+                code = ("PROBE_" + reason_code(out.get("result", "FAIL")) + ":" + reason_code(out.get("health", "-")) + ":"
+                        + reason_code(out.get("capabilities", "-")) + ":" + reason_code(out.get("feed", "-")))
                 break
         return res.returncode == 0, ("OK" if res.returncode == 0 else code)
 

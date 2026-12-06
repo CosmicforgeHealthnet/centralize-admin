@@ -123,3 +123,56 @@ test("managed env helper ships in the root bundle and auto-deploy validates befo
   const auto = ops.slice(ops.indexOf("auto_deploy() {"));
   assert.ok(auto.indexOf("reconcile_managed_env") < auto.indexOf("migrate_service apply pic"), "managed keys settle before migrations");
 });
+
+test("env files: quoted values are normalised to what Compose reads, ambiguous ones refused by name, never by value", () => {
+  const script = String.raw`
+import importlib.util, os, sys, tempfile, subprocess
+spec = importlib.util.spec_from_file_location("managed", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+# The VPS failure: PIC_SYNC_INTERVAL_SECONDS="15" is 15 for Compose but "\"15\"" for docker run --env-file.
+text = 'PIC_ENABLED=true\nPIC_SYNC_ENABLED="true"\r\nPIC_SYNC_INTERVAL_SECONDS="15"\nPIC_WORKER_ID=\'pic-1\'\nOTHER=x y\n# c="d"\n'
+out, names = m.normalise_quotes(text)
+assert names == ["PIC_SYNC_ENABLED", "PIC_SYNC_INTERVAL_SECONDS", "PIC_WORKER_ID"], names
+assert out == 'PIC_ENABLED=true\nPIC_SYNC_ENABLED=true\r\nPIC_SYNC_INTERVAL_SECONDS=15\nPIC_WORKER_ID=pic-1\nOTHER=x y\n# c="d"\n', repr(out)
+assert m.normalise_quotes(out) == (out, [])
+# Ambiguous: meaning differs between Compose and docker run, so the operator decides. Names only.
+for value in ('"a\\"b"', '"a\\nb"', '"$HOME"', '"a #b"', '" padded"', '"unterminated', "'mixed\"", '"a\'"x"'):
+    try:
+        m.normalise_quotes("SECRET_DB_URL=" + value + "\n")
+    except m.QuotedValueError as e:
+        assert "SECRET_DB_URL" in str(e) and value not in str(e), str(e)
+    else:
+        raise AssertionError("ambiguous quoted value accepted: " + value)
+# stage(): the staged managed file is unquoted and the change is reported; sources untouched.
+root = tempfile.mkdtemp(); out_dir = tempfile.mkdtemp()
+open(os.path.join(root, "product-integration-core.env"), "w", newline="").write('PIC_ENABLED=true\nPIC_SYNC_INTERVAL_SECONDS="15"\nPIC_HQ_GOVERNED_PRODUCTS=karryam\n')
+open(os.path.join(root, "karryam-admin.env"), "w", newline="").write("KARRYAM_ADMIN_ENABLED_COMMANDS=*\n")
+m.stage(root, out_dir)
+staged = open(os.path.join(out_dir, "product-integration-core.env")).read()
+assert "PIC_SYNC_INTERVAL_SECONDS=15\n" in staged and '"' not in staged, staged
+assert '"15"' in open(os.path.join(root, "product-integration-core.env")).read()
+# lint: names quoted values (file + name), exit 1; clean file exit 0. Never prints a value.
+bad = os.path.join(root, "cfmeet-admin.env"); open(bad, "w").write('CFMEET_ADMIN_ENABLED="true"\nCFMEET_BRIDGE_HMAC_KEY_FILE=/x\n')
+r = subprocess.run([sys.executable, "-I", sys.argv[1], "lint", bad], capture_output=True, text=True)
+assert r.returncode == 1 and r.stdout == "cfmeet-admin.env CFMEET_ADMIN_ENABLED\n", (r.returncode, r.stdout)
+open(bad, "w").write("CFMEET_ADMIN_ENABLED=true\n")
+r = subprocess.run([sys.executable, "-I", sys.argv[1], "lint", bad], capture_output=True, text=True)
+assert r.returncode == 0 and r.stdout == "", (r.returncode, r.stdout)
+# A refused stage names the key on stderr, not the value.
+open(os.path.join(root, "karryam-admin.env"), "w").write('KARRYAM_ADMIN_DATABASE_URL="postgres://u:p@h/$db"\n')
+r = subprocess.run([sys.executable, "-I", sys.argv[1], "stage", root, tempfile.mkdtemp()], capture_output=True, text=True)
+assert r.returncode == 1 and "KARRYAM_ADMIN_DATABASE_URL" in r.stderr and "postgres://" not in r.stderr + r.stdout, r.stderr
+print("PASS: env quotes")
+`;
+  const out = execFileSync("python3", ["-I", "-c", script, managedEnv], { encoding: "utf8" });
+  assert.match(out, /PASS: env quotes/);
+});
+
+test("every release configuration refusal carries the service's sanitized reason code", () => {
+  const ops = fs.readFileSync(fileURLToPath(new URL("../../product-admin/release/pa-staging-ops.sh", import.meta.url)), "utf8");
+  const refusals = ops.split("\n").filter((l) => /die "[^"]*(configuration is invalid|rejects the managed env keys|candidate configuration invalid)/.test(l));
+  assert.equal(refusals.length, 8, refusals.join("\n"));
+  for (const line of refusals) assert.match(line, /\$\(reason_of "\$(c1|c2|c3|cfg)"\)/, line);
+  assert.equal((ops.match(/env_quotes_refused "\$PA_CONFIG_ROOT\/cfmeet-admin\.env"/g) || []).length, 2, "cfmeet-admin.env is linted before both CF Meet checks");
+  assert.match(ops, /reason_of\(\) \{ .*\[A-Z\]\[A-Z0-9_\]\{2,63\}/, "only an uppercase code is ever echoed");
+});

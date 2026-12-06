@@ -458,14 +458,21 @@ jobs:
           sudo cp "$PA_CONFIG_ROOT/karryam-admin.env" "$RUNNER_TEMP/ka.env.bak"
           sudo sed -i '/^KARRYAM_ADMIN_DATABASE_URL=/d' "$PA_CONFIG_ROOT/karryam-admin.env"
           if PA_PIC_IMAGE="$PIC2" PA_KA_IMAGE="$KA2" PA_CM_IMAGE="$CM2" PA_RELEASE_SHA="$SHA2" ops deploy; then echo "::error::invalid configuration deployed"; exit 1; fi
-          grep -q 'Karryam Admin configuration is invalid; nothing was changed' "$PA_LOGS/deploy.log"
+          # The refusal names the service's sanitized reason code (never a value).
+          grep -q 'Karryam Admin configuration is invalid (KARRYAM_ADMIN_DATABASE_URL_REQUIRED); nothing was changed' "$PA_LOGS/deploy.log"
           test "$(docker inspect -f '{{.Config.Image}}' cf-product-admin-staging-karryam-admin-1)" = "$KA1"
           sudo cp "$RUNNER_TEMP/ka.env.bak" "$PA_CONFIG_ROOT/karryam-admin.env"
           # The same for an invalid CF Meet Admin configuration.
           sudo cp "$PA_CONFIG_ROOT/cfmeet-admin.env" "$RUNNER_TEMP/cm.env.bak"
           sudo sed -i '/^CFMEET_ADMIN_DATABASE_URL=/d' "$PA_CONFIG_ROOT/cfmeet-admin.env"
           if PA_PIC_IMAGE="$PIC2" PA_KA_IMAGE="$KA2" PA_CM_IMAGE="$CM2" PA_RELEASE_SHA="$SHA2" ops deploy; then echo "::error::invalid CF Meet Admin configuration deployed"; exit 1; fi
-          grep -q 'CF Meet Admin configuration is invalid; nothing was changed' "$PA_LOGS/deploy.log"
+          grep -q 'CF Meet Admin configuration is invalid (CFMEET_ADMIN_DATABASE_URL_REQUIRED); nothing was changed' "$PA_LOGS/deploy.log"
+          test "$(docker inspect -f '{{.Config.Image}}' cf-product-admin-staging-cfmeet-admin-1)" = "$CM1"
+          sudo cp "$RUNNER_TEMP/cm.env.bak" "$PA_CONFIG_ROOT/cfmeet-admin.env"
+          # A quoted value (Compose strips the quotes, docker run --env-file keeps them) is refused by key name before any check.
+          sudo sed -i 's/^CFMEET_ADMIN_ENABLED=\(.*\)$/CFMEET_ADMIN_ENABLED="\1"/' "$PA_CONFIG_ROOT/cfmeet-admin.env"
+          if PA_PIC_IMAGE="$PIC2" PA_KA_IMAGE="$KA2" PA_CM_IMAGE="$CM2" PA_RELEASE_SHA="$SHA2" ops deploy; then echo "::error::quoted CF Meet Admin configuration deployed"; exit 1; fi
+          grep -q 'cfmeet-admin.env has quoted values (CFMEET_ADMIN_ENABLED)' "$PA_LOGS/deploy.log"
           test "$(docker inspect -f '{{.Config.Image}}' cf-product-admin-staging-cfmeet-admin-1)" = "$CM1"
           sudo cp "$RUNNER_TEMP/cm.env.bak" "$PA_CONFIG_ROOT/cfmeet-admin.env"
           # Emergency disable keeps DB-B, the CF Meet Admin database, their data and all evidence.
