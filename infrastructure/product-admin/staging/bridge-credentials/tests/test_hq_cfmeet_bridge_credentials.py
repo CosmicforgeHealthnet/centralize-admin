@@ -939,7 +939,9 @@ class Lifecycle(unittest.TestCase):
         snap = w.snapshot()
         state = rd(w.paths.state_file)
         spool_secret = os.listdir(w.paths.spool_secrets)
-        wr(os.path.join(w.paths.secrets_dir, "bridge-hmac-key"), b"broken")
+        broken_key = os.path.join(w.paths.secrets_dir, "bridge-hmac-key")
+        os.unlink(broken_key)  # the agent leaves it 0400; replace it rather than write through it
+        wr(broken_key, b"broken")
         wr(w.paths.env_file, A.env_set(w.env_text(), {A.ENV_SERVICE_KID: "wrong-kid"}).encode("utf-8"))
         os.unlink(w.paths.state_file)
         shutil.rmtree(w.paths.spool_secrets)
