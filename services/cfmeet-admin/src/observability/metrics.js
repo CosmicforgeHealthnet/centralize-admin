@@ -22,7 +22,7 @@ function epoch(iso) {
  * config: loaded configuration (enabled or disabled)
  * pool:   runtime database pool (optional; scrape-time DB gauges need it)
  */
-function createCfmeetMetrics({ config, pool = null, now = Date.now, startedAt = Date.now(), listMigrations = null } = {}) {
+function createCfmeetMetrics({ config, pool = null, now = Date.now, startedAt = Date.now(), listMigrations = null, credentialRenewal = null } = {}) {
   const r = clients.createMetricsRegistry({ prefix: PREFIX, maxSeries: 200 });
   clients.registerProcessMetrics(r, { service: "cfmeet-admin", version: config && config.buildSha ? config.buildSha.slice(0, 12) : "unknown", startedAt });
 
@@ -67,6 +67,15 @@ function createCfmeetMetrics({ config, pool = null, now = Date.now, startedAt = 
   const migExpected = r.gauge("schema_migrations_expected", "Migrations shipped in this image");
   const migMismatch = r.gauge("schema_migrations_checksum_mismatch", "Ledger rows whose checksum differs from the shipped file");
 
+  // Bridge credential renewal (rotation protocol v1 status files, read at
+  // scrape time). Labels: side (hq|cfmeet), credential (enumerated kind),
+  // key_id (a key id or certificate fingerprint; never a secret).
+  const renewalExpiry = r.gauge("bridge_credential_expiry_timestamp_seconds", "Bridge credential expiry (policy expiry for HMAC/staff keys) from the rotation agents' status files (unix seconds)", ["side", "credential", "key_id"]);
+  const renewalDaysLeft = r.gauge("bridge_credential_days_left", "Whole days until the Bridge credential expires (rotation is due at <= 90)", ["side", "credential", "key_id"]);
+  const renewalState = r.gauge("bridge_credential_state", "1 for the credential's current renewal state (OK, DUE, ROTATING, FAILED, UNKNOWN)", ["side", "credential", "state"]);
+  const renewalStatusAge = r.gauge("bridge_credential_status_age_seconds", "Age of each rotation agent's status file (both agents run daily)", ["side"]);
+  const renewalStatusOk = r.gauge("bridge_credential_status_readable", "1 when the rotation agent's status file is present, valid and fresh", ["side"]);
+
   enabled.set({}, config && config.enabled ? 1 : 0);
   if (config && config.enabled) {
     bridgeEnabled.set({}, config.bridge.enabled ? 1 : 0);
@@ -79,6 +88,24 @@ function createCfmeetMetrics({ config, pool = null, now = Date.now, startedAt = 
     }
     for (const [kid, k] of Object.entries(config.serviceKeys || {})) { const t = epoch(k.notAfter); if (t !== null) certExpiry.set({ kind: "hq_service_key", kid }, t); }
     for (const [kid, k] of Object.entries(config.delegationKeys || {})) { const t = epoch(k.notAfter); if (t !== null) certExpiry.set({ kind: "delegation_key", kid }, t); }
+  }
+
+  if (credentialRenewal && credentialRenewal.configured) {
+    r.addCollector("credential_renewal", async () => {
+      const view = credentialRenewal.read();
+      for (const g of [renewalExpiry, renewalDaysLeft, renewalState, renewalStatusAge, renewalStatusOk]) g.reset();
+      for (const s of view.sides) {
+        renewalStatusOk.set({ side: s.side }, s.status === "OK" ? 1 : 0);
+        if (Number.isInteger(s.age_seconds)) renewalStatusAge.set({ side: s.side }, s.age_seconds);
+      }
+      for (const c of view.credentials) {
+        const keyId = c.key_id || "unknown";
+        const t = epoch(c.not_after);
+        if (t !== null) renewalExpiry.set({ side: c.side, credential: c.name, key_id: keyId }, t);
+        if (Number.isInteger(c.days_left)) renewalDaysLeft.set({ side: c.side, credential: c.name, key_id: keyId }, c.days_left);
+        renewalState.set({ side: c.side, credential: c.name, state: c.state }, 1);
+      }
+    });
   }
 
   let lastBridgeOutcome = null;

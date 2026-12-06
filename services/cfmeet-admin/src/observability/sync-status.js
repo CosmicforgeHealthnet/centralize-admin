@@ -8,7 +8,7 @@ function iso(v) {
   return v instanceof Date ? v.toISOString() : v || null;
 }
 
-function createSyncStatus({ config, store = null, lastBridgeOutcome = () => null, now = Date.now }) {
+function createSyncStatus({ config, store = null, lastBridgeOutcome = () => null, credentialRenewal = null, now = Date.now }) {
   const feedOn = Boolean(config.feed && config.feed.enabled);
 
   function bridgeState() {
@@ -24,6 +24,10 @@ function createSyncStatus({ config, store = null, lastBridgeOutcome = () => null
   /** Small, fast dependency detail for /health/ready. */
   async function readiness() {
     const out = { bridge_state: bridgeState() };
+    // Bridge credential renewal summary: informational, never affects readiness.
+    if (credentialRenewal && credentialRenewal.configured) {
+      try { out.credential_renewal = credentialRenewal.summary(); } catch { out.credential_renewal = { state: "UNKNOWN", min_days_left: null }; }
+    }
     if (!store) return { ...out, worker: { feed: feedOn ? "CONFIGURED" : "DISABLED", partitions: 0 } };
     const partitions = await store.listPartitions();
     const successes = partitions.map((p) => p.last_success_at).filter(Boolean).map((d) => new Date(d).getTime());

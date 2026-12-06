@@ -115,6 +115,13 @@ See `.env.example`.
 - Default issuer and audience: `cosmicforge-hq` and `cfmeet-admin-bridge`.
 - HQ product-grant roles (design §6) map 1:1 to Bridge roles through `CFMEET_ADMIN_ROLE_MAP`.
 
+## Bridge credential renewal
+
+HQ's root agent `infrastructure/product-admin/staging/bridge-credentials/` renews the Bridge client certificate, HMAC key and staff key and applies CF Meet's server-pin and CA-bundle changes (protocol: `docs/product-admin/cfmeet-bridge-credential-rotation-protocol.md`). The service's part:
+- `scripts/bridge-probe.js`: the agent's verification probe, run as `docker exec cf-product-admin-staging-cfmeet-admin-1 node scripts/bridge-probe.js` after every swap. It loads the normal configuration and performs a signed `bridge.health.read` and `bridge.capabilities.read` through the configured transport, then prints one JSON line of outcome codes (exit 0 = both SUCCESS). Principal: the feed principal if configured, else `hq-cfmeet-bridge-credentials-probe` with the first mapped role (`CFMEET_BRIDGE_PROBE_SUBJECT` / `CFMEET_BRIDGE_PROBE_ROLE` override).
+- `CFMEET_BRIDGE_RENEWAL_STATUS_DIR` (set by the staging compose to the read-only mount `/run/cfmeet-bridge-rotation/status`): the agents' `hq.json` and `cfmeet.json` are re-validated and shown in the `connector_health` report (`credential_renewal`: per credential side, key id, `not_after`, days left, band 90/60/30/7, state, last rotation), in `/health/ready` (`credential_renewal: {state, min_days_left}`, never affects readiness) and as metrics (`cfmeet_admin_bridge_credential_expiry_timestamp_seconds`, `_days_left`, `_state`, `_status_age_seconds`, `_status_readable`). Alert rules: `CfmeetBridgeCredential*` in `infrastructure/product-admin/monitoring/alerts.yml`.
+- Operator view and recovery: "Automatic credential renewal" in `docs/product-admin/cfmeet-admin-go-live.md`.
+
 ## External blockers (operator action required)
 
 - Track A's A0 merged and pinned (`contract_status: PINNED`). Until then the Bridge cannot be enabled outside test and development.
