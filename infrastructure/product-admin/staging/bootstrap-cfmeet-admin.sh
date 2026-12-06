@@ -114,6 +114,10 @@ MIGRATE_FILE = CONFIG + "/cfmeet-admin.migrate.env"
 PIC_ENV = CONFIG + "/product-integration-core.env"
 PG_PASSWORD = CM_DB_SEC + "/postgres-password"
 SERVER_CRT = R + "/opt/cfmeet-core/admin-bridge/tls/server.crt"
+# The existing Karryam Backoffice Bridge (same values as the root capability's
+# KARRYAM_BRIDGE_CONTAINER/ADDRESS): prepare-host's network audit needs them.
+KARRYAM_BRIDGE_CONTAINER = "karrygo-admin-backoffice-service"
+KARRYAM_BRIDGE_ADDRESS = "10.231.12.10"
 BUNDLE_OPS = R + "/opt/cosmicforge/product-admin-staging/bundle/infrastructure/product-admin/release/pa-staging-ops.sh"
 CHECKOUT = os.path.realpath(args.checkout)
 REPO_OPS = CHECKOUT + "/infrastructure/product-admin/release/pa-staging-ops.sh"
@@ -699,7 +703,8 @@ def post_commit():
     # The host run gets a fixed minimal environment (as the capability does); a test keeps its stubs.
     env = {**(os.environ if TEST else {}), "PATH": os.environ.get("PATH", "") if TEST else "/usr/sbin:/usr/bin:/sbin:/bin", "HOME": os.environ.get("HOME", "/root"),
            "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "PA_CM_BRIDGE_MODE": "same-host", "PA_CM_BRIDGE_ADDRESS": BRIDGE_ADDRESS,
-           "PA_CM_BRIDGE_PORT": BRIDGE_PORT, "PA_RUN_ID": f"bootstrap-cfmeet-{TS}", "PA_HOST_ROOT": HOSTROOT, "PA_CONFIG_ROOT": CONFIG}
+           "PA_CM_BRIDGE_PORT": BRIDGE_PORT, "PA_RUN_ID": f"bootstrap-cfmeet-{TS}", "PA_HOST_ROOT": HOSTROOT, "PA_CONFIG_ROOT": CONFIG,
+           "PA_BRIDGE_CONTAINER": KARRYAM_BRIDGE_CONTAINER, "PA_BRIDGE_ADDRESS": KARRYAM_BRIDGE_ADDRESS}
     r = subprocess.run(["bash", ops, "prepare-host"], stdin=subprocess.DEVNULL, env=env)
     if r.returncode != 0:
         problems.append(f"prepare-host exited {r.returncode} (see its PA_CHECK lines above)")

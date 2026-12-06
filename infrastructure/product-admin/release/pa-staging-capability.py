@@ -17,6 +17,11 @@ SCRIPT = BUNDLE / "infrastructure/product-admin/release/pa-staging-ops.sh"
 PREFIX = "ghcr.io/cosmicforgehealthnet/"
 PROTOCOL = "cf-product-admin-staging-v1"
 REPO_API = "https://api.github.com/repos/CosmicforgeHealthnet/centralize-admin"
+# The existing Karryam Backoffice Bridge on cf-staging-karryam-bridge (owned by
+# Karryam Backoffice). Fixed here, never taken from the caller; pa-staging-ops.sh
+# validates them and recognises the bridge only by this name at this address.
+KARRYAM_BRIDGE_CONTAINER = "karrygo-admin-backoffice-service"
+KARRYAM_BRIDGE_ADDRESS = "10.231.12.10"
 BUNDLE_FILES = ("infrastructure/product-admin/release/pa-staging-ops.sh",
     "infrastructure/product-admin/release/pa-staging-db-bootstrap.py",
     "infrastructure/product-admin/release/pa-staging-capability.py",
@@ -58,6 +63,7 @@ def validate(data):
         "PA_RUN_ID": data["run"], "GHCR_USER": data["user"], "GHCR_TOKEN": data["token"],
         "PA_CM_BRIDGE_MODE": "same-host", "PA_CM_BRIDGE_ADDRESS": "10.231.14.2",
         "PA_CM_BRIDGE_PORT": "8460",
+        "PA_BRIDGE_CONTAINER": KARRYAM_BRIDGE_CONTAINER, "PA_BRIDGE_ADDRESS": KARRYAM_BRIDGE_ADDRESS,
     }
 
 def protected(path):

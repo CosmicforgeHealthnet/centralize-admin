@@ -82,7 +82,7 @@ exit 1
 `, 0o755);
   put(path.join(root, "opt/cosmicforge/product-admin-staging/bundle/infrastructure/product-admin/release/pa-staging-ops.sh"), `#!/usr/bin/env bash
 # test stub of prepare-host (creates cf-staging-cfmeet-bridge and cf-staging-cfmeet-admin-db)
-echo "$1 mode=$PA_CM_BRIDGE_MODE address=$PA_CM_BRIDGE_ADDRESS port=$PA_CM_BRIDGE_PORT host=$PA_HOST_ROOT config=$PA_CONFIG_ROOT" >> "$STUB_STATE/prepare-host.log"
+echo "$1 mode=$PA_CM_BRIDGE_MODE address=$PA_CM_BRIDGE_ADDRESS port=$PA_CM_BRIDGE_PORT host=$PA_HOST_ROOT config=$PA_CONFIG_ROOT ka_bridge=$PA_BRIDGE_CONTAINER@$PA_BRIDGE_ADDRESS" >> "$STUB_STATE/prepare-host.log"
 printf 'true|10.231.14.0/28|10.231.14.1' > "$STUB_STATE/net-cf-staging-cfmeet-bridge"
 printf 'true|10.231.15.0/28|10.231.15.1' > "$STUB_STATE/net-cf-staging-cfmeet-admin-db"
 install -d -m 0750 "$PA_HOST_ROOT/run/cfmeet-admin"
@@ -201,6 +201,8 @@ test("bootstrap creates every missing file with the required modes, then keeps e
     for (const f of fs.readdirSync(path.join(backups, run))) assert.equal(mode(path.join(backups, run, f)), "0440");
     // prepare-host ran in same-host mode against the same roots.
     assert.match(fs.readFileSync(path.join(t.state, "prepare-host.log"), "utf8"), /^prepare-host mode=same-host address=10\.231\.14\.2 port=8460 /);
+    // ...with the existing Karryam Backoffice Bridge identity, so its network audit recognises it.
+    assert.match(fs.readFileSync(path.join(t.state, "prepare-host.log"), "utf8"), / ka_bridge=karrygo-admin-backoffice-service@10\.231\.12\.10$/m);
     // No secret value in the output.
     for (const secret of secretsOf(t)) assert.ok(!r1.out.includes(secret), "a secret value was printed");
 

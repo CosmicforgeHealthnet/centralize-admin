@@ -84,6 +84,33 @@ PA_SUBNET_CMBRIDGE="${PA_SUBNET_CMBRIDGE:-10.231.14.0/28}"
 PA_SUBNET_CMDB="${PA_SUBNET_CMDB:-10.231.15.0/28}"
 export PA_SUBNET_HQ PA_SUBNET_ADMIN PA_SUBNET_BRIDGE PA_SUBNET_KADB PA_SUBNET_CMBRIDGE PA_SUBNET_CMDB
 
+# Karryam Backoffice Bridge identity on cf-staging-karryam-bridge. The bridge is
+# owned by Karryam Backoffice (not this project), so the network audit recognises
+# it only by this exact container name AND this exact address on that network.
+# Both are set together (the root capability and the bootstrap pin them) or both
+# are empty, in which case any bridge container counts as an unknown member and
+# the isolation check fails closed. Invalid values refuse every operation.
+ka_bridge_identity_valid() {
+  [[ -z "$PA_BRIDGE_CONTAINER" && -z "$PA_BRIDGE_ADDRESS" ]] && return 0
+  [[ -n "$PA_BRIDGE_CONTAINER" && -n "$PA_BRIDGE_ADDRESS" ]] || { echo "PA_BRIDGE_CONTAINER and PA_BRIDGE_ADDRESS must be set together"; return 1; }
+  [[ "$PA_BRIDGE_CONTAINER" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$ ]] || { echo "PA_BRIDGE_CONTAINER is not a Docker container name"; return 1; }
+  case "$PA_BRIDGE_CONTAINER" in
+    "$PROJECT"-*|"$PA_HQ_DB_CONTAINER"|"$PA_API_CONTAINER"|"$PA_CM_RELAY_CONTAINER")
+      echo "PA_BRIDGE_CONTAINER names a container this project or HQ owns"; return 1 ;;
+  esac
+  python3 -I - "$PA_SUBNET_BRIDGE" "$PA_BRIDGE_ADDRESS" <<'PY' || { echo "PA_BRIDGE_ADDRESS must be a host address (not network, gateway .1 or broadcast) inside PA_SUBNET_BRIDGE"; return 1; }
+import ipaddress, re, sys
+net = ipaddress.ip_network(sys.argv[1], strict=True)
+if not re.fullmatch(r"[0-9]{1,3}(\.[0-9]{1,3}){3}", sys.argv[2]):
+    sys.exit(1)
+try:
+    ip = ipaddress.ip_address(sys.argv[2])  # also refuses leading zeros
+except ValueError:
+    sys.exit(1)
+sys.exit(0 if ip in net and ip not in (net.network_address, net.network_address + 1, net.broadcast_address) else 1)
+PY
+}
+
 PROJECT="cf-product-admin-staging"
 NETWORKS=("cf-staging-hq-private:$PA_SUBNET_HQ" "cf-staging-admin-private:$PA_SUBNET_ADMIN" "cf-staging-karryam-bridge:$PA_SUBNET_BRIDGE" "cf-staging-karryam-admin-db:$PA_SUBNET_KADB")
 # CF Meet Admin networks: created by prepare-host, required only by a release that includes CF Meet Admin.
@@ -175,7 +202,12 @@ role_of() {
     "$PROJECT"-*-1) n="${n#"$PROJECT"-}"; echo "${n%-1}" ;;
     "$PA_HQ_DB_CONTAINER") echo hq-database ;;
     "$PA_API_CONTAINER") echo central-admin-api ;;
-    *) if [[ -n "$PA_BRIDGE_CONTAINER" && "$n" == "$PA_BRIDGE_CONTAINER" ]]; then echo karryam-backoffice-bridge
+    *) if [[ -n "$PA_BRIDGE_CONTAINER" && "$n" == "$PA_BRIDGE_CONTAINER" ]]; then
+         # Name alone is not identity: the container must hold the pinned address on the bridge network.
+         local ip
+         ip="$(docker inspect -f '{{with index .NetworkSettings.Networks "cf-staging-karryam-bridge"}}{{.IPAddress}}{{end}}' "$n" 2>/dev/null || true)"
+         if [[ -n "$PA_BRIDGE_ADDRESS" && "$ip" == "$PA_BRIDGE_ADDRESS" ]]; then echo karryam-backoffice-bridge
+         else echo "unknown:$n(address ${ip:-none}, expected $PA_BRIDGE_ADDRESS)"; fi
        elif [[ "$n" == "$PA_CM_RELAY_CONTAINER" ]]; then echo cfmeet-admin-bridge-hq-relay
        else echo "unknown:$n"; fi ;;
   esac
@@ -1199,6 +1231,10 @@ auto_deploy() {
   mv "$RELEASE_DIR/auto-deployment.json.new" "$RELEASE_DIR/auto-deployment.json"
   printf 'PA_AUTO_DEPLOYMENT %s\n' "$(cat "$RELEASE_DIR/auto-deployment.json")"
 }
+
+if ! why="$(ka_bridge_identity_valid)"; then
+  echo "REFUSED: $why; nothing was changed" >&2; exit 2
+fi
 
 LOCK="/run/lock/cf-product-admin-staging.lock"
 [[ "$PA_REHEARSAL" == 1 ]] && LOCK="${PA_HOST_ROOT}.lock"
