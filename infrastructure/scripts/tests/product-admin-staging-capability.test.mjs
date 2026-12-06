@@ -176,3 +176,35 @@ test("every release configuration refusal carries the service's sanitized reason
   assert.equal((ops.match(/env_quotes_refused "\$PA_CONFIG_ROOT\/cfmeet-admin\.env"/g) || []).length, 2, "cfmeet-admin.env is linted before both CF Meet checks");
   assert.match(ops, /reason_of\(\) \{ .*\[A-Z\]\[A-Z0-9_\]\{2,63\}/, "only an uppercase code is ever echoed");
 });
+
+
+test("auto deploy checks its own backup and ignores unrelated backup directories", () => {
+  const ops = fs.readFileSync(new URL("../../product-admin/release/pa-staging-ops.sh", import.meta.url), "utf8");
+  const auto = ops.slice(ops.indexOf("auto_deploy() {"));
+  assert.match(auto, /backup "\$backup_timestamp"\n  \(\( FAILED == 0 \)\) && verified_backup_age_ok "\$last_backup"/);
+  assert.doesNotMatch(auto, /last_backup="\$\((?:ls|latest_backup_directory)\b/);
+
+  const validators = ops.slice(ops.indexOf("latest_backup_directory() {"), ops.indexOf("migrate_service() {"));
+  const script = validators + String.raw`
+set -eu
+PA_HOST_ROOT=$(mktemp -d)
+trap 'rm -f -- "$recent/test.dump" "$recent/backup-evidence.json" "$recent/SHA256SUMS"; rmdir -- "$recent" "$other" "$PA_HOST_ROOT/backups" "$PA_HOST_ROOT"' EXIT
+recent="$PA_HOST_ROOT/backups/20261206T233550Z"
+other="$PA_HOST_ROOT/backups/zzz-operator-backup"
+mkdir -p "$recent" "$other"
+printf 'fixture' > "$recent/test.dump"
+printf '{"restore_verified":true}\n' > "$recent/backup-evidence.json"
+(cd "$recent" && sha256sum ./test.dump > SHA256SUMS)
+test "$(latest_backup_directory)" = "$recent"
+verified_backup_age_ok "$recent"
+if verified_backup_age_ok "$other"; then exit 1; fi
+touch -t 200001010000 "$recent/backup-evidence.json"
+if verified_backup_age_ok "$recent"; then exit 1; fi
+touch "$recent/backup-evidence.json"
+printf 'changed' >> "$recent/test.dump"
+if verified_backup_age_ok "$recent"; then exit 1; fi
+printf 'PASS: backup directory, freshness and checksum checks\n'
+`;
+  const result = execFileSync("bash", ["-c", script], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  assert.match(result, /PASS: backup directory, freshness and checksum checks/);
+});
