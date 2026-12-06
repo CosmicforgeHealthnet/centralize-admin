@@ -75,6 +75,20 @@ The Bridge's owner attaches it to `cf-staging-karryam-bridge` with a fixed
 address (`KARRYAM_BRIDGE_ADDRESS`); the Bridge's own DB-C stays on the
 owner's side.
 
+The existing Bridge is `karrygo-admin-backoffice-service` at `10.231.12.10`.
+The root capability (`KARRYAM_BRIDGE_CONTAINER`/`KARRYAM_BRIDGE_ADDRESS` in
+`pa-staging-capability.py`) and `bootstrap-cfmeet-admin.sh` pass these to
+`pa-staging-ops.sh` as `PA_BRIDGE_CONTAINER`/`PA_BRIDGE_ADDRESS`. The network
+audit treats a member of `cf-staging-karryam-bridge` as the Bridge only when
+both the name and its address on that network match; any other container,
+or the right name at another address, is an unknown member and fails
+`networks_internal_and_isolated`. The two values are set together or not at
+all, the address must be a host address inside `PA_SUBNET_BRIDGE` (not .0, the
+.1 gateway or broadcast), and the name may not be a Product Admin, HQ or CF
+Meet relay container; otherwise every operation is refused before it starts.
+If Karryam Backoffice ever moves its Bridge, change both constants in one
+reviewed commit and reinstall the capability.
+
 ## 2. Configuration inventory (Section 12.3)
 
 Spec names are mapped to the variables the services actually implement; no
