@@ -10,6 +10,7 @@
 // Disabled unless KARRYAM_BRIDGE_FEED_ENABLED=true with a fully enrolled
 // Bridge; any configuration problem exits non-zero with a sanitized reason.
 
+const { setTimeout: delay } = require("node:timers/promises");
 const { loadConfig } = require("../config");
 const { createLogger } = require("../logger");
 const { createPool } = require("../db/pool");
@@ -19,6 +20,42 @@ const { createBridgeConsumer } = require("../sync/bridge-consumer");
 const { createGovernanceStore } = require("../db/governance");
 
 const DAY_MS = 86400000;
+const STARTUP_RETRY_DELAYS_MS = [500, 1500];
+const TRANSIENT_STARTUP_REASONS = new Set([
+  "WORKER_DB_CONNECTION_TIMEOUT", "WORKER_DB_QUERY_TIMEOUT", "WORKER_DB_CONNECTION_TERMINATED",
+  "ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "EAI_AGAIN", "57P01", "57P03", "53300",
+]);
+
+function startupReason(err) {
+  const code = err && (err.reason || err.code);
+  if (typeof code === "string" && /^[A-Z0-9_]{1,96}$/.test(code)) return code;
+  // pg and pg-pool sometimes report these as plain Errors without an error code.
+  switch (err && err.message) {
+    case "timeout exceeded when trying to connect":
+    case "Connection terminated due to connection timeout":
+      return "WORKER_DB_CONNECTION_TIMEOUT";
+    case "Query read timeout":
+      return "WORKER_DB_QUERY_TIMEOUT";
+    case "Connection terminated unexpectedly":
+      return "WORKER_DB_CONNECTION_TERMINATED";
+    default:
+      return err instanceof TypeError ? "WORKER_STARTUP_TYPE_ERROR" : "STARTUP_FAILED";
+  }
+}
+
+async function initializeFeed(consumer, logger, wait = delay) {
+  for (const ms of STARTUP_RETRY_DELAYS_MS) {
+    try {
+      return await consumer.init();
+    } catch (err) {
+      const reason = startupReason(err);
+      if (!TRANSIENT_STARTUP_REASONS.has(reason)) throw err;
+      logger({ event: "worker_startup_retry", reason, delay_ms: ms });
+      await wait(ms);
+    }
+  }
+  return consumer.init();
+}
 
 function backoff(failures, baseSeconds) {
   return Math.min(baseSeconds * 2 ** Math.min(failures, 6), 900) * 1000;
@@ -33,7 +70,13 @@ async function startWorker(env = process.env, { logger = createLogger(), now = D
   const governance = deps.governance === undefined ? createGovernanceStore(pool, { now }) : deps.governance;
   const bridgeClient = deps.bridgeClient || createBridgeClient(config.bridge, { metrics: {} });
   const consumer = createBridgeConsumer({ feed: config.feed, store, bridgeClient, now, logger });
-  await consumer.init();
+  try {
+    await initializeFeed(consumer, logger);
+  } catch (err) {
+    logger({ event: "worker_startup_phase_failed", phase: "feed_store_init", reason: startupReason(err) });
+    if (!deps.pool) await pool.end().catch(() => {});
+    throw err;
+  }
 
   let stopping = false;
   let timer = null;
@@ -102,9 +145,9 @@ if (require.main === module) {
     process.once("SIGTERM", () => stop("SIGTERM").then(() => process.exit(0)));
     process.once("SIGINT", () => stop("SIGINT").then(() => process.exit(0)));
   }).catch((err) => {
-    logger({ event: "worker_startup_failed", reason: err && err.reason ? err.reason : (err && err.code) || "STARTUP_FAILED" });
+    logger({ event: "worker_startup_failed", reason: startupReason(err) });
     process.exit(1);
   });
 }
 
-module.exports = { startWorker };
+module.exports = { startWorker, initializeFeed, startupReason };

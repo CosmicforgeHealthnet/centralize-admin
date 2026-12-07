@@ -359,11 +359,13 @@ jobs:
           # Persist fixed Docker metadata and allowlisted worker outcome codes.
           # The staging account reads the diagnostic without sudo.
           mkdir -p _evidence
+          probe_args=()
+          [[ "$OP" != connection-check ]] || probe_args+=(cfmeet-read-only)
           "$RUNNER_TEMP/ssh" 'python3 -c '"'"'
-          import json, os, re, subprocess
-          def call(*args):
+          import json, os, re, subprocess, sys
+          def call(*args, timeout=8):
               try:
-                  p=subprocess.run(args, capture_output=True, text=True, timeout=8, check=False)
+                  p=subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=False)
                   return p.returncode, p.stdout.strip()
               except Exception:
                   return 127, ""
@@ -377,22 +379,69 @@ jobs:
                   return {"diagnostic":"CONTAINER_UNAVAILABLE"}
               if identity!="cf-product-admin-staging karryam-admin-worker":
                   return {"diagnostic":"IDENTITY_MISMATCH"}
-              rc,state=call("docker","inspect","-f","{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}",name)
-              state=re.fullmatch(r"(created|running|paused|restarting|removing|exited|dead) (\d{1,3}) (true|false)",state)
+              rc,state=call("docker","inspect","-f","{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}} {{.State.StartedAt}}",name)
+              state=re.fullmatch(r"(created|running|paused|restarting|removing|exited|dead) (\d{1,3}) (true|false) (\d{4}-[0-9TZ:.\-]+Z)",state)
               if rc or not state:
                   return {"diagnostic":"STATE_UNAVAILABLE"}
               result={"state":state[1],"exit_code":int(state[2]),"oom_killed":state[3]=="true"}
-              rc,logs=call("docker","logs","--tail","120",name)
+              rc,logs=call("docker","logs","--since",state[4],"--tail","120",name)
               result["startup_reason"]="LOGS_UNAVAILABLE" if rc else "NOT_RECORDED"
+              result["startup_observed"]=False
+              result["startup_retries_observed"]=0
               for line in logs.splitlines():
                   try:
                       entry=json.loads(line)
                   except ValueError:
                       continue
-                  if isinstance(entry,dict) and entry.get("event")=="worker_startup_failed":
+                  if not isinstance(entry,dict):
+                      continue
+                  if entry.get("event")=="bridge_worker_started":
+                      result["startup_observed"]=True
+                  if entry.get("event")=="worker_startup_retry":
+                      result["startup_retries_observed"]+=1
+                  if entry.get("event")=="worker_startup_phase_failed" and entry.get("phase")=="feed_store_init":
+                      result["startup_phase"]="feed_store_init"
+                  if entry.get("event")=="worker_startup_failed":
                       reason=entry.get("reason")
                       result["startup_reason"]=reason if isinstance(reason,str) and re.fullmatch(r"[A-Z0-9_]{1,96}",reason) else "UNCLASSIFIED"
               return result
+          def cfmeet_cli(service,script,*args):
+              name="cf-product-admin-staging-"+service+"-1"
+              fmt="{{index .Config.Labels \"com.docker.compose.project\"}} {{index .Config.Labels \"com.docker.compose.service\"}} {{.State.Running}}"
+              rc,identity=call("docker","inspect","-f",fmt,name)
+              if rc or identity!="cf-product-admin-staging "+service+" true":
+                  return None
+              rc,raw=call("docker","exec","--user","10003:10003",name,"node",script,*args,timeout=20)
+              try:
+                  parsed=json.loads(raw)
+              except ValueError:
+                  return rc,{}
+              return rc,parsed if isinstance(parsed,dict) else {}
+          def safe_code(value):
+              return value if isinstance(value,str) and re.fullmatch(r"[A-Z0-9_]{1,96}",value) else "UNCLASSIFIED"
+          def bridge_probe(service):
+              probe=cfmeet_cli(service,"scripts/bridge-probe.js")
+              if probe is None:
+                  return {"result":"CONTAINER_UNAVAILABLE"}
+              rc,data=probe
+              fields={k:safe_code(data.get(k)) for k in ("result","health","capabilities","feed")}
+              return {"exit_code":rc,**fields}
+          def cfmeet_pipeline_summary():
+              result=cfmeet_cli("cfmeet-admin-worker","scripts/pipeline-ops.js","status")
+              if result is None:
+                  return {"result":"CONTAINER_UNAVAILABLE"}
+              rc,data=result
+              if rc or not all(isinstance(data.get(k),list) for k in ("partitions","quarantine","coverage")):
+                  return {"result":"FAILED","reason":safe_code(data.get("reason"))}
+              def count(value):
+                  return value if type(value) is int and value>=0 else None
+              partitions=[
+                  {**{k:count(p.get(k)) for k in ("last_sequence","acked_sequence","head_sequence","open_gaps","open_quarantine")},
+                   "held":p.get("hold") is not None}
+                  for p in data["partitions"] if isinstance(p,dict)
+              ]
+              return {"result":"READ","partitions":partitions,
+                      "quarantine_groups":len(data["quarantine"]),"coverage_rows":len(data["coverage"])}
           sudo_rc,_=call("sudo","-n","-l")
           networks=["cf-staging-hq-private","cf-staging-admin-private","cf-staging-karryam-bridge","cf-staging-karryam-admin-db","cf-staging-cfmeet-bridge","cf-staging-cfmeet-admin-db"]
           names=["admin-server-staging-app-1","admin-server-staging-db-1","cf-product-admin-staging-product-integration-core-1","cf-product-admin-staging-karryam-admin-1","cf-product-admin-staging-karryam-admin-db-1","cf-product-admin-staging-cfmeet-admin-1","cf-product-admin-staging-cfmeet-admin-db-1","cfmeet-admin-bridge-hq-relay"]
@@ -409,8 +458,11 @@ jobs:
            "product_admin_state_dir_visible":os.path.isdir("/srv/cosmicforge/staging/release"),
            "product_admin_secret_dir_visible":os.path.isdir("/etc/cosmicforge/staging/secrets")
           }
+          if sys.argv[1:]==["cfmeet-read-only"]:
+              result["cfmeet_bridge_probes"]={name:bridge_probe(name) for name in ("cfmeet-admin","cfmeet-admin-worker")}
+              result["cfmeet_pipeline_summary"]=cfmeet_pipeline_summary()
           print(json.dumps(result,sort_keys=True))
-          '"'"'' | tee _evidence/product-admin-staging-readonly-inventory.json
+          '"'"'' "${probe_args[@]}" | tee _evidence/product-admin-staging-readonly-inventory.json
           if [[ "$OP" != connection-check ]]; then
             [[ "$OP" == deploy && "$GITHUB_EVENT_NAME" == push ]] || { echo "::error::This operation requires its separate operator authorization path; the scoped capability only accepts staging-push deliveries."; exit 1; }
             printf '%s\n' '{"op":"probe"}' | "$RUNNER_TEMP/ssh" 'sudo -n /usr/local/sbin/cf-product-admin-staging' | grep -Fx cf-product-admin-staging-v1 \
