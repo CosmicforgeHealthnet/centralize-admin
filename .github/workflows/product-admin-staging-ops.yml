@@ -377,19 +377,29 @@ jobs:
                   return {"diagnostic":"CONTAINER_UNAVAILABLE"}
               if identity!="cf-product-admin-staging karryam-admin-worker":
                   return {"diagnostic":"IDENTITY_MISMATCH"}
-              rc,state=call("docker","inspect","-f","{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}",name)
-              state=re.fullmatch(r"(created|running|paused|restarting|removing|exited|dead) (\d{1,3}) (true|false)",state)
+              rc,state=call("docker","inspect","-f","{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}} {{.State.StartedAt}}",name)
+              state=re.fullmatch(r"(created|running|paused|restarting|removing|exited|dead) (\d{1,3}) (true|false) (\d{4}-[0-9TZ:.\-]+Z)",state)
               if rc or not state:
                   return {"diagnostic":"STATE_UNAVAILABLE"}
               result={"state":state[1],"exit_code":int(state[2]),"oom_killed":state[3]=="true"}
-              rc,logs=call("docker","logs","--tail","120",name)
+              rc,logs=call("docker","logs","--since",state[4],"--tail","120",name)
               result["startup_reason"]="LOGS_UNAVAILABLE" if rc else "NOT_RECORDED"
+              result["startup_observed"]=False
+              result["startup_retries_observed"]=0
               for line in logs.splitlines():
                   try:
                       entry=json.loads(line)
                   except ValueError:
                       continue
-                  if isinstance(entry,dict) and entry.get("event")=="worker_startup_failed":
+                  if not isinstance(entry,dict):
+                      continue
+                  if entry.get("event")=="bridge_worker_started":
+                      result["startup_observed"]=True
+                  if entry.get("event")=="worker_startup_retry":
+                      result["startup_retries_observed"]+=1
+                  if entry.get("event")=="worker_startup_phase_failed" and entry.get("phase")=="feed_store_init":
+                      result["startup_phase"]="feed_store_init"
+                  if entry.get("event")=="worker_startup_failed":
                       reason=entry.get("reason")
                       result["startup_reason"]=reason if isinstance(reason,str) and re.fullmatch(r"[A-Z0-9_]{1,96}",reason) else "UNCLASSIFIED"
               return result
