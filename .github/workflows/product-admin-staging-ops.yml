@@ -356,11 +356,11 @@ jobs:
           # existing staging Docker metadata are read.
           "$RUNNER_TEMP/ssh" 'test "$(id -un)" = cf-staging-deploy && test -d /var/www/admin-server-staging && docker inspect -f "{{index .Config.Labels \"com.docker.compose.project\"}}" admin-server-staging-app-1' | grep -Fx admin-server-staging >/dev/null || { echo "::error::BLOCKED: staging account or Docker project could not be verified."; exit 1; }
           echo "PASS: existing staging deploy account, pinned SSH keys and Docker project reachable (read-only)."
-          # Inventory reads metadata only: no Docker mutations, file writes, or
-          # secret values are read on the VPS. Persist sanitized JSON in CI.
+          # Persist fixed Docker metadata and allowlisted worker outcome codes.
+          # The staging account reads the diagnostic without sudo.
           mkdir -p _evidence
           "$RUNNER_TEMP/ssh" 'python3 -c '"'"'
-          import json, os, subprocess
+          import json, os, re, subprocess
           def call(*args):
               try:
                   p=subprocess.run(args, capture_output=True, text=True, timeout=8, check=False)
@@ -369,6 +369,30 @@ jobs:
                   return 127, ""
           def docker_exists(kind, name):
               return call("docker",kind,"inspect",name)[0]==0
+          def karryam_worker():
+              name="cf-product-admin-staging-karryam-admin-worker-1"
+              fmt="{{index .Config.Labels \"com.docker.compose.project\"}} {{index .Config.Labels \"com.docker.compose.service\"}}"
+              rc,identity=call("docker","inspect","-f",fmt,name)
+              if rc:
+                  return {"diagnostic":"CONTAINER_UNAVAILABLE"}
+              if identity!="cf-product-admin-staging karryam-admin-worker":
+                  return {"diagnostic":"IDENTITY_MISMATCH"}
+              rc,state=call("docker","inspect","-f","{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}",name)
+              state=re.fullmatch(r"(created|running|paused|restarting|removing|exited|dead) (\d{1,3}) (true|false)",state)
+              if rc or not state:
+                  return {"diagnostic":"STATE_UNAVAILABLE"}
+              result={"state":state[1],"exit_code":int(state[2]),"oom_killed":state[3]=="true"}
+              rc,logs=call("docker","logs","--tail","120",name)
+              result["startup_reason"]="LOGS_UNAVAILABLE" if rc else "NOT_RECORDED"
+              for line in logs.splitlines():
+                  try:
+                      entry=json.loads(line)
+                  except ValueError:
+                      continue
+                  if isinstance(entry,dict) and entry.get("event")=="worker_startup_failed":
+                      reason=entry.get("reason")
+                      result["startup_reason"]=reason if isinstance(reason,str) and re.fullmatch(r"[A-Z0-9_]{1,96}",reason) else "UNCLASSIFIED"
+              return result
           sudo_rc,_=call("sudo","-n","-l")
           networks=["cf-staging-hq-private","cf-staging-admin-private","cf-staging-karryam-bridge","cf-staging-karryam-admin-db","cf-staging-cfmeet-bridge","cf-staging-cfmeet-admin-db"]
           names=["admin-server-staging-app-1","admin-server-staging-db-1","cf-product-admin-staging-product-integration-core-1","cf-product-admin-staging-karryam-admin-1","cf-product-admin-staging-karryam-admin-db-1","cf-product-admin-staging-cfmeet-admin-1","cf-product-admin-staging-cfmeet-admin-db-1","cfmeet-admin-bridge-hq-relay"]
@@ -380,6 +404,7 @@ jobs:
            "private_networks":{n:docker_exists("network",n) for n in networks},
            "cfmeet_bridge_internal":(lambda r: r[1] if r[0]==0 else None)(call("docker","network","inspect","-f","{{.Internal}}","cf-staging-cfmeet-bridge")),
            "expected_containers":{n:docker_exists("container",n) for n in names},
+           "karryam_worker":karryam_worker(),
            "staging_api_dir_exists":os.path.isdir("/var/www/admin-server-staging"),
            "product_admin_state_dir_visible":os.path.isdir("/srv/cosmicforge/staging/release"),
            "product_admin_secret_dir_visible":os.path.isdir("/etc/cosmicforge/staging/secrets")
