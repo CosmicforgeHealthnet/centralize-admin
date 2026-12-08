@@ -64,12 +64,56 @@ def signed_policy_summary(bridge):
             raise ValueError("Malformed policy metadata")
         return {
             "configured": True, "version": document["version"], "expires_at": expires.isoformat(),
+            "rule_count": len(document["rules"]),
             "expiration": "EXPIRED" if expires <= datetime.datetime.now(datetime.timezone.utc) else "NOT_EXPIRED",
             "rules": [{key: rule[key] for key in ("capability", "owner", "source_contract", "roles", "purposes") if key in rule}
                       for rule in document["rules"]],
         }
     except (AttributeError, KeyError, TypeError, ValueError):
         return {"configured": True, "status": "MALFORMED"}
+
+
+def signed_feed_probe(worker):
+    # Use the running worker's own pre-enrolled workload identity. A page read
+    # writes no cursor, sends no acknowledgement and emits no event payload.
+    labels = worker["Config"].get("Labels") or {}
+    if (labels.get("com.docker.compose.project"), labels.get("com.docker.compose.service")) != (
+        "cf-product-admin-staging", "karryam-admin-worker"
+    ) or not worker["State"]["Running"]:
+        return {"result": "WORKER_UNAVAILABLE"}
+    script = """const {randomUUID}=require('node:crypto');
+const {loadConfig}=require('./src/config');
+const {createBridgeClient}=require('./src/bridge/client');
+const safe=(value)=>typeof value==='string' && /^[A-Z][A-Z_0-9]{0,95}$/.test(value) ? value : null;
+(async()=>{
+  const config=loadConfig();
+  if(config.environment!=='staging') return {result:'ENVIRONMENT_REFUSED'};
+  if(!config.enabled || !config.bridge.enabled || !config.feed.enabled) return {result:'FEED_DISABLED'};
+  const {feed}=config;
+  const client=createBridgeClient(config.bridge);
+  const now=Date.now();
+  const results=[];
+  for(const scope of feed.scopes){
+    const {market,organization,zone,tenant}=scope;
+    const staff={sub:feed.subject,role:feed.role,sessionId:'feed-'+randomUUID(),authTime:Math.floor(now/1000),
+      acr:feed.acr,workload:true,market,organization,zone,tenant};
+    try {
+      const {result}=await client.call('hq.events.feed',{staff,query:{market,organization,zone,tenant,purpose:feed.purpose,
+        start:new Date(now-86400000).toISOString(),end:new Date(now).toISOString(),limit:1}});
+      results.push({result:'SUCCESS',head_sequence:result.head_sequence});
+    } catch(e) {
+      results.push({result:safe(e.category)||'FAILED',reason:safe(e.reason),status:Number.isInteger(e.status)?e.status:null});
+    }
+  }
+  return {result:results.length && results.every(r=>r.result==='SUCCESS')?'SUCCESS':'INCOMPLETE',partitions:results};
+})().then(r=>console.log(JSON.stringify(r))).catch(e=>console.log(JSON.stringify({result:safe(e.reason)||'FAILED'})));"""
+    try:
+        result = command(["docker", "exec", worker["Name"].lstrip("/"), "node", "-e", script], timeout=55)
+        if result.returncode == 0:
+            return json.loads(result.stdout)
+    except (subprocess.TimeoutExpired, ValueError):
+        pass
+    return {"result": "PROBE_UNAVAILABLE"}
 
 def database_checks(container, env_name, queries):
     # This code runs inside the service, using only its own existing runtime DB role.
@@ -114,6 +158,7 @@ def main():
     output["bridge"] = public_metadata(bridge) if bridge else None
     worker = inspect("cf-product-admin-staging-karryam-admin-worker-1")
     output["karryam_admin_worker"] = public_metadata(worker) if worker else None
+    output["signed_feed_probe"] = signed_feed_probe(worker) if worker else {"result": "WORKER_UNAVAILABLE"}
     output["signed_policy"] = signed_policy_summary(bridge) if bridge else {"configured": False}
     output["hq"] = database_checks("cf-product-admin-staging-product-integration-core-1", "PIC_DATABASE_URL", [
         ("products", """SELECT product_id,lifecycle_status,health_status,health_checked_at,sync_status,drift_status,

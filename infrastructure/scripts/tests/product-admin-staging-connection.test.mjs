@@ -53,6 +53,19 @@ test("staging release checks the canonical API CI job, not duplicate backend run
   assert.ok(original.includes("cache-from: type=gha,scope=ca-staging-api"));
 });
 
+test("the Karryam evidence operation cannot run a privileged release",()=>{
+  assert.ok(p.includes("connection-check, karryam-audit,"));
+  assert.ok(p.includes("op=karryam-audit; auto=false"));
+  assert.ok(p.includes("! grep -Ev"));
+  const start=p.indexOf('if [[ "$OP" == karryam-audit ]]; then');
+  const finish=p.indexOf("probe_args=()",start);
+  assert.ok(start>=0 && finish>start);
+  const block=p.slice(start,finish);
+  assert.ok(block.includes("audit-karryam-runtime.py"));
+  assert.ok(block.includes("exit 0"));
+  assert.doesNotMatch(block,/sudo|compose/);
+});
+
 
 test("root capability rejects arbitrary operations, paths, and cross-service images",()=>{
   const helper=path.join(root,"infrastructure/product-admin/release/pa-staging-capability.py");
