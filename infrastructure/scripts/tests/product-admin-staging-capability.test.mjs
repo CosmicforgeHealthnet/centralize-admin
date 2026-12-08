@@ -144,18 +144,32 @@ PA_KA_IMAGE="karryam-admin@sha256:$(printf '%064d' 1)"
 # A real release uses immutable image references; these fixture paths only
 # satisfy the operation's product-prefix checks.
 sed -i 's/^PIC_IMAGE=pic/PIC_IMAGE=product-integration-core@old/;s/^KARRYAM_ADMIN_IMAGE=old/KARRYAM_ADMIN_IMAGE=karryam-admin@old/' "$tmp/images.env"
-PA_API_CONTAINER=api; PA_HQ_DB_CONTAINER=hqdb; PA_BRIDGE_CONTAINER=bridge
+PA_API_CONTAINER=api; PA_HQ_DB_CONTAINER=hqdb; PA_BRIDGE_CONTAINER=bridge; PA_BRIDGE_ADDRESS=10.231.12.10
 CTR_CM=meet; CTR_CW=meetworker; CTR_CDB=meetdb; PA_CM_RELAY_CONTAINER=relay; CTR_PIC=pic; CTR_KDB=kdb; CTR_KW=worker
 GHCR_TOKEN=fixture; GHCR_USER=fixture; FAILED=0
-if ( auto_deploy_karryam ); then
+set +e
+( set -e; auto_deploy_karryam )
+first=$?
+set -e
+if [[ "$first" == 0 ]]; then
   [[ "$MODE" == success && $(wc -l < "$tmp/apply") -eq 1 ]]
   grep -Fxq "KARRYAM_ADMIN_IMAGE=$PA_KA_IMAGE" "$tmp/images.env"
   grep -Fxq 'CFMEET_ADMIN_IMAGE=cf' "$tmp/images.env"
+  auto_deploy_karryam
+  [[ $(wc -l < "$tmp/apply") -eq 1 ]]
 elif [[ "$MODE" == interrupt ]]; then
+  [[ "$first" == 23 ]]
   [[ -f "$tmp/karryam-pending/previous.env" && $(wc -l < "$tmp/apply") -eq 1 ]]
-  recover_karryam
+  set +e
+  ( set -e; auto_deploy_karryam )
+  second=$?
+  set -e
+  [[ "$second" == 1 ]]
   [[ ! -e "$tmp/karryam-pending" && $(wc -l < "$tmp/apply") -eq 2 ]]
   grep -Fxq 'KARRYAM_ADMIN_IMAGE=karryam-admin@old' "$tmp/images.env"
+  MODE=success auto_deploy_karryam
+  [[ $(wc -l < "$tmp/apply") -eq 3 ]]
+  grep -Fxq "KARRYAM_ADMIN_IMAGE=$PA_KA_IMAGE" "$tmp/images.env"
 else
   [[ "$MODE" == rollback && $(wc -l < "$tmp/apply") -eq 2 ]]
   grep -Fxq 'KARRYAM_ADMIN_IMAGE=karryam-admin@old' "$tmp/images.env"
@@ -163,7 +177,7 @@ fi
 `;
   for(const mode of ["success","rollback","interrupt"]) {
     const result=execFileSync("bash",["-s"],{input:operation+"\n"+fixture,encoding:"utf8",env:{...process.env,MODE:mode}});
-    assert.match(result,mode==="success"?/PA_KARRYAM_DEPLOYMENT/:mode==="rollback"?/prior image was restored/:/PA_KARRYAM_ROLLED_BACK/);
+    assert.match(result,mode==="success"?/"already_applied":true/:mode==="rollback"?/prior image was restored/:/recovered an interrupted Karryam rollout/);
   }
 });
 

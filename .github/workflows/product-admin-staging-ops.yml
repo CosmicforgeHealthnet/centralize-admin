@@ -158,19 +158,27 @@ jobs:
             else op=deploy; auto=true; fi
             # Evidence changes need the existing unprivileged staging account.
             # Keep mixed changes on their normal release path.
-            if ! grep -Ev '^([.]github/workflows/product-admin-staging-ops[.]yml|infrastructure/scripts/tests/product-admin-staging-connection[.]test[.]mjs|docs/product-admin/karryam-[^/]+[.]md)$' <<< "$files" >/dev/null; then
+            if ! grep -Ev '^(docs/|[.]github/workflows/product-admin-staging-ops[.]yml$|infrastructure/scripts/tests/)' <<< "$files" >/dev/null; then
               op=connection-check; auto=false
             elif grep -Fxq infrastructure/product-admin/staging/audit-karryam-runtime.py <<< "$files" &&
                ! grep -Ev '^(infrastructure/product-admin/staging/(audit-karryam-runtime[.]py|bridge-credentials/.*)|docs/product-admin/cfmeet-admin-go-live[.]md|[.]github/workflows/product-admin-(staging-ops|platform-ci|infrastructure-ci)[.]yml|infrastructure/scripts/tests/product-admin-staging-connection[.]test[.]mjs)$' <<< "$files" >/dev/null; then
               op=karryam-audit; auto=false
             fi
-            if [[ "$op" == deploy ]] && grep -q '^services/karryam-admin/' <<< "$files" &&
-               ! grep -Ev '^(services/karryam-admin/|docs/product-admin/karryam-[^/]+[.]md$)' <<< "$files" >/dev/null; then
-              release_scope=karryam
-            elif grep -Eq '^infrastructure/product-admin/release/pa-staging-(capability[.]py|ops[.]sh)$' <<< "$files" &&
-               ! grep -Ev '^([.]github/workflows/product-admin-staging-ops[.]yml|infrastructure/product-admin/release/pa-staging-(capability[.]py|ops[.]sh)|infrastructure/product-admin/staging/audit-karryam-runtime[.]py|infrastructure/scripts/tests/product-admin-staging-(connection|capability)[.]test[.]mjs|docs/product-admin/karryam-[^/]+[.]md)$' <<< "$files" >/dev/null; then
-              # Root capability code must be installed out of band after review.
+            if grep -Eq '^infrastructure/product-admin/(release/|firewall/|nginx/|staging/(network-policy[.]json|docker-compose[.]yml)$)' <<< "$files"; then
+              # Do not let a bundled or out-of-order merge fall through to a
+              # shared deployment. Root installation stays out of band.
+              before_plan="$(git show "$BEFORE:.github/workflows/product-admin-staging-ops.yml")"
+              grep -Fq 'options: [connection-check, karryam-audit,' <<< "$before_plan" ||
+                { echo "::error::Land the dedicated Karryam evidence workflow before changing the privileged bundle."; exit 1; }
+              if grep -Ev '^(docs/|infrastructure/scripts/tests/|[.]github/workflows/product-admin-(staging-ops|infrastructure-ci)[.]yml$|infrastructure/product-admin/(release/|firewall/|nginx/|staging/(audit-karryam-runtime[.]py|network-policy[.]json|docker-compose[.]yml)$))' <<< "$files" >/dev/null; then
+                echo "::error::Split the privileged bundle update from application changes."; exit 1
+              fi
               op=connection-check; auto=false
+            elif grep -q '^services/karryam-admin/' <<< "$files"; then
+              if grep -Ev '^(services/karryam-admin/|docs/|infrastructure/scripts/tests/)' <<< "$files" >/dev/null; then
+                echo "::error::Split Karryam application changes from shared deployment changes."; exit 1
+              fi
+              release_scope=karryam
             fi
           else op="$OP"; sha="${INPUT_SHA:-$GITHUB_SHA}"; auto=false; fi
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::release_sha must be a full 40-character commit SHA"; exit 1; }
