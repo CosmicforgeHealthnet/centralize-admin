@@ -1091,9 +1091,94 @@ attach_gateway() {
   echo "PRODUCT_INTEGRATION_CORE_SOCKET_PATH=/run/cosmicforge/pic/product-integration-core.sock and PRODUCT_INTEGRATION_ENABLED in the API env file stay operator decisions."
 }
 
+auto_deploy_karryam() {
+  require_root
+  [[ "$PA_REHEARSAL" == 0 ]] || die "the Karryam rollout requires the installed staging capability"
+  local ka="${PA_KA_IMAGE:-}" sha="${PA_RELEASE_SHA:-}" images="$RELEASE_DIR/images.env"
+  local pic previous candidate="$RUN_DIR/karryam-images.env" cfg backup_dir contract
+  valid_ref "$ka" && [[ "$ka" == "${REGISTRY_PREFIX}karryam-admin@"* && "$sha" =~ ^[a-f0-9]{40}$ && -z "${PA_CM_IMAGE:-}" ]] ||
+    die "an exact staging Karryam digest and release SHA are required"
+  [[ -f "$images" && ! -L "$images" ]] || die "the existing shared release must be recorded"
+  pic="$(sed -n 's/^PIC_IMAGE=//p' "$images")"
+  previous="$(sed -n 's/^KARRYAM_ADMIN_IMAGE=//p' "$images")"
+  valid_ref "$pic" && valid_ref "$previous" && [[ "$pic" == "${REGISTRY_PREFIX}product-integration-core@"* && "$previous" == "${REGISTRY_PREFIX}karryam-admin@"* ]] ||
+    die "existing release image records are invalid"
+  cm_bridge_env
+  if ! cm_in "$images" && { running "$CTR_CM" || running "$CTR_CW" || running "$CTR_CDB"; }; then
+    die "the matching current CF Meet release record is required"
+  fi
+  backup_dir="$(latest_backup_directory)"
+  verified_backup_age_ok "$backup_dir" && [[ -s "$backup_dir/db-b-karryam_admin.dump" ]] ||
+    die "a verified Karryam database backup from the last 24 hours is required"
+  local app=(karryam-admin) neighbors=("$CTR_PIC" "$CTR_KDB" "$PA_API_CONTAINER" "$PA_HQ_DB_CONTAINER")
+  local c before after
+  if release_cm_on; then neighbors+=("$CTR_CM" "$CTR_CDB" "$PA_CM_RELAY_CONTAINER"); fi
+  running "$CTR_CW" && neighbors+=("$CTR_CW")
+  if enabled_in "$PA_CONFIG_ROOT/karryam-admin.env" KARRYAM_BRIDGE_FEED_ENABLED; then
+    running "$CTR_KW" || die "the existing Karryam worker must be running for a code-only rollout"
+    app+=(karryam-admin-worker)
+  elif running "$CTR_KW"; then
+    die "the current worker state differs from configured enablement"
+  fi
+  before="$(docker inspect -f '{{.Name}} {{.Id}} {{.State.Running}} {{.State.StartedAt}} {{.RestartCount}}' "${neighbors[@]}")"
+  grep -q ' false ' <<< "$before" && die "a dependency is stopped before the Karryam rollout"
+  FAILED=0
+  verify_deploy "$pic" "$previous"
+  (( FAILED == 0 )) || die "the installed release failed baseline verification"
+  local auth
+  auth="$(mktemp -d)"
+  local pulled=0
+  if DOCKER_CONFIG="$auth" bash -c 'printf "%s" "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin >/dev/null && docker pull -q "$1" >/dev/null' _ "$ka"; then pulled=1; fi
+  rm -rf "$auth"
+  unset GHCR_TOKEN
+  (( pulled )) || die "could not pull the certified Karryam image"
+  [[ "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$ka")" == "$sha" ]] ||
+    die "the Karryam digest does not match the reviewed release commit"
+  contract="$(docker image inspect -f '{{index .Config.Labels "com.cosmicforge.bridge-contract"}}' "$ka")"
+  [[ "$contract" =~ ^[a-f0-9]{40}$ && -n "$PA_BRIDGE_CONTAINER" &&
+     "$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$(docker inspect -f '{{.Image}}' "$PA_BRIDGE_CONTAINER")")" == "$contract" ]] ||
+    die "the Karryam image is not pinned to the running Backoffice Bridge revision"
+  cfg="$(config_check "$ka" "$PA_CONFIG_ROOT/karryam-admin.env" "$PA_CONFIG_ROOT/secrets/karryam-admin" /run/secrets/karryam-admin KARRYAM_ADMIN_ENABLED KARRYAM_ADMIN_EXPECT_ENVIRONMENT KARRYAM_ADMIN_ENVIRONMENT)"
+  [[ "$cfg" == *'"event":"config_valid"'* ]] || die "Karryam configuration check failed ($(reason_of "$cfg"))"
+  install -d -m 0700 "$RUN_DIR" || die "the Karryam release directory could not be prepared"
+  sed -E '/^KARRYAM_ADMIN_IMAGE=|^PA_KARRYAM_RELEASE_SHA=/d' "$images" > "$candidate"
+  printf 'KARRYAM_ADMIN_IMAGE=%s\nPA_KARRYAM_RELEASE_SHA=%s\n' "$ka" "$sha" >> "$candidate"
+  # This is intentionally a code-only release. Pending DB changes require
+  # a separately approved migration and rollback plan.
+  CANDIDATE_IMAGES_FILE="$candidate" AUTO_STRICT=1 AUTO_POST_MIGRATION=1 migrate_service preview karryam
+  (( FAILED == 0 )) || die "the Karryam DB is incompatible or has pending migrations"
+  # Validate the resolved policy before touching either app container.
+  local req=()
+  cm_in "$candidate" && req=(--require-product cfmeet)
+  compose_with "$candidate" config --format json > "$RUN_DIR/resolved.json"
+  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 0:0 \
+    -v "$BUNDLE:/bundle:ro" -v "$RUN_DIR:/out" --entrypoint node "$ka" \
+    "/bundle/$INFRA_CHECK" --compose-json /out/resolved.json --require-digests "${req[@]}" --report /out/network-policy-report.json ||
+    die "the resolved model violates staging network or container policy"
+  # Apply and roll back using only these names. In particular there is no
+  # dependency startup, orphan removal, database recreation, or shared deploy.
+  if compose_with "$candidate" up -d --no-deps --no-build --pull never "${app[@]}"; then
+    CANDIDATE_IMAGES_FILE="$candidate" verify_deploy "$pic" "$ka" || FAILED=1
+    if (( ${#app[@]} == 2 )); then
+      [[ "$(docker inspect -f '{{.Image}}' "$CTR_KW")" == "$(docker image inspect -f '{{.Id}}' "$ka")" ]] || FAILED=1
+    fi
+  else
+    FAILED=1
+  fi
+  after="$(docker inspect -f '{{.Name}} {{.Id}} {{.State.Running}} {{.State.StartedAt}} {{.RestartCount}}' "${neighbors[@]}" || true)"
+  if (( FAILED )) || [[ "$before" != "$after" ]] || ! install -m 0600 "$candidate" "$images.new" || ! mv -f "$images.new" "$images"; then
+    compose_with "$images" up -d --no-deps --no-build --pull never "${app[@]}" || die "Karryam rollback failed; preserve evidence and escalate"
+    FAILED=0
+    verify_deploy "$pic" "$previous"
+    (( FAILED == 0 )) || die "Karryam rollback did not pass health verification"
+    die "Karryam deployment failed and the prior image was restored"
+  fi
+  printf 'PA_KARRYAM_DEPLOYMENT {"environment":"staging","sha":"%s","karryam":"%s","unchanged_dependencies":true}\n' "$sha" "$ka"
+}
+
 status() {
   echo "== containers"; docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Names}} {{.Status}} {{.Image}}' || true
-  echo "== release"; [[ -f "$RELEASE_DIR/images.env" ]] && grep -E '^(PIC_IMAGE|KARRYAM_ADMIN_IMAGE|CFMEET_ADMIN_IMAGE|PA_RELEASE_SHA)=' "$RELEASE_DIR/images.env" || echo "nothing deployed"
+  echo "== release"; [[ -f "$RELEASE_DIR/images.env" ]] && grep -E '^(PIC_IMAGE|KARRYAM_ADMIN_IMAGE|CFMEET_ADMIN_IMAGE|PA_RELEASE_SHA|PA_KARRYAM_RELEASE_SHA)=' "$RELEASE_DIR/images.env" || echo "nothing deployed"
   echo "== health"; echo "PIC live $(sock_status "$PIC_SOCK" /health/live) ready $(sock_status "$PIC_SOCK" /health/ready); Karryam Admin live $(sock_status "$KA_SOCK" /health/live) ready $(sock_status "$KA_SOCK" /health/ready)"
   echo "== sync"; [[ -S "$KA_SOCK" ]] && curl -s --max-time 5 --unix-socket "$KA_SOCK" http://local/sync/status | head -c 4000; echo
   if release_cm_on; then
@@ -1297,6 +1382,7 @@ case "$OP" in
   migrate-apply) migrate_apply ;;
   deploy) deploy; network_probe ;;
   auto-deploy) auto_deploy ;;
+  auto-deploy-karryam) auto_deploy_karryam ;;
   rollback) rollback ;;
   disable) disable ;;
   attach-gateway) attach_gateway ;;

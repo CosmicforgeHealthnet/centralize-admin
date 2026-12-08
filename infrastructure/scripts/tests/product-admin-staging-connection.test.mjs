@@ -81,11 +81,13 @@ test("the staging plan distinguishes evidence-only, shared and unknown changes",
   const output=path.join(dir,"output");
   fs.writeFileSync(output,"");
   t.after(()=>{ fs.unlinkSync(output); fs.rmdirSync(dir); });
-  for (const [changed, expected] of [
+  for (const [changed, expected, scope="shared"] of [
     [audit, "karryam-audit"],
     [workflow, "connection-check"],
     [[audit,credential,workflow].join("\n"), "karryam-audit"],
     [[audit,"services/karryam-admin/src/server/index.js"].join("\n"), "deploy"],
+    ["services/karryam-admin/src/server/index.js", "deploy", "karryam"],
+    [[workflow,"infrastructure/product-admin/release/pa-staging-capability.py"].join("\n"), "connection-check"],
     ["", null],
   ]) {
     fs.writeFileSync(output,"");
@@ -99,7 +101,8 @@ test("the staging plan distinguishes evidence-only, shared and unknown changes",
       assert.equal(result.status,0,result.stderr);
       const state=fs.readFileSync(output,"utf8");
       assert.ok(state.includes("operation="+expected+"\n"),state);
-      assert.ok(state.includes("cfmeet="+String(expected==="deploy")+"\n"),state);
+      assert.ok(state.includes("cfmeet="+String(expected==="deploy" && scope==="shared")+"\n"),state);
+      assert.ok(state.includes("release_scope="+scope+"\n"),state);
     }
   }
 });

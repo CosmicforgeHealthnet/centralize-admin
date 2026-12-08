@@ -38,10 +38,12 @@ def validate(data):
     if data == {"op": "probe"}:
         return {}
     required = {"op", "sha", "pic", "karryam", "cfmeet", "run", "user", "token"}
-    if set(data) != required or data["op"] != "deploy":
+    if set(data) != required or data["op"] not in ("deploy", "deploy-karryam"):
         raise ValueError("unsupported operation or fields")
     if any(not isinstance(v, str) for v in data.values()):
         raise ValueError("all fields must be strings")
+    if data["op"] == "deploy-karryam" and data["cfmeet"]:
+        raise ValueError("a Karryam release cannot include CF Meet")
     def match(key, pattern):
         if not re.fullmatch(pattern, data[key]):
             raise ValueError("invalid " + key)
@@ -110,7 +112,7 @@ def artifact_bytes(artifact_id, token):
         raise ValueError("oversized image evidence")
     return raw
 
-def artifact_digests(raw, sha):
+def artifact_digests(raw, sha, release_scope="shared"):
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         def item(name):
             matches=[x for x in archive.infolist() if x.filename==name]
@@ -120,6 +122,8 @@ def artifact_digests(raw, sha):
         report=json.loads(item("product-admin-image-digests.json"))
         if report.get("environment")!="staging" or report.get("source_sha")!=sha:
             raise ValueError("artifact revision does not match")
+        if report.get("release_scope", "shared") != release_scope:
+            raise ValueError("artifact release scope does not match")
         result={}
         for line in item("digests.txt").decode("utf-8").splitlines():
             name, digest=line.split()
@@ -153,7 +157,8 @@ def certify(data):
     arts=[x for x in arts if x.get("name")=="product-admin-image-digests" and not x.get("expired")]
     if len(arts)!=1:
         raise ValueError("missing or ambiguous certified image artifact")
-    got=artifact_digests(artifact_bytes(arts[0]["id"],token),sha)
+    scope="karryam" if data["op"]=="deploy-karryam" else "shared"
+    got=artifact_digests(artifact_bytes(arts[0]["id"],token),sha,scope)
     expected={"product-integration-core":data["pic"],"karryam-admin":data["karryam"]}
     if data["cfmeet"]:
         expected["cfmeet-admin"]=data["cfmeet"]
@@ -182,7 +187,7 @@ def main():
         if len(raw) > 16384:
             raise ValueError("request too large")
         data = json.loads(raw)
-        if isinstance(data, dict) and data.get("op") == "deploy":
+        if isinstance(data, dict) and data.get("op") in ("deploy", "deploy-karryam"):
             print("CERTIFY: typed deployment request", file=sys.stderr, flush=True)
         env = validate(data)
         if data["op"] == "probe":
@@ -193,7 +198,8 @@ def main():
         # No caller-provided PATH, Docker context, PA_* overrides, shell or command.
         os.umask(0o077)
         os.chdir("/")
-        os.execve("/bin/bash", ["bash", str(SCRIPT), "auto-deploy"], {
+        operation = "auto-deploy-karryam" if data["op"] == "deploy-karryam" else "auto-deploy"
+        os.execve("/bin/bash", ["bash", str(SCRIPT), operation], {
             "PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/root",
             "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", **env
         })
