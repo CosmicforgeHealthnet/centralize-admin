@@ -605,10 +605,9 @@ class Lifecycle(unittest.TestCase):
         self.assertIn("CFMEET_BRIDGE_ROLLBACK_VERIFY_FAILED", [a["code"] for a in w.status()["alerts"]])
         w.cf.respond()
         w.run()
-        self.assertIn("CFMEET_BRIDGE_ROLLBACK_VERIFY_FAILED", [a["code"] for a in w.status()["alerts"]])
-        self.assertEqual(w.agent().cmd_probe(), 0)
-        w.run()
+        self.assertNotIn("runtime_swap", w.state())
         self.assertNotIn("CFMEET_BRIDGE_ROLLBACK_VERIFY_FAILED", [a["code"] for a in w.status()["alerts"]])
+        self.assertEqual(w.agent().cmd_probe(), 0)
 
     def test_invalid_issued_certificate_is_aborted_without_any_swap(self):
         w = self.w
@@ -879,10 +878,25 @@ class Lifecycle(unittest.TestCase):
         w.run()
         rejected = sorted(os.listdir(os.path.join(w.paths.inbox, "rejected")))
         self.assertEqual(len(rejected), 3)
+        probes = w.hooks.probes
         w.cf.write("verify.request", mid)
         w.run()
         w.cf.respond()
-        self.assertEqual(w.sent(), ["verify.ok"], "a duplicate (id, type) is not answered twice")
+        self.assertEqual(w.sent(), ["verify.ok", "verify.ok"], "a retry gets the original answer")
+        self.assertEqual(w.hooks.probes, probes, "a retry does not repeat the signed probe")
+
+    def test_interrupted_swap_is_restored_before_processing(self):
+        w = self.w
+        agent = w.agent()
+        agent.load_state()
+        before = rd(w.paths.env_file)
+        A.Swap(agent).write(w.paths.env_file, before + b"\nCFMEET_BRIDGE_ENABLED=false\n", (0, 0, 0o600))
+        self.assertNotEqual(rd(w.paths.env_file), before)
+        self.assertTrue(w.state()["runtime_swap"])
+        w.run()
+        self.assertEqual(rd(w.paths.env_file), before)
+        self.assertNotIn("runtime_swap", w.state())
+        self.assertGreater(w.hooks.recreates, 0)
 
     def test_dry_run_writes_nothing(self):
         w = self.w
@@ -941,6 +955,7 @@ class Lifecycle(unittest.TestCase):
     def test_default_owner_for_new_secret_files_is_root_10003_0440(self):
         w = self.w
         a = w.agent()
+        a.load_state()
         target = os.path.join(w.paths.secrets_dir, "new-file")
         A.Swap(a).write(target, b"x", (0, A.SECRET_GID, 0o440))
         call = [c for c in w.hooks.owner_calls if c[0].startswith(".new-file.")][-1]

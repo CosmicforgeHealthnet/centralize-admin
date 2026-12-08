@@ -19,12 +19,15 @@ test("reuses the existing staging environment and SSH credentials",()=>{
 test("pins the same client and server SSH fingerprints",()=>{
   for(const fp of ["SHA256:LSVBOgX3GxSbGvrqRUwA/BYxw2zVxdvQUQLnV6ALW+4","SHA256:sHGYhFq6RrV3KXESJX+/+89tEWQaGiSVsdkIXiFR9JQ"]) {assert.ok(p.includes(fp)); assert.ok(original.includes(fp));}
 });
-test("automatic staging deploy is default; explicit connection-check stays read-only",()=>{
+test("automatic staging deploy is default; credential-agent-only changes use a read-only connection check",()=>{
   assert.ok(p.includes("github.event_name == 'push' && github.ref == 'refs/heads/staging'"));
   assert.ok(p.includes('if [[ "$EVENT" == push ]]; then'));
-  assert.match(p, /if \[\[ "\$AUTO_DEPLOY" == false \]\]; then op=connection-check; auto=false\s+else op=deploy; auto=true; fi/);
+  assert.match(p, /if \[\[ "\$AUTO_DEPLOY" == false \|\| "\$credentials_only" == true \]\]; then op=connection-check; auto=false\s+else op=deploy; auto=true; fi/);
   assert.ok(p.includes('[[ "$AUTO_CFMEET" != false ]] && cfmeet=true'));
   assert.ok(p.includes("sudo -n /usr/local/sbin/cf-product-admin-staging"));
+  assert.ok(p.includes('git merge-base --is-ancestor "$BEFORE" "$sha"'));
+  assert.ok(p.includes('diff --no-renames --name-only'));
+  assert.match(p, /\*\) credentials_only=false; break/);
   assert.ok(p.includes("PA_AUTO_DEPLOYMENT"));
   assert.ok(!p.includes('d="/root/.cf-product-admin-staging/$BUNDLE"'));
   assert.ok(!p.includes("  workflow_run:"));
