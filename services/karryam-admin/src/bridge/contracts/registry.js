@@ -169,11 +169,15 @@ function ownerDictionary(capabilityId) {
   return OWNER_DICTIONARIES.get(capabilityId) || null;
 }
 
-// Sorted action names of an owner submit that need an independent approval.
+// Existing HQ governance stays in force when the source accepts optional approval.
+const HQ_OWNER_ACTION_APPROVALS = require("./hq-owner-action-approvals.v1.json");
+
+// Sorted owner actions requiring an approval at HQ or at the source.
 function approvalActions(capabilityId) {
   const d = ownerDictionary(capabilityId);
   if (!d) return null;
-  return Object.keys(d.actions).filter((a) => d.actions[a].requires_approval === true).sort();
+  const hqActions = HQ_OWNER_ACTION_APPROVALS[capabilityId] || [];
+  return Object.keys(d.actions).filter((a) => d.actions[a].requires_approval === true || hqActions.includes(a)).sort();
 }
 
 function summary() {

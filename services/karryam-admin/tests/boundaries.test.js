@@ -159,3 +159,23 @@ test("owner-command dictionary reader: exact RequiresApproval literals, every su
   assert.equal(pinned.approval_field, "params.body.action");
   assert.deepEqual(R.approvalActions("verification.command.submit").filter((a) => ["APPROVE", "REJECT", "REQUEST_MORE_INFO", "SUSPEND"].includes(a)), ["APPROVE", "SUSPEND"]);
 });
+
+test("the refreshed source pin preserves existing HQ approval requirements", () => {
+  const R = require("../src/bridge/contracts/registry");
+  const policy = require("../src/bridge/contracts/hq-owner-action-approvals.v1.json");
+  const { commandNeedsApproval } = require("../src/modules/catalog");
+  assert.equal(Object.values(policy).flat().length, 77);
+  for (const [id, actions] of Object.entries(policy)) {
+    const capability = R.requireCapability(id);
+    const dictionary = R.ownerDictionary(id);
+    for (const action of actions) {
+      assert.ok(Object.hasOwn(dictionary.actions, action), id + ":" + action);
+      assert.equal(commandNeedsApproval(capability, { action }), true);
+    }
+    assert.equal(commandNeedsApproval(capability, { action: "UNKNOWN_ACTION" }), true);
+  }
+  const cap = R.requireCapability("verification.command.submit");
+  assert.equal(R.ownerDictionary(cap.id).actions.APPROVE.requires_approval, false);
+  assert.equal(commandNeedsApproval(cap, { action: "APPROVE" }), true);
+  assert.equal(commandNeedsApproval(cap, { action: "REQUEST_MORE_INFO" }), false);
+});

@@ -3,8 +3,8 @@
  "contract_version": "1.0.0",
  "bridge_base_path": "/internal/karryam-admin/v1",
  "source_artifacts": {
-  "openapi_sha256": "b6305d4c1e21de33f4a6f6865aaf8a134c2b3e914d8162bd259832b233d83c3f",
-  "capability_matrix_sha256": "51b1613f018c2c77bf9257d1eb2a573a8f5ffea24d5cd7eeefc71d4ac6675fbd"
+  "openapi_sha256": "6ea99ed37bef2148a6e66048ed7a324e49befa85a893effc1427a0b31373ef4e",
+  "capability_matrix_sha256": "fc8cef65a5dd774034686938975a06075133bdb5924e6dfba2f4ed8d142344f3"
  },
  "totals": {
   "capabilities": 545,
@@ -5304,7 +5304,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5352,7 +5352,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5406,7 +5406,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5467,7 +5467,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5528,7 +5528,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5589,7 +5589,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5650,7 +5650,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5711,7 +5711,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5763,7 +5763,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5815,7 +5815,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5857,7 +5857,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5899,7 +5899,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -5953,7 +5953,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6001,7 +6001,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6061,7 +6061,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6121,7 +6121,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6163,7 +6163,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6205,7 +6205,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6247,7 +6247,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6295,7 +6295,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6343,7 +6343,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6391,7 +6391,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6439,7 +6439,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6487,7 +6487,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6529,7 +6529,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6577,7 +6577,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6631,13 +6631,14 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
     "TestPricingBridgeRequiresConsumesAndForwardsHQApproval",
     "TestGeographyChangeLifecycleThroughHQ",
-    "TestHQApprovedPolicyLifecycleKeepsFourEyesWithoutOperatorRegister"
+    "TestHQApprovedPolicyLifecycleKeepsFourEyesWithoutOperatorRegister",
+    "TestHQStaffRunPolicyLifecycleWithoutHQApproval"
    ]
   },
   {
@@ -6693,13 +6694,14 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
     "TestPricingBridgeRequiresConsumesAndForwardsHQApproval",
     "TestGeographyChangeLifecycleThroughHQ",
-    "TestHQApprovedPolicyLifecycleKeepsFourEyesWithoutOperatorRegister"
+    "TestHQApprovedPolicyLifecycleKeepsFourEyesWithoutOperatorRegister",
+    "TestHQStaffRunPolicyLifecycleWithoutHQApproval"
    ]
   },
   {
@@ -6755,13 +6757,14 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
     "TestPricingBridgeRequiresConsumesAndForwardsHQApproval",
     "TestGeographyChangeLifecycleThroughHQ",
-    "TestHQApprovedPolicyLifecycleKeepsFourEyesWithoutOperatorRegister"
+    "TestHQApprovedPolicyLifecycleKeepsFourEyesWithoutOperatorRegister",
+    "TestHQStaffRunPolicyLifecycleWithoutHQApproval"
    ]
   },
   {
@@ -6817,13 +6820,14 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
     "TestPricingBridgeRequiresConsumesAndForwardsHQApproval",
     "TestGeographyChangeLifecycleThroughHQ",
-    "TestHQApprovedPolicyLifecycleKeepsFourEyesWithoutOperatorRegister"
+    "TestHQApprovedPolicyLifecycleKeepsFourEyesWithoutOperatorRegister",
+    "TestHQStaffRunPolicyLifecycleWithoutHQApproval"
    ]
   },
   {
@@ -6879,13 +6883,14 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Centralized Admin (HQ) approval required (hq_approval on the staff assertion, approval_id in the body), consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "No second HQ approval required (owner decision 2026-12-05): the HQ staff member with the permission runs the write; an HQ approval, when carried (hq_approval on the staff assertion, approval_id in the body), is consumed once by the Bridge and forwarded to Pricing, whose four-eyes rule records the HQ approver; Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; ADMIN_PRICING_WRITES_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
     "TestPricingBridgeRequiresConsumesAndForwardsHQApproval",
     "TestGeographyChangeLifecycleThroughHQ",
-    "TestHQApprovedPolicyLifecycleKeepsFourEyesWithoutOperatorRegister"
+    "TestHQApprovedPolicyLifecycleKeepsFourEyesWithoutOperatorRegister",
+    "TestHQStaffRunPolicyLifecycleWithoutHQApproval"
    ]
   },
   {
@@ -6922,7 +6927,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -6970,7 +6975,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -7012,7 +7017,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff and signed Pricing-owner policy",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Pricing-owned four-eyes approval is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
+   "approval": "Pricing-owned four-eyes approval (the submitter cannot approve) is mandatory for activation; signed owner policy and Bridge authorization remain independent gates",
    "feature_flag": "ADMIN_PRICING_READ_ENABLED",
    "blocker": "Disabled by default; no production policy values, grants, thresholds or activation authority are installed.",
    "source_tests": [
@@ -7375,7 +7380,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff; signed policy rule naming owner and karryam.campaign-intent.v1",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Two-person HQ approval bound to the exact intent digest (campaign submit, export create); approver must differ from requester.",
+   "approval": "No second HQ approval required (owner decision 2026-12-05); an HQ approval, when carried, is bound to the exact intent digest (campaign submit, export create), consumed once, and its approver must differ from the requester.",
    "feature_flag": "ADMIN_HQ_CAMPAIGNS_ENABLED; ADMIN_HQ_CAMPAIGN_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED; NOTIFICATION_CAMPAIGNS_ENABLED",
    "blocker": "Default disabled. Requires NOTIFICATION_CAMPAIGNS_ENABLED, a dedicated campaign credential and customer-service marketing consent records; delivered/viewed/converted/billed are reported only with provider receipts (currently UNAVAILABLE).",
    "source_tests": [
@@ -7710,7 +7715,7 @@
    "scope": "karryam + exact market + zone + organization + tenant; delegated staff; signed policy rule naming owner and karryam.controlled-export.v1",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Two-person HQ approval bound to the exact intent digest (campaign submit, export create); approver must differ from requester.",
+   "approval": "No second HQ approval required (owner decision 2026-12-05); an HQ approval, when carried, is bound to the exact intent digest (campaign submit, export create), consumed once, and its approver must differ from the requester.",
    "feature_flag": "ADMIN_HQ_EXPORTS_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled. Bridge-local orchestration/projection metadata; owners remain authoritative.",
    "source_tests": [
@@ -25733,7 +25738,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VENDOR_COMMAND_WRITES_ENABLED; ADMIN_VENDOR_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -25783,7 +25788,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VENDOR_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -25838,7 +25843,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VENDOR_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -25884,7 +25889,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VENDOR_COMMAND_WRITES_ENABLED; ADMIN_VENDOR_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -25934,7 +25939,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VENDOR_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -25986,7 +25991,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VENDOR_COMMAND_WRITES_ENABLED; ADMIN_VENDOR_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed vendor.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26032,7 +26037,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_WRITES_ENABLED; ADMIN_CUSTOMER_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26082,7 +26087,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26137,7 +26142,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26183,7 +26188,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_WRITES_ENABLED; ADMIN_CUSTOMER_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26233,7 +26238,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26285,7 +26290,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_CUSTOMER_COMMAND_WRITES_ENABLED; ADMIN_CUSTOMER_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed customer.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26331,7 +26336,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_TAXI_COMMAND_WRITES_ENABLED; ADMIN_TAXI_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26381,7 +26386,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_TAXI_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26436,7 +26441,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_TAXI_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26482,7 +26487,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_TAXI_COMMAND_WRITES_ENABLED; ADMIN_TAXI_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26532,7 +26537,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_TAXI_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26584,7 +26589,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_TAXI_COMMAND_WRITES_ENABLED; ADMIN_TAXI_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed taxi.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26630,7 +26635,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_DISPATCH_COMMAND_WRITES_ENABLED; ADMIN_DISPATCH_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26680,7 +26685,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_DISPATCH_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26735,7 +26740,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_DISPATCH_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26781,7 +26786,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_DISPATCH_COMMAND_WRITES_ENABLED; ADMIN_DISPATCH_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26831,7 +26836,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_DISPATCH_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26883,7 +26888,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_DISPATCH_COMMAND_WRITES_ENABLED; ADMIN_DISPATCH_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed dispatch.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26929,7 +26934,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_HAULING_COMMAND_WRITES_ENABLED; ADMIN_HAULING_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -26979,7 +26984,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_HAULING_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27034,7 +27039,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_HAULING_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27080,7 +27085,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_HAULING_COMMAND_WRITES_ENABLED; ADMIN_HAULING_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27130,7 +27135,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_HAULING_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27182,7 +27187,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_HAULING_COMMAND_WRITES_ENABLED; ADMIN_HAULING_RECOVERY_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed hauling.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27228,7 +27233,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_WRITES_ENABLED; ADMIN_FLEET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27278,7 +27283,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27333,7 +27338,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27379,7 +27384,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_WRITES_ENABLED; ADMIN_FLEET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27429,7 +27434,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27481,7 +27486,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_FLEET_PARTNER_COMMAND_WRITES_ENABLED; ADMIN_FLEET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed fleet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27527,7 +27532,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_WRITES_ENABLED; ADMIN_WALLET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27577,7 +27582,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27632,7 +27637,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27678,7 +27683,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_WRITES_ENABLED; ADMIN_WALLET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27728,7 +27733,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27780,7 +27785,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PAYMENT_WALLET_COMMAND_WRITES_ENABLED; ADMIN_WALLET_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed wallet.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27826,7 +27831,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_REFERRAL_COMMAND_WRITES_ENABLED; ADMIN_REFERRAL_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27876,7 +27881,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_REFERRAL_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27931,7 +27936,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_REFERRAL_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -27977,7 +27982,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_REFERRAL_COMMAND_WRITES_ENABLED; ADMIN_REFERRAL_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28027,7 +28032,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_REFERRAL_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28079,7 +28084,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_REFERRAL_COMMAND_WRITES_ENABLED; ADMIN_REFERRAL_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed referral.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28125,7 +28130,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_WRITES_ENABLED; ADMIN_SUPPORT_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28175,7 +28180,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28230,7 +28235,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28276,7 +28281,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_WRITES_ENABLED; ADMIN_SUPPORT_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28326,7 +28331,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28378,7 +28383,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_SUPPORT_DISPUTE_COMMAND_WRITES_ENABLED; ADMIN_SUPPORT_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed support.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28424,7 +28429,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_WRITES_ENABLED; ADMIN_VERIFICATION_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28474,7 +28479,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28529,7 +28534,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28575,7 +28580,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_WRITES_ENABLED; ADMIN_VERIFICATION_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28625,7 +28630,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28677,7 +28682,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_VERIFICATION_COMPLIANCE_COMMAND_WRITES_ENABLED; ADMIN_VERIFICATION_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed verification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28723,7 +28728,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PARTNER_COMMAND_WRITES_ENABLED; ADMIN_PARTNER_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed partner.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28773,7 +28778,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PARTNER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed partner.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28828,7 +28833,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PARTNER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed partner.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28874,7 +28879,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PARTNER_COMMAND_WRITES_ENABLED; ADMIN_PARTNER_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed partner.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28924,7 +28929,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PARTNER_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed partner.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -28976,7 +28981,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_PARTNER_COMMAND_WRITES_ENABLED; ADMIN_PARTNER_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed partner.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -29022,7 +29027,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": true,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_NOTIFICATION_COMMAND_WRITES_ENABLED; ADMIN_NOTIFICATION_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed notification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -29072,7 +29077,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_NOTIFICATION_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed notification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -29127,7 +29132,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_NOTIFICATION_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed notification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -29173,7 +29178,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": true,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_NOTIFICATION_COMMAND_WRITES_ENABLED; ADMIN_NOTIFICATION_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed notification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -29223,7 +29228,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_NOTIFICATION_COMMAND_READBACK_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed notification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
@@ -29275,7 +29280,7 @@
    "scope": "product,market,zone,organization,tenant,staff,purpose; subject bound by current signed owner context",
    "source_version_required": false,
    "idempotency_required": false,
-   "approval": "Owner-declared actions require a second, independently delegated staff approval bound to the exact intent digest; signed governance policy required; no production approval supplied.",
+   "approval": "No owner action requires a second approval (owner decision 2026-12-05): the HQ staff member with the Centralized Admin permission runs it directly; an HQ approval, when carried, is bound to the exact intent digest and consumed once; signed governance policy required.",
    "feature_flag": "ADMIN_NOTIFICATION_COMMAND_WRITES_ENABLED; ADMIN_NOTIFICATION_WRITES_ENABLED; ADMIN_REMOTE_WRITES_ENABLED",
    "blocker": "Default disabled / BLOCKED_POLICY. Closed notification.admin-command.v1 dictionary only: named owner transitions, never a generic state setter, trip/fare/custody/financial override.",
    "source_tests": [
