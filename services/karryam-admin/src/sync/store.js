@@ -201,7 +201,12 @@ function createPipelineStore(pool, { serviceInstanceId, productId = "karryam", n
       `SELECT (SELECT count(*) FROM karryam_admin.entity_version_gaps WHERE partition_key = $1 AND repaired_at IS NULL)::int AS gaps,
               (SELECT count(*) FROM karryam_admin.event_quarantine WHERE partition_key = $1 AND resolved_at IS NULL)::int AS quarantined`, [p.partition_key]);
     const observedAt = new Date(now()).toISOString();
-    const lag = p.head_sequence === null ? null : Math.max(0, Number(p.head_sequence) - Number(p.last_sequence));
+    const head = p.head_sequence === null ? null : Number(p.head_sequence);
+    const cursor = Number(p.last_sequence);
+    // Keep the last known head for diagnostics, while withholding live lag
+    // after a failed Bridge observation or an inconsistent head.
+    const lag = !p.last_error_code && p.hold_sequence === null && Number.isSafeInteger(head) &&
+      Number.isSafeInteger(cursor) && head >= cursor ? head - cursor : null;
     const values = { lag, gaps: r.gaps, quarantine: r.quarantined };
     const out = [];
     for (const m of def.metrics) {
@@ -331,7 +336,9 @@ function createPipelineStore(pool, { serviceInstanceId, productId = "karryam", n
   }
 
   async function setHead(key, workerId, token, head) {
-    await pool.query(`UPDATE karryam_admin.bridge_feed_partitions SET head_sequence = $4 WHERE partition_key = $1 AND lease_owner = $2 AND lease_token = $3`, [key, workerId, token, head]);
+    await pool.query(
+      `UPDATE karryam_admin.bridge_feed_partitions SET head_sequence = $4, last_error_code = hold_reason
+        WHERE partition_key = $1 AND lease_owner = $2 AND lease_token = $3 AND lease_expires_at >= now()`, [key, workerId, token, head]);
   }
 
   // ACK bookkeeping after the Bridge accepted the acknowledgement.
@@ -342,8 +349,11 @@ function createPipelineStore(pool, { serviceInstanceId, productId = "karryam", n
     return rowCount === 1;
   }
 
-  async function recordError(key, code) {
-    await pool.query(`UPDATE karryam_admin.bridge_feed_partitions SET last_error_code = $2 WHERE partition_key = $1`, [key, CODE.test(code) ? code : "FEED_ERROR"]);
+  async function recordError(key, workerId, token, code) {
+    await pool.query(
+      `UPDATE karryam_admin.bridge_feed_partitions SET last_error_code = COALESCE(hold_reason, $4)
+        WHERE partition_key = $1 AND lease_owner = $2 AND lease_token = $3 AND lease_expires_at >= now()`,
+      [key, workerId, token, CODE.test(code) ? code : "FEED_ERROR"]);
   }
 
   async function publishSyncHealth(key) {

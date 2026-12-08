@@ -106,7 +106,7 @@ function createBridgeConsumer({ feed, store, bridgeClient, workerId = "karryam-f
         } catch (err) {
           status = counts.applied ? "PARTIAL" : "FAILED";
           errorCode = "BRIDGE_" + (err.category || "UNAVAILABLE");
-          await store.recordError(key, errorCode);
+          await store.recordError(key, workerId, token, errorCode);
           break;
         }
         counts.pages += 1;
@@ -191,6 +191,7 @@ function createBridgeConsumer({ feed, store, bridgeClient, workerId = "karryam-f
       } catch (err) {
         status = "PARTIAL";
         errorCode = "PROJECTION_STATUS_" + (err.category || "UNAVAILABLE");
+        await store.recordError(key, workerId, token, errorCode);
       }
 
       // Rewind: sequences committed by the Bridge after we passed them.
