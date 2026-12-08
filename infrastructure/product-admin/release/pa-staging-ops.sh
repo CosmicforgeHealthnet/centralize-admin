@@ -433,6 +433,7 @@ recreate_cm_bridge_network() { # subnet
 # ---------------------------------------------------------------------------
 prepare_host() {
   require_root
+  [[ ! -e "$RELEASE_DIR/karryam-pending" ]] || die "recover the pending Karryam-only rollout before shared host preparation"
   # The CF Meet Bridge transport is validated before anything changes. same-host: the address is the
   # relay's .2 (default); tunnel: RFC 1918, outside every cf-staging subnet. These pinned values are
   # also what the preflight at the end checks.

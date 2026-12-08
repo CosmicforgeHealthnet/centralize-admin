@@ -72,7 +72,7 @@ print("PASS: credential, request and image evidence validation")
 });
 
 test("scoped Karryam deployment applies and rolls back only its app services", () => {
-  const ops=fs.readFileSync(fileURLToPath(new URL("../../product-admin/release/pa-staging-ops.sh", import.meta.url)), "utf8");
+  const ops=fs.readFileSync(fileURLToPath(new URL("../../product-admin/release/pa-staging-ops.sh", import.meta.url)), "utf8").replace(/\r\n/g, "\n");
   const body=ops.slice(ops.indexOf("recover_karryam() {"),ops.indexOf("\nstatus() {"));
   assert.match(body,/local app=\(karryam-admin\)/);
   assert.match(body,/app\+=\(karryam-admin-worker\)/);
@@ -82,6 +82,9 @@ test("scoped Karryam deployment applies and rolls back only its app services", (
   assert.doesNotMatch(body,/--remove-orphans|migrate_service apply|stop_cfmeet|restore_previous/);
   assert.match(body,/AUTO_POST_MIGRATION=1 migrate_service preview karryam/);
   assert.match(body,/\[\[ "\$before" != "\$after" \]\]/);
+  for (const operation of ["prepare_host","deploy","auto_deploy","migrate_apply","rollback","disable"]) {
+    assert.match(ops, new RegExp("^"+operation+'\\(\\) \\{\\n  require_root\\n  \\[\\[ ! -e "\\$RELEASE_DIR/karryam-pending"', "m"));
+  }
 });
 
 test("scoped Karryam deployment records good releases and rolls back only Karryam", () => {
