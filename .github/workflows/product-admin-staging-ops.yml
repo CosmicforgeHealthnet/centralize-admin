@@ -158,16 +158,17 @@ jobs:
             else op=deploy; auto=true; fi
             # Evidence changes need the existing unprivileged staging account.
             # Keep mixed changes on their normal release path.
-            if ! grep -Ev '^([.]github/workflows/product-admin-staging-ops[.]yml|infrastructure/scripts/tests/product-admin-staging-connection[.]test[.]mjs)$' <<< "$files" >/dev/null; then
+            if ! grep -Ev '^([.]github/workflows/product-admin-staging-ops[.]yml|infrastructure/scripts/tests/product-admin-staging-connection[.]test[.]mjs|docs/product-admin/karryam-[^/]+[.]md)$' <<< "$files" >/dev/null; then
               op=connection-check; auto=false
             elif grep -Fxq infrastructure/product-admin/staging/audit-karryam-runtime.py <<< "$files" &&
                ! grep -Ev '^(infrastructure/product-admin/staging/(audit-karryam-runtime[.]py|bridge-credentials/.*)|docs/product-admin/cfmeet-admin-go-live[.]md|[.]github/workflows/product-admin-(staging-ops|platform-ci|infrastructure-ci)[.]yml|infrastructure/scripts/tests/product-admin-staging-connection[.]test[.]mjs)$' <<< "$files" >/dev/null; then
               op=karryam-audit; auto=false
             fi
-            if [[ "$op" == deploy ]] && ! grep -Ev '^services/karryam-admin/' <<< "$files" >/dev/null; then
+            if [[ "$op" == deploy ]] && grep -q '^services/karryam-admin/' <<< "$files" &&
+               ! grep -Ev '^(services/karryam-admin/|docs/product-admin/karryam-[^/]+[.]md$)' <<< "$files" >/dev/null; then
               release_scope=karryam
-            elif grep -Fxq infrastructure/product-admin/release/pa-staging-capability.py <<< "$files" &&
-               ! grep -Ev '^([.]github/workflows/product-admin-staging-ops[.]yml|infrastructure/product-admin/release/pa-staging-(capability[.]py|ops[.]sh)|infrastructure/scripts/tests/product-admin-staging-(connection|capability)[.]test[.]mjs)$' <<< "$files" >/dev/null; then
+            elif grep -Eq '^infrastructure/product-admin/release/pa-staging-(capability[.]py|ops[.]sh)$' <<< "$files" &&
+               ! grep -Ev '^([.]github/workflows/product-admin-staging-ops[.]yml|infrastructure/product-admin/release/pa-staging-(capability[.]py|ops[.]sh)|infrastructure/product-admin/staging/audit-karryam-runtime[.]py|infrastructure/scripts/tests/product-admin-staging-(connection|capability)[.]test[.]mjs|docs/product-admin/karryam-[^/]+[.]md)$' <<< "$files" >/dev/null; then
               # Root capability code must be installed out of band after review.
               op=connection-check; auto=false
             fi

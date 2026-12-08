@@ -531,6 +531,7 @@ config_check() { # image envfile secretsdir target-dir enabled-var expect-var
 
 deploy() {
   require_root
+  [[ ! -e "$RELEASE_DIR/karryam-pending" ]] || die "recover the pending Karryam-only rollout before a shared deployment"
   local pic="${PA_PIC_IMAGE:-}" ka="${PA_KA_IMAGE:-}" sha="${PA_RELEASE_SHA:-}"
   valid_ref "$pic" || die "PA_PIC_IMAGE must be ${REGISTRY_PREFIX}product-integration-core@sha256:<digest>"
   valid_ref "$ka" || die "PA_KA_IMAGE must be ${REGISTRY_PREFIX}karryam-admin@sha256:<digest>"
@@ -1091,14 +1092,47 @@ attach_gateway() {
   echo "PRODUCT_INTEGRATION_CORE_SOCKET_PATH=/run/cosmicforge/pic/product-integration-core.sock and PRODUCT_INTEGRATION_ENABLED in the API env file stay operator decisions."
 }
 
+recover_karryam() {
+  require_root
+  local pending="$RELEASE_DIR/karryam-pending" images="$RELEASE_DIR/images.env"
+  local previous="$pending/previous.env" pic ka worker
+  if [[ ! -e "$pending" ]]; then echo "PA_KARRYAM_RECOVERY_NOT_NEEDED"; return; fi
+  [[ -d "$pending" && ! -L "$pending" && -f "$previous" && -f "$pending/candidate.env" && -f "$pending/worker" ]] ||
+    die "the scoped recovery journal is incomplete"
+  cmp -s "$images" "$previous" || cmp -s "$images" "$pending/candidate.env" ||
+    die "release state advanced outside the pending Karryam rollout; preserve the journal"
+  pic="$(sed -n 's/^PIC_IMAGE=//p' "$previous")"
+  ka="$(sed -n 's/^KARRYAM_ADMIN_IMAGE=//p' "$previous")"
+  valid_ref "$pic" && valid_ref "$ka" || die "the recovery journal has invalid image references"
+  worker="$(cat "$pending/worker")"
+  local app=(karryam-admin)
+  case "$worker" in 1) app+=(karryam-admin-worker) ;; 0) ;; *) die "the recovery journal has invalid worker state" ;; esac
+  cm_bridge_env
+  install -d -m 0700 "$RUN_DIR" || die "the recovery directory could not be prepared"
+  compose_with "$previous" up -d --no-deps --no-build --pull never "${app[@]}" ||
+    die "Karryam rollback failed; preserve evidence and escalate"
+  FAILED=0
+  CANDIDATE_IMAGES_FILE="$previous" verify_deploy "$pic" "$ka" || FAILED=1
+  (( FAILED == 0 )) || die "Karryam rollback did not pass health verification"
+  install -m 0600 "$previous" "$images.new" && mv -f "$images.new" "$images" ||
+    die "prior Karryam release state could not be restored"
+  mv -T "$pending" "$RUN_DIR/karryam-rolled-back" || die "could not archive scoped recovery"
+  echo "PA_KARRYAM_ROLLED_BACK $ka"
+}
+
 auto_deploy_karryam() {
   require_root
   [[ "$PA_REHEARSAL" == 0 ]] || die "the Karryam rollout requires the installed staging capability"
   local ka="${PA_KA_IMAGE:-}" sha="${PA_RELEASE_SHA:-}" images="$RELEASE_DIR/images.env"
   local pic previous candidate="$RUN_DIR/karryam-images.env" cfg backup_dir contract
+  local pending="$RELEASE_DIR/karryam-pending" journal="$RUN_DIR/karryam-journal" worker=0
   valid_ref "$ka" && [[ "$ka" == "${REGISTRY_PREFIX}karryam-admin@"* && "$sha" =~ ^[a-f0-9]{40}$ && -z "${PA_CM_IMAGE:-}" ]] ||
     die "an exact staging Karryam digest and release SHA are required"
   [[ -f "$images" && ! -L "$images" ]] || die "the existing shared release must be recorded"
+  if [[ -e "$pending" ]]; then
+    recover_karryam
+    die "recovered an interrupted Karryam rollout; submit a fresh certified deployment"
+  fi
   pic="$(sed -n 's/^PIC_IMAGE=//p' "$images")"
   previous="$(sed -n 's/^KARRYAM_ADMIN_IMAGE=//p' "$images")"
   valid_ref "$pic" && valid_ref "$previous" && [[ "$pic" == "${REGISTRY_PREFIX}product-integration-core@"* && "$previous" == "${REGISTRY_PREFIX}karryam-admin@"* ]] ||
@@ -1117,6 +1151,7 @@ auto_deploy_karryam() {
   if enabled_in "$PA_CONFIG_ROOT/karryam-admin.env" KARRYAM_BRIDGE_FEED_ENABLED; then
     running "$CTR_KW" || die "the existing Karryam worker must be running for a code-only rollout"
     app+=(karryam-admin-worker)
+    worker=1
   elif running "$CTR_KW"; then
     die "the current worker state differs from configured enablement"
   fi
@@ -1157,6 +1192,12 @@ auto_deploy_karryam() {
     die "the resolved model violates staging network or container policy"
   # Apply and roll back using only these names. In particular there is no
   # dependency startup, orphan removal, database recreation, or shared deploy.
+  mkdir "$journal" &&
+    cp "$images" "$journal/previous.env" &&
+    cp "$candidate" "$journal/candidate.env" &&
+    printf '%s\n' "$worker" > "$journal/worker" &&
+    mv -T "$journal" "$pending" ||
+    die "could not persist the Karryam rollback journal"
   if compose_with "$candidate" up -d --no-deps --no-build --pull never "${app[@]}"; then
     CANDIDATE_IMAGES_FILE="$candidate" verify_deploy "$pic" "$ka" || FAILED=1
     if (( ${#app[@]} == 2 )); then
@@ -1167,12 +1208,10 @@ auto_deploy_karryam() {
   fi
   after="$(docker inspect -f '{{.Name}} {{.Id}} {{.State.Running}} {{.State.StartedAt}} {{.RestartCount}}' "${neighbors[@]}" || true)"
   if (( FAILED )) || [[ "$before" != "$after" ]] || ! install -m 0600 "$candidate" "$images.new" || ! mv -f "$images.new" "$images"; then
-    compose_with "$images" up -d --no-deps --no-build --pull never "${app[@]}" || die "Karryam rollback failed; preserve evidence and escalate"
-    FAILED=0
-    verify_deploy "$pic" "$previous"
-    (( FAILED == 0 )) || die "Karryam rollback did not pass health verification"
+    recover_karryam
     die "Karryam deployment failed and the prior image was restored"
   fi
+  mv -T "$pending" "$RUN_DIR/karryam-committed" || die "could not archive the scoped rollout journal"
   printf 'PA_KARRYAM_DEPLOYMENT {"environment":"staging","sha":"%s","karryam":"%s","unchanged_dependencies":true}\n' "$sha" "$ka"
 }
 
@@ -1227,6 +1266,7 @@ reconcile_managed_env() { # pic-image karryam-image
 
 auto_deploy() {
   require_root
+  [[ ! -e "$RELEASE_DIR/karryam-pending" ]] || die "recover the pending Karryam-only rollout before a shared deployment"
   [[ "$PA_REHEARSAL" == 0 ]] || die "auto-deploy is reserved for the installed staging capability"
   AUTO_STRICT=1
   local pic="$PA_PIC_IMAGE" ka="$PA_KA_IMAGE" cm="${PA_CM_IMAGE:-}" sha="$PA_RELEASE_SHA" start="$SECONDS"
@@ -1383,6 +1423,7 @@ case "$OP" in
   deploy) deploy; network_probe ;;
   auto-deploy) auto_deploy ;;
   auto-deploy-karryam) auto_deploy_karryam ;;
+  recover-karryam) recover_karryam ;;
   rollback) rollback ;;
   disable) disable ;;
   attach-gateway) attach_gateway ;;

@@ -73,7 +73,7 @@ print("PASS: credential, request and image evidence validation")
 
 test("scoped Karryam deployment applies and rolls back only its app services", () => {
   const ops=fs.readFileSync(fileURLToPath(new URL("../../product-admin/release/pa-staging-ops.sh", import.meta.url)), "utf8");
-  const body=ops.slice(ops.indexOf("auto_deploy_karryam() {"),ops.indexOf("\nstatus() {"));
+  const body=ops.slice(ops.indexOf("recover_karryam() {"),ops.indexOf("\nstatus() {"));
   assert.match(body,/local app=\(karryam-admin\)/);
   assert.match(body,/app\+=\(karryam-admin-worker\)/);
   const changes=body.split("\n").filter((line)=>line.includes(" up -d "));
@@ -86,11 +86,18 @@ test("scoped Karryam deployment applies and rolls back only its app services", (
 
 test("scoped Karryam deployment records good releases and rolls back only Karryam", () => {
   const ops=fs.readFileSync(fileURLToPath(new URL("../../product-admin/release/pa-staging-ops.sh", import.meta.url)), "utf8").replace(/\r\n/g, "\n");
-  const operation=ops.slice(ops.indexOf("auto_deploy_karryam() {"),ops.indexOf("\nstatus() {"));
+  const operation=ops.slice(ops.indexOf("recover_karryam() {"),ops.indexOf("\nstatus() {"));
   const fixture=String.raw`
 set -euo pipefail
 tmp=$(mktemp -d)
-trap 'rm -f -- "$tmp/images.env" "$tmp/images.env.new" "$tmp/db-b-karryam_admin.dump" "$tmp/apply" "$tmp/run/karryam-images.env" "$tmp/run/resolved.json"; rmdir "$tmp/run" "$tmp"' EXIT
+cleanup() {
+  for j in "$tmp/run/karryam-committed" "$tmp/run/karryam-rolled-back" "$tmp/karryam-pending"; do
+    if [[ -d "$j" ]]; then rm -f -- "$j/previous.env" "$j/candidate.env" "$j/worker"; rmdir "$j"; fi
+  done
+  rm -f -- "$tmp/images.env" "$tmp/images.env.new" "$tmp/db-b-karryam_admin.dump" "$tmp/apply" "$tmp/run/karryam-images.env" "$tmp/run/resolved.json"
+  rmdir "$tmp/run" "$tmp"
+}
+trap cleanup EXIT
 mkdir "$tmp/run"
 printf 'PIC_IMAGE=pic\nKARRYAM_ADMIN_IMAGE=old\nCFMEET_ADMIN_IMAGE=cf\n' > "$tmp/images.env"
 printf x > "$tmp/db-b-karryam_admin.dump"
@@ -124,6 +131,7 @@ compose_with() {
   if [[ "$2" == up ]]; then
     [[ "$*" == *"karryam-admin" && "$*" != *"cfmeet-admin"* ]] || exit 9
     printf '%s\n' "$1" >> "$tmp/apply"
+    if [[ "$MODE" == interrupt && "$1" == "$tmp/run/karryam-images.env" ]]; then exit 23; fi
   else
     [[ "$2" == config ]] || exit 9
     printf '{}\n'
@@ -143,14 +151,19 @@ if ( auto_deploy_karryam ); then
   [[ "$MODE" == success && $(wc -l < "$tmp/apply") -eq 1 ]]
   grep -Fxq "KARRYAM_ADMIN_IMAGE=$PA_KA_IMAGE" "$tmp/images.env"
   grep -Fxq 'CFMEET_ADMIN_IMAGE=cf' "$tmp/images.env"
+elif [[ "$MODE" == interrupt ]]; then
+  [[ -f "$tmp/karryam-pending/previous.env" && $(wc -l < "$tmp/apply") -eq 1 ]]
+  recover_karryam
+  [[ ! -e "$tmp/karryam-pending" && $(wc -l < "$tmp/apply") -eq 2 ]]
+  grep -Fxq 'KARRYAM_ADMIN_IMAGE=karryam-admin@old' "$tmp/images.env"
 else
   [[ "$MODE" == rollback && $(wc -l < "$tmp/apply") -eq 2 ]]
   grep -Fxq 'KARRYAM_ADMIN_IMAGE=karryam-admin@old' "$tmp/images.env"
 fi
 `;
-  for(const mode of ["success","rollback"]) {
+  for(const mode of ["success","rollback","interrupt"]) {
     const result=execFileSync("bash",["-s"],{input:operation+"\n"+fixture,encoding:"utf8",env:{...process.env,MODE:mode}});
-    assert.match(result,mode==="success"?/PA_KARRYAM_DEPLOYMENT/:/prior image was restored/);
+    assert.match(result,mode==="success"?/PA_KARRYAM_DEPLOYMENT/:mode==="rollback"?/prior image was restored/:/PA_KARRYAM_ROLLED_BACK/);
   }
 });
 

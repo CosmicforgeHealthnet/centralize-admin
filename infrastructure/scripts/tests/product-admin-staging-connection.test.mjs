@@ -87,7 +87,9 @@ test("the staging plan distinguishes evidence-only, shared and unknown changes",
     [[audit,credential,workflow].join("\n"), "karryam-audit"],
     [[audit,"services/karryam-admin/src/server/index.js"].join("\n"), "deploy"],
     ["services/karryam-admin/src/server/index.js", "deploy", "karryam"],
+    [["services/karryam-admin/src/server/index.js","docs/product-admin/karryam-runbook.md"].join("\n"), "deploy", "karryam"],
     [[workflow,"infrastructure/product-admin/release/pa-staging-capability.py"].join("\n"), "connection-check"],
+    [[workflow,audit,"infrastructure/product-admin/release/pa-staging-ops.sh"].join("\n"), "connection-check"],
     ["", null],
   ]) {
     fs.writeFileSync(output,"");
