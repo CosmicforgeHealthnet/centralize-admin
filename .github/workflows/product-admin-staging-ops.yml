@@ -146,7 +146,7 @@ jobs:
               credentials_only=true
               while IFS= read -r file; do
                 case "$file" in
-                  infrastructure/product-admin/staging/bridge-credentials/*|docs/product-admin/cfmeet-admin-go-live.md|.github/workflows/product-admin-infrastructure-ci.yml|.github/workflows/product-admin-platform-ci.yml|.github/workflows/product-admin-staging-ops.yml) ;;
+                  infrastructure/product-admin/staging/bridge-credentials/*|docs/product-admin/cfmeet-admin-go-live.md|.github/workflows/product-admin-infrastructure-ci.yml|.github/workflows/product-admin-platform-ci.yml|.github/workflows/product-admin-staging-ops.yml|infrastructure/scripts/tests/product-admin-staging-connection.test.mjs) ;;
                   *) credentials_only=false; break ;;
                 esac
               done <<< "$files"
