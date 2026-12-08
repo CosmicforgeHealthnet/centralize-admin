@@ -36,6 +36,7 @@ for token in ("", "bad token", "a\nInjected: yes", "a\r", "a\x00b", "a'bc", 'a"b
     else:
         raise AssertionError("invalid credential accepted")
 for data in (dict(req, token="ghs_test", op="shell"),
+             dict(req, token="ghs_test", op="deploy-karryam"),
              dict(req, token="ghs_test", command="id"),
              dict(req, token="ghs_test", sha="main"),
              dict(req, token="ghs_test", pic="other/image:latest")):
@@ -46,6 +47,7 @@ for data in (dict(req, token="ghs_test", op="shell"),
     else:
         raise AssertionError("invalid deployment request accepted")
 assert m.validate({"op":"probe"}) == {}
+assert m.validate(dict(req, token="ghs_test", op="deploy-karryam", cfmeet=""))["PA_CM_IMAGE"] == ""
 expected = {"product-integration-core":req["pic"],"karryam-admin":req["karryam"],"cfmeet-admin":req["cfmeet"]}
 buf = io.BytesIO()
 with zipfile.ZipFile(buf,"w") as archive:
@@ -58,9 +60,128 @@ except ValueError:
     pass
 else:
     raise AssertionError("wrong revision accepted")
+try:
+    m.artifact_digests(buf.getvalue(),req["sha"],"karryam")
+except ValueError:
+    pass
+else:
+    raise AssertionError("shared evidence accepted for scoped release")
 print("PASS: credential, request and image evidence validation")
 `;
   assert.match(execFileSync("python3", ["-I", "-B", "-c", script, helper], { encoding: "utf8" }), /PASS: credential/);
+});
+
+test("scoped Karryam deployment applies and rolls back only its app services", () => {
+  const ops=fs.readFileSync(fileURLToPath(new URL("../../product-admin/release/pa-staging-ops.sh", import.meta.url)), "utf8").replace(/\r\n/g, "\n");
+  const body=ops.slice(ops.indexOf("recover_karryam() {"),ops.indexOf("\nstatus() {"));
+  assert.match(body,/local app=\(karryam-admin\)/);
+  assert.match(body,/app\+=\(karryam-admin-worker\)/);
+  const changes=body.split("\n").filter((line)=>line.includes(" up -d "));
+  assert.equal(changes.length,2);
+  for(const line of changes) assert.match(line,/--no-deps --no-build --pull never "\$\{app\[@\]\}"/);
+  assert.doesNotMatch(body,/--remove-orphans|migrate_service apply|stop_cfmeet|restore_previous/);
+  assert.match(body,/AUTO_POST_MIGRATION=1 migrate_service preview karryam/);
+  assert.match(body,/\[\[ "\$before" != "\$after" \]\]/);
+  for (const operation of ["prepare_host","deploy","auto_deploy","migrate_apply","rollback","disable"]) {
+    assert.match(ops, new RegExp("^"+operation+'\\(\\) \\{\\n  require_root\\n  \\[\\[ ! -e "\\$RELEASE_DIR/karryam-pending"', "m"));
+  }
+});
+
+test("scoped Karryam deployment records good releases and rolls back only Karryam", () => {
+  const ops=fs.readFileSync(fileURLToPath(new URL("../../product-admin/release/pa-staging-ops.sh", import.meta.url)), "utf8").replace(/\r\n/g, "\n");
+  const operation=ops.slice(ops.indexOf("recover_karryam() {"),ops.indexOf("\nstatus() {"));
+  const fixture=String.raw`
+set -euo pipefail
+tmp=$(mktemp -d)
+cleanup() {
+  for j in "$tmp/run/karryam-committed" "$tmp/run/karryam-rolled-back" "$tmp/karryam-pending"; do
+    if [[ -d "$j" ]]; then rm -f -- "$j/previous.env" "$j/candidate.env" "$j/worker"; rmdir "$j"; fi
+  done
+  rm -f -- "$tmp/images.env" "$tmp/images.env.new" "$tmp/db-b-karryam_admin.dump" "$tmp/apply" "$tmp/run/karryam-images.env" "$tmp/run/resolved.json"
+  rmdir "$tmp/run" "$tmp"
+}
+trap cleanup EXIT
+mkdir "$tmp/run"
+printf 'PIC_IMAGE=pic\nKARRYAM_ADMIN_IMAGE=old\nCFMEET_ADMIN_IMAGE=cf\n' > "$tmp/images.env"
+printf x > "$tmp/db-b-karryam_admin.dump"
+touch "$tmp/apply"
+require_root() { :; }
+die() { printf '%s\n' "$*"; exit 1; }
+valid_ref() { return 0; }
+cm_bridge_env() { :; }
+cm_in() { return 0; }
+release_cm_on() { return 0; }
+latest_backup_directory() { printf '%s\n' "$tmp"; }
+verified_backup_age_ok() { return 0; }
+running() { [[ "$1" != "worker" ]]; }
+enabled_in() { return 1; }
+verify_deploy() { if [[ "$2" == "$PA_KA_IMAGE" && "$MODE" == rollback ]]; then FAILED=1; fi; }
+config_check() { printf '{"event":"config_valid"}\n'; }
+migrate_service() { :; }
+bash() { return 0; }
+install() {
+  if [[ "$1" == -d ]]; then mkdir -p "$4"; else cp "$3" "$4"; fi
+}
+docker() {
+  case "$1 $2" in
+    'image inspect') printf '%s\n' "$PA_RELEASE_SHA" ;;
+    'inspect -f') printf 'stable-deps\n' ;;
+    'run --rm') : ;;
+    *) return 1 ;;
+  esac
+}
+compose_with() {
+  if [[ "$2" == up ]]; then
+    [[ "$*" == *"karryam-admin" && "$*" != *"cfmeet-admin"* ]] || exit 9
+    printf '%s\n' "$1" >> "$tmp/apply"
+    if [[ "$MODE" == interrupt && "$1" == "$tmp/run/karryam-images.env" ]]; then exit 23; fi
+  else
+    [[ "$2" == config ]] || exit 9
+    printf '{}\n'
+  fi
+}
+REGISTRY_PREFIX=""; PA_REHEARSAL=0
+RELEASE_DIR="$tmp"; RUN_DIR="$tmp/run"; PA_CONFIG_ROOT="$tmp"; BUNDLE="$tmp"; INFRA_CHECK=check
+PA_RELEASE_SHA=$(printf '%040d' 1)
+PA_KA_IMAGE="karryam-admin@sha256:$(printf '%064d' 1)"
+# A real release uses immutable image references; these fixture paths only
+# satisfy the operation's product-prefix checks.
+sed -i 's/^PIC_IMAGE=pic/PIC_IMAGE=product-integration-core@old/;s/^KARRYAM_ADMIN_IMAGE=old/KARRYAM_ADMIN_IMAGE=karryam-admin@old/' "$tmp/images.env"
+PA_API_CONTAINER=api; PA_HQ_DB_CONTAINER=hqdb; PA_BRIDGE_CONTAINER=bridge; PA_BRIDGE_ADDRESS=10.231.12.10
+CTR_CM=meet; CTR_CW=meetworker; CTR_CDB=meetdb; PA_CM_RELAY_CONTAINER=relay; CTR_PIC=pic; CTR_KDB=kdb; CTR_KW=worker
+GHCR_TOKEN=fixture; GHCR_USER=fixture; FAILED=0
+set +e
+( set -e; auto_deploy_karryam )
+first=$?
+set -e
+if [[ "$first" == 0 ]]; then
+  [[ "$MODE" == success && $(wc -l < "$tmp/apply") -eq 1 ]]
+  grep -Fxq "KARRYAM_ADMIN_IMAGE=$PA_KA_IMAGE" "$tmp/images.env"
+  grep -Fxq 'CFMEET_ADMIN_IMAGE=cf' "$tmp/images.env"
+  auto_deploy_karryam
+  [[ $(wc -l < "$tmp/apply") -eq 1 ]]
+elif [[ "$MODE" == interrupt ]]; then
+  [[ "$first" == 23 ]]
+  [[ -f "$tmp/karryam-pending/previous.env" && $(wc -l < "$tmp/apply") -eq 1 ]]
+  set +e
+  ( set -e; auto_deploy_karryam )
+  second=$?
+  set -e
+  [[ "$second" == 1 ]]
+  [[ ! -e "$tmp/karryam-pending" && $(wc -l < "$tmp/apply") -eq 2 ]]
+  grep -Fxq 'KARRYAM_ADMIN_IMAGE=karryam-admin@old' "$tmp/images.env"
+  MODE=success auto_deploy_karryam
+  [[ $(wc -l < "$tmp/apply") -eq 3 ]]
+  grep -Fxq "KARRYAM_ADMIN_IMAGE=$PA_KA_IMAGE" "$tmp/images.env"
+else
+  [[ "$MODE" == rollback && $(wc -l < "$tmp/apply") -eq 2 ]]
+  grep -Fxq 'KARRYAM_ADMIN_IMAGE=karryam-admin@old' "$tmp/images.env"
+fi
+`;
+  for(const mode of ["success","rollback","interrupt"]) {
+    const result=execFileSync("bash",["-s"],{input:operation+"\n"+fixture,encoding:"utf8",env:{...process.env,MODE:mode}});
+    assert.match(result,mode==="success"?/"already_applied":true/:mode==="rollback"?/prior image was restored/:/recovered an interrupted Karryam rollout/);
+  }
 });
 
 const managedEnv = fileURLToPath(new URL("../../product-admin/release/pa-staging-managed-env.py", import.meta.url));
@@ -179,7 +300,7 @@ test("every release configuration refusal carries the service's sanitized reason
 
 
 test("auto deploy checks its own backup and ignores unrelated backup directories", () => {
-  const ops = fs.readFileSync(new URL("../../product-admin/release/pa-staging-ops.sh", import.meta.url), "utf8");
+  const ops = fs.readFileSync(new URL("../../product-admin/release/pa-staging-ops.sh", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const auto = ops.slice(ops.indexOf("auto_deploy() {"));
   assert.match(auto, /backup "\$backup_timestamp"\n  \(\( FAILED == 0 \)\) && verified_backup_age_ok "\$last_backup"/);
   assert.doesNotMatch(auto, /last_backup="\$\((?:ls|latest_backup_directory)\b/);

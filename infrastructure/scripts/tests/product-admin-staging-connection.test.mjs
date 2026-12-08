@@ -73,7 +73,7 @@ test("the staging plan distinguishes evidence-only, shared and unknown changes",
   const finish=p.indexOf("\n\n  s0:",start);
   assert.ok(start>=0 && finish>start);
   const plan=p.slice(start,finish).replace(/^          /gm,"");
-  const mockedGit='git() { if [[ "$1" == merge-base ]]; then return "${ANCESTRY_RESULT:-0}"; fi; printf "%s\\n" "$CHANGED_FILES"; }';
+  const mockedGit='git() { case "$1" in merge-base) return "${ANCESTRY_RESULT:-0}" ;; show) printf "%s\\n" "$BASE_PLAN" ;; *) printf "%s\\n" "$CHANGED_FILES" ;; esac; }';
   const audit="infrastructure/product-admin/staging/audit-karryam-runtime.py";
   const workflow=".github/workflows/product-admin-staging-ops.yml";
   const credential="infrastructure/product-admin/staging/bridge-credentials/install.sh";
@@ -81,25 +81,37 @@ test("the staging plan distinguishes evidence-only, shared and unknown changes",
   const output=path.join(dir,"output");
   fs.writeFileSync(output,"");
   t.after(()=>{ fs.unlinkSync(output); fs.rmdirSync(dir); });
-  for (const [changed, expected] of [
+  const ready="options: [connection-check, karryam-audit,";
+  for (const [changed, expected, scope="shared", base=ready] of [
     [audit, "karryam-audit"],
     [workflow, "connection-check"],
     [[audit,credential,workflow].join("\n"), "karryam-audit"],
-    [[audit,"services/karryam-admin/src/server/index.js"].join("\n"), "deploy"],
+    [[audit,"services/karryam-admin/src/server/index.js"].join("\n"), null],
+    [["services/karryam-admin/src/server/index.js","services/product-integration-core/src/server/index.js"].join("\n"), null],
+    ["services/product-integration-core/src/server/index.js", "deploy"],
+    ["services/karryam-admin/src/server/index.js", "deploy", "karryam"],
+    [["services/karryam-admin/src/server/index.js","docs/product-admin/karryam-runbook.md"].join("\n"), "deploy", "karryam"],
+    [[workflow,"infrastructure/product-admin/release/pa-staging-capability.py"].join("\n"), "connection-check"],
+    [[workflow,audit,"infrastructure/product-admin/release/pa-staging-ops.sh"].join("\n"), "connection-check"],
+    [["infrastructure/product-admin/release/pa-staging-ops.sh","services/karryam-admin/src/server/index.js"].join("\n"), null],
+    [["infrastructure/product-admin/release/pa-staging-ops.sh",workflow].join("\n"), null, "shared", "options: [connection-check, preflight,"],
+    ["infrastructure/scripts/tests/product-admin-staging-capability.test.mjs", "connection-check"],
+    ["docs/product-admin/database-migration-runbook.md", "connection-check"],
     ["", null],
   ]) {
     fs.writeFileSync(output,"");
     const result=spawnSync("bash",["-s"],{
       input:mockedGit+"\n"+plan,
       encoding:"utf8",
-      env:{...process.env,BEFORE:"a".repeat(40),GITHUB_SHA:"b".repeat(40),EVENT:"push",CHANGED_FILES:changed,GITHUB_OUTPUT:output.replaceAll(path.sep,"/"),AUTO_DEPLOY:"",AUTO_CFMEET:"",CONFIRM:"",ANCESTRY_RESULT:"0"},
+      env:{...process.env,BEFORE:"a".repeat(40),GITHUB_SHA:"b".repeat(40),EVENT:"push",CHANGED_FILES:changed,BASE_PLAN:base,GITHUB_OUTPUT:output.replaceAll(path.sep,"/"),AUTO_DEPLOY:"",AUTO_CFMEET:"",CONFIRM:"",ANCESTRY_RESULT:"0"},
     });
     if (expected===null) assert.equal(result.status,1,result.stdout);
     else {
       assert.equal(result.status,0,result.stderr);
       const state=fs.readFileSync(output,"utf8");
       assert.ok(state.includes("operation="+expected+"\n"),state);
-      assert.ok(state.includes("cfmeet="+String(expected==="deploy")+"\n"),state);
+      assert.ok(state.includes("cfmeet="+String(expected==="deploy" && scope==="shared")+"\n"),state);
+      assert.ok(state.includes("release_scope="+scope+"\n"),state);
     }
   }
 });

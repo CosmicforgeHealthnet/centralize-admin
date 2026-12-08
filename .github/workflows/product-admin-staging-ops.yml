@@ -116,6 +116,7 @@ jobs:
       host: ${{ steps.p.outputs.host }}
       auto: ${{ steps.p.outputs.auto }}
       cfmeet: ${{ steps.p.outputs.cfmeet }}
+      release_scope: ${{ steps.p.outputs.release_scope }}
     steps:
       - uses: actions/checkout@v4
         if: github.event_name == 'push'
@@ -134,6 +135,7 @@ jobs:
           AUTO_CFMEET: ${{ vars.PRODUCT_ADMIN_STAGING_CFMEET }}
         run: |
           set -euo pipefail
+          release_scope=shared
           if [[ "$EVENT" == push ]]; then
             sha="$GITHUB_SHA"
             [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]] &&
@@ -156,11 +158,27 @@ jobs:
             else op=deploy; auto=true; fi
             # Evidence changes need the existing unprivileged staging account.
             # Keep mixed changes on their normal release path.
-            if ! grep -Ev '^([.]github/workflows/product-admin-staging-ops[.]yml|infrastructure/scripts/tests/product-admin-staging-connection[.]test[.]mjs)$' <<< "$files" >/dev/null; then
+            if ! grep -Ev '^(docs/|[.]github/workflows/product-admin-staging-ops[.]yml$|infrastructure/scripts/tests/)' <<< "$files" >/dev/null; then
               op=connection-check; auto=false
             elif grep -Fxq infrastructure/product-admin/staging/audit-karryam-runtime.py <<< "$files" &&
                ! grep -Ev '^(infrastructure/product-admin/staging/(audit-karryam-runtime[.]py|bridge-credentials/.*)|docs/product-admin/cfmeet-admin-go-live[.]md|[.]github/workflows/product-admin-(staging-ops|platform-ci|infrastructure-ci)[.]yml|infrastructure/scripts/tests/product-admin-staging-connection[.]test[.]mjs)$' <<< "$files" >/dev/null; then
               op=karryam-audit; auto=false
+            fi
+            if grep -Eq '^infrastructure/product-admin/(release/|firewall/|nginx/|staging/(network-policy[.]json|docker-compose[.]yml)$)' <<< "$files"; then
+              # Do not let a bundled or out-of-order merge fall through to a
+              # shared deployment. Root installation stays out of band.
+              before_plan="$(git show "$BEFORE:.github/workflows/product-admin-staging-ops.yml")"
+              grep -Fq 'options: [connection-check, karryam-audit,' <<< "$before_plan" ||
+                { echo "::error::Land the dedicated Karryam evidence workflow before changing the privileged bundle."; exit 1; }
+              if grep -Ev '^(docs/|infrastructure/scripts/tests/|[.]github/workflows/product-admin-(staging-ops|infrastructure-ci)[.]yml$|infrastructure/product-admin/(release/|firewall/|nginx/|staging/(audit-karryam-runtime[.]py|network-policy[.]json|docker-compose[.]yml)$))' <<< "$files" >/dev/null; then
+                echo "::error::Split the privileged bundle update from application changes."; exit 1
+              fi
+              op=connection-check; auto=false
+            elif grep -q '^services/karryam-admin/' <<< "$files"; then
+              if grep -Ev '^(services/karryam-admin/|docs/|infrastructure/scripts/tests/)' <<< "$files" >/dev/null; then
+                echo "::error::Split Karryam application changes from shared deployment changes."; exit 1
+              fi
+              release_scope=karryam
             fi
           else op="$OP"; sha="${INPUT_SHA:-$GITHUB_SHA}"; auto=false; fi
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::release_sha must be a full 40-character commit SHA"; exit 1; }
@@ -172,10 +190,10 @@ jobs:
             *) echo "::error::unknown operation $op"; exit 1 ;;
           esac
           cfmeet=false
-          if [[ "$op" == deploy ]]; then
+          if [[ "$op" == deploy && "$release_scope" == shared ]]; then
             if [[ "$auto" == true ]]; then [[ "$AUTO_CFMEET" != false ]] && cfmeet=true; else [[ "$INCLUDE_CFMEET" == true ]] && cfmeet=true; fi
           fi
-          { echo "operation=$op"; echo "sha=$sha"; echo "host=$host"; echo "auto=$auto"; echo "cfmeet=$cfmeet"; } >> "$GITHUB_OUTPUT"
+          { echo "operation=$op"; echo "sha=$sha"; echo "host=$host"; echo "auto=$auto"; echo "cfmeet=$cfmeet"; echo "release_scope=$release_scope"; } >> "$GITHUB_OUTPUT"
           echo "Operation $op, release commit $sha (automatic: $auto, CF Meet Admin: $cfmeet). Production is never targeted."
 
   s0:
@@ -238,6 +256,23 @@ jobs:
           done
           printf '[%s]\n' "$(IFS=,; echo "${checks[*]}")" > _evidence/s0-checks.json
           (( ok )) || exit 1
+      - name: Read current KarryGo staging for scoped contract verification
+        if: needs.plan.outputs.release_scope == 'karryam'
+        uses: actions/checkout@v4
+        with:
+          repository: CosmicforgeHealthnet/KarryGo
+          ref: staging
+          path: _karrygo-scoped-contract
+          persist-credentials: false
+          sparse-checkout: |
+            services/admin-backoffice-service/docs/openapi
+            shared/go/admincommand
+            shared/go/adminevents
+      - name: Require contract parity on the Karryam-only release
+        if: needs.plan.outputs.release_scope == 'karryam'
+        env:
+          KARRYGO_CHECKOUT: ${{ github.workspace }}/_karrygo-scoped-contract
+        run: node services/karryam-admin/scripts/pin-bridge-contract.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -270,6 +305,7 @@ jobs:
         env:
           SHA: ${{ needs.plan.outputs.sha }}
           CFMEET: ${{ needs.plan.outputs.cfmeet }}
+          RELEASE_SCOPE: ${{ needs.plan.outputs.release_scope }}
         run: |
           set -euo pipefail
           names=(karryam-admin product-integration-core)
@@ -314,7 +350,7 @@ jobs:
             esac
             echo "$n $digest"
           done | tee _evidence/digests.txt
-          printf '{"report":"product-admin-image-digests","environment":"staging","source_sha":"%s","bridge_contract":"%s","cfmeet_bridge_contract":"%s","generated_at":"%s","digests":"%s"}\n' "$SHA" "$contract" "$cm_contract" "$(date -u +%FT%TZ)" "$(tr '\n' ' ' < _evidence/digests.txt)" > _evidence/product-admin-image-digests.json
+          printf '{"report":"product-admin-image-digests","environment":"staging","source_sha":"%s","release_scope":"%s","bridge_contract":"%s","cfmeet_bridge_contract":"%s","generated_at":"%s","digests":"%s"}\n' "$SHA" "$RELEASE_SCOPE" "$contract" "$cm_contract" "$(date -u +%FT%TZ)" "$(tr '\n' ' ' < _evidence/digests.txt)" > _evidence/product-admin-image-digests.json
       - uses: actions/upload-artifact@v4
         with:
           name: product-admin-image-digests
@@ -510,6 +546,7 @@ jobs:
           PIC: ${{ needs.images.outputs.pic }}
           KA: ${{ needs.images.outputs.ka }}
           CM: ${{ needs.images.outputs.cm }}
+          RELEASE_SCOPE: ${{ needs.plan.outputs.release_scope }}
           CM_BRIDGE_MODE: ${{ vars.PRODUCT_ADMIN_CM_BRIDGE_MODE }}
           CM_BRIDGE_ADDRESS: ${{ vars.PRODUCT_ADMIN_CM_BRIDGE_ADDRESS }}
           CM_BRIDGE_PORT: ${{ vars.PRODUCT_ADMIN_CM_BRIDGE_PORT }}
@@ -521,9 +558,11 @@ jobs:
           [[ "${CM_BRIDGE_MODE:-same-host}" == same-host && "${CM_BRIDGE_ADDRESS:-10.231.14.2}" == 10.231.14.2 && "${CM_BRIDGE_PORT:-8460}" == 8460 && -z "$CM_DENY_TARGETS" ]] \
             || { echo "::error::Installed capability supports only the reviewed same-host staging transport. No host mutation."; exit 1; }
           # Only typed data crosses SSH stdin. No shell, archive or code is uploaded as root.
-          python3 -c 'import os,json; e=os.environ; print(json.dumps(dict(op="deploy",sha=e["SHA"],pic=e["PIC"],karryam=e["KA"],cfmeet=e["CM"],run=e["GITHUB_RUN_ID"]+"-"+e["GITHUB_RUN_ATTEMPT"],user=e["GHCR_USER"],token=e["GHCR_TOKEN"])))' \
+          python3 -c 'import os,json; e=os.environ; print(json.dumps(dict(op="deploy-karryam" if e["RELEASE_SCOPE"]=="karryam" else "deploy",sha=e["SHA"],pic=e["PIC"],karryam=e["KA"],cfmeet=e["CM"],run=e["GITHUB_RUN_ID"]+"-"+e["GITHUB_RUN_ATTEMPT"],user=e["GHCR_USER"],token=e["GHCR_TOKEN"])))' \
             | "$RUNNER_TEMP/ssh" 'sudo -n /usr/local/sbin/cf-product-admin-staging' | tee ops.log
-          grep '^PA_AUTO_DEPLOYMENT ' ops.log | tail -n 1 | cut -d' ' -f2- > _evidence/auto-deployment.json
+          marker=PA_AUTO_DEPLOYMENT
+          [[ "$RELEASE_SCOPE" != karryam ]] || marker=PA_KARRYAM_DEPLOYMENT
+          grep "^$marker " ops.log | tail -n 1 | cut -d' ' -f2- > _evidence/auto-deployment.json
           jq -e --arg sha "$SHA" '.environment == "staging" and .sha == $sha' _evidence/auto-deployment.json
       - name: Stage evidence and durable release state
         if: success() && needs.plan.outputs.operation == 'complete-stage'
