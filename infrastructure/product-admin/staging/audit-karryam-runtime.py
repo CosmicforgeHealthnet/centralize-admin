@@ -5,10 +5,10 @@ Uses Docker inspect and SELECT-only transactions in the two integration services
 Never prints environment values, credentials, source business rows or policy keys.
 Does not restart services, change flags, enroll principals or grant staff access.
 """
+import argparse
 import datetime
 import json
 import subprocess
-from pathlib import Path
 
 SERVICES = [
     ("Analytics Service", "analytics-service", ["karrygo-analytics-service"]),
@@ -27,8 +27,8 @@ SERVICES = [
     ("Referral Service", "referral-service", ["karrygo-referral-service"]),
 ]
 
-def command(args):
-    return subprocess.run(args, capture_output=True, text=True, timeout=25)
+def command(args, timeout=25):
+    return subprocess.run(args, capture_output=True, text=True, timeout=timeout)
 
 def inspect(name):
     result = command(["docker", "inspect", name])
@@ -54,30 +54,117 @@ def signed_policy_summary(bridge):
     path = environment(bridge).get("ADMIN_ACCESS_POLICY_FILE")
     if not path:
         return {"configured": False}
-    for mount in sorted(bridge["Mounts"], key=lambda item: len(item["Destination"]), reverse=True):
-        destination = mount["Destination"].rstrip("/")
-        if path == destination or path.startswith(destination + "/"):
-            host = Path(mount["Source"]) / path[len(destination):].lstrip("/")
-            document = json.loads(host.read_text())["document"]
-            return {"configured": True, "version": document.get("version"), "expires_at": document.get("expires_at"),
-                "rules": [{key: rule[key] for key in ("capability", "owner", "source_contract", "roles", "purposes") if key in rule}
-                    for rule in document.get("rules", [])]}
-    return {"configured": True, "readable_from_inspected_mount": False}
+    # Read as the service user, including policies mounted in a named volume.
+    result = command(["docker", "exec", bridge["Name"].lstrip("/"), "cat", path])
+    if result.returncode:
+        return {"configured": True, "status": "UNREADABLE"}
+    try:
+        document = json.loads(result.stdout)["document"]
+        expires = datetime.datetime.fromisoformat(document["expires_at"].replace("Z", "+00:00"))
+        if expires.tzinfo is None or type(document["version"]) is not int:
+            raise ValueError("Malformed policy metadata")
+        return {
+            "configured": True, "version": document["version"], "expires_at": expires.isoformat(),
+            "rule_count": len(document["rules"]),
+            "expiration": "EXPIRED" if expires <= datetime.datetime.now(datetime.timezone.utc) else "NOT_EXPIRED",
+            "rules": [{key: rule[key] for key in ("capability", "owner", "source_contract", "roles", "purposes") if key in rule}
+                      for rule in document["rules"]],
+        }
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return {"configured": True, "status": "MALFORMED"}
+
+
+def signed_feed_probe(worker):
+    # Use the running worker's own pre-enrolled workload identity. A page read
+    # writes no cursor, sends no acknowledgement and emits no event payload.
+    labels = worker["Config"].get("Labels") or {}
+    if (labels.get("com.docker.compose.project"), labels.get("com.docker.compose.service")) != (
+        "cf-product-admin-staging", "karryam-admin-worker"
+    ) or not worker["State"]["Running"]:
+        return {"result": "WORKER_UNAVAILABLE"}
+    script = """const {randomUUID}=require('node:crypto');
+const {loadConfig}=require('./src/config');
+const {createBridgeClient}=require('./src/bridge/client');
+const safe=(value)=>typeof value==='string' && /^[A-Z][A-Z_0-9]{0,95}$/.test(value) ? value : null;
+(async()=>{
+  const config=loadConfig();
+  if(config.environment!=='staging') return {result:'ENVIRONMENT_REFUSED'};
+  if(!config.enabled || !config.bridge.enabled || !config.feed.enabled) return {result:'FEED_DISABLED'};
+  const {feed}=config;
+  const client=createBridgeClient(config.bridge);
+  const now=Date.now();
+  const results=[];
+  for(const scope of feed.scopes){
+    const {market,organization,zone,tenant}=scope;
+    const staff={sub:feed.subject,role:feed.role,sessionId:'feed-'+randomUUID(),authTime:Math.floor(now/1000),
+      acr:feed.acr,workload:true,market,organization,zone,tenant};
+    try {
+      const {result}=await client.call('hq.events.feed',{staff,query:{market,organization,zone,tenant,purpose:feed.purpose,
+        start:new Date(now-86400000).toISOString(),end:new Date(now).toISOString(),limit:1}});
+      results.push({result:'SUCCESS',head_sequence:result.head_sequence});
+    } catch(e) {
+      results.push({result:safe(e.category)||'FAILED',reason:safe(e.reason),status:Number.isInteger(e.status)?e.status:null});
+    }
+  }
+  return {result:results.length && results.every(r=>r.result==='SUCCESS')?'SUCCESS':'INCOMPLETE',partitions:results};
+})().then(r=>console.log(JSON.stringify(r))).catch(e=>console.log(JSON.stringify({result:safe(e.reason)||'FAILED'})));"""
+    try:
+        result = command(["docker", "exec", worker["Name"].lstrip("/"), "node", "-e", script], timeout=55)
+        if result.returncode == 0:
+            return json.loads(result.stdout)
+    except (subprocess.TimeoutExpired, ValueError):
+        pass
+    return {"result": "PROBE_UNAVAILABLE"}
 
 def database_checks(container, env_name, queries):
     # This code runs inside the service, using only its own existing runtime DB role.
-    script = """const {Pool}=require('pg');const p=new Pool({connectionString:process.env[ENV_NAME],connectionTimeoutMillis:3000,statement_timeout:5000});
-(async()=>{await p.query('BEGIN READ ONLY');for(const [check,sql] of QUERIES){const r=await p.query(sql);console.log(JSON.stringify({check,rows:r.rows}));}await p.query('ROLLBACK');})()
-.catch(e=>{console.log(JSON.stringify({check_failed:true,code:e.code||'QUERY_FAILED'}));process.exitCode=1;}).finally(()=>p.end());"""
+    script = """const {Client}=require('pg');
+const db=new Client({connectionString:process.env[ENV_NAME],connectionTimeoutMillis:3000,statement_timeout:5000});
+(async()=>{
+  await db.connect();
+  for(const [check,sql] of QUERIES){
+    await db.query('BEGIN READ ONLY');
+    try {
+      const {rows}=await db.query(sql);
+      console.log(JSON.stringify({check,rows}));
+    } catch(e) {
+      console.log(JSON.stringify({check,check_failed:true,code:e.code||'QUERY_FAILED'}));
+      process.exitCode=1;
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  }
+})().catch(e=>{console.log(JSON.stringify({check_failed:true,code:e.code||'QUERY_FAILED'}));process.exitCode=1;})
+.finally(()=>db.end());"""
     script = script.replace("ENV_NAME", json.dumps(env_name)).replace("QUERIES", json.dumps(queries))
-    result = command(["docker", "exec", container, "node", "-e", script])
+    try:
+        result = command(["docker", "exec", container, "node", "-e", script], timeout=10+6*len(queries))
+    except subprocess.TimeoutExpired:
+        return {"succeeded": False, "checks": [{"check_failed": True, "code": "TIMEOUT"}]}
     rows = []
     for line in result.stdout.splitlines():
         if line.startswith("{"):
             rows.append(json.loads(line))
     return {"succeeded": result.returncode == 0, "checks": rows}
 
+def public_summary(output):
+    # GitHub Actions artifacts in this repository are public. Keep consistent
+    # partition labels within this report without publishing scope identifiers.
+    output["signed_policy"].pop("rules", None)
+    labels = {}
+    for service in ("hq", "karryam_admin"):
+        for check in output[service]["checks"]:
+            for row in check.get("rows", []):
+                row.pop("approved_signer_kid", None)
+                key = row.get("partition_key")
+                if key is not None:
+                    row["partition_key"] = labels.setdefault(key, f"partition-{len(labels)+1}")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--public-summary", action="store_true", help="omit policy rules, signer IDs and real partition identifiers")
+    args = parser.parse_args()
     output = {"checked_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "read_only": True, "source_services": [], "caveat": "Running containers and static flags do not prove an authorized live source read."}
     for title, owner, names in SERVICES:
@@ -87,14 +174,54 @@ def main():
             "not_found_meaning": None if found else "No container matched the known names; this is not proof the service is absent elsewhere."})
     bridge = inspect("karrygo-admin-backoffice-service")
     output["bridge"] = public_metadata(bridge) if bridge else None
+    worker = inspect("cf-product-admin-staging-karryam-admin-worker-1")
+    output["karryam_admin_worker"] = public_metadata(worker) if worker else None
+    output["signed_feed_probe"] = signed_feed_probe(worker) if worker else {"result": "WORKER_UNAVAILABLE"}
     output["signed_policy"] = signed_policy_summary(bridge) if bridge else {"configured": False}
     output["hq"] = database_checks("cf-product-admin-staging-product-integration-core-1", "PIC_DATABASE_URL", [
-        ("products", "SELECT product_id,lifecycle_status,health_status,sync_status,drift_status FROM hq_integration.hq_product_admins"),
-        ("subscriptions", "SELECT consumer_department,status,enabled,coverage,last_success_at,last_source_observation_at FROM hq_integration.hq_product_admin_subscriptions"),
-        ("metric_observations", "SELECT metric_id,value_state,coverage,source_observed_at FROM hq_integration.hq_product_admin_metrics ORDER BY metric_id,source_observed_at DESC")])
+        ("products", """SELECT product_id,lifecycle_status,health_status,health_checked_at,sync_status,drift_status,
+            operations_enabled,approved_signer_kid,manifest_revision,manifest_expires_at
+            FROM hq_integration.hq_product_admins WHERE product_id='karryam' AND environment='staging'"""),
+        ("subscriptions", """SELECT d.dataset_id,s.consumer_department,s.status,s.enabled,s.coverage,s.gap_status,
+            s.quarantined_count,s.freshness_target_seconds,s.last_success_at,s.last_source_observation_at,s.last_reconciliation_at
+            FROM hq_integration.hq_product_admin_subscriptions s
+            JOIN hq_integration.hq_product_admins a ON a.id=s.product_admin_id
+            JOIN hq_integration.hq_product_admin_datasets d ON d.id=s.dataset_row_id
+            WHERE a.product_id='karryam' AND a.environment='staging' ORDER BY d.dataset_id"""),
+        ("dataset_cursors", """SELECT d.dataset_id,c.partition_key,c.head_sequence,c.last_sequence,c.acked_sequence,
+            c.head_sequence-c.last_sequence AS commit_lag,c.last_sequence-c.acked_sequence AS ack_lag,
+            c.gap_from,c.gap_to,c.last_success_at
+            FROM hq_integration.hq_product_admin_sync_cursors c
+            JOIN hq_integration.hq_product_admin_subscriptions s ON s.id=c.subscription_id
+            JOIN hq_integration.hq_product_admin_datasets d ON d.id=s.dataset_row_id
+            JOIN hq_integration.hq_product_admins a ON a.id=s.product_admin_id
+            WHERE a.product_id='karryam' AND a.environment='staging' ORDER BY d.dataset_id,c.partition_key"""),
+        ("metric_observations", """SELECT DISTINCT ON (m.dataset_id,m.metric_id,m.scope_key)
+            m.dataset_id,m.metric_id,m.value_state,(m.value=0) AS observed_zero,m.source_observed_at,m.freshness,m.coverage,m.source_sequence
+            FROM hq_integration.hq_product_admin_metrics m
+            JOIN hq_integration.hq_product_admins a ON a.id=m.product_admin_id
+            WHERE a.product_id='karryam' AND a.environment='staging'
+            ORDER BY m.dataset_id,m.metric_id,m.scope_key,m.window_end DESC,m.updated_at DESC,m.id""")])
     output["karryam_admin"] = database_checks("cf-product-admin-staging-karryam-admin-1", "KARRYAM_ADMIN_DATABASE_URL", [
-        ("feed_partitions", "SELECT partition_key,last_sequence,acked_sequence,last_error_code FROM karryam_admin.bridge_feed_partitions"),
+        ("feed_partitions", """SELECT partition_key,head_sequence,last_sequence,acked_sequence,
+            head_sequence-last_sequence AS commit_lag,last_sequence-acked_sequence AS ack_lag,
+            contract_revision,hold_reason,last_error_code,last_success_at,last_ack_at,
+            (SELECT count(*) FROM karryam_admin.entity_version_gaps g WHERE g.partition_key=p.partition_key AND g.repaired_at IS NULL) AS open_gaps,
+            (SELECT count(*) FROM karryam_admin.event_quarantine q WHERE q.partition_key=p.partition_key AND q.resolved_at IS NULL) AS open_quarantine
+            FROM karryam_admin.bridge_feed_partitions p ORDER BY partition_key"""),
+        ("projection_counts", """SELECT partition_key,source_service,entity_type,coverage,tombstone,count(*) AS records,
+            max(occurred_at) AS latest_source_event FROM karryam_admin.entity_projections
+            GROUP BY partition_key,source_service,entity_type,coverage,tombstone
+            ORDER BY partition_key,source_service,entity_type,coverage,tombstone"""),
+        ("recent_runs", """SELECT stage,trigger_kind,partition_key,status,error_code,started_at,finished_at
+            FROM karryam_admin.sync_runs ORDER BY started_at DESC LIMIT 50"""),
+        ("dataset_outbox", """SELECT h.dataset_id,h.partition_key,h.head_sequence,a.acked_sequence,a.acked_at
+            FROM karryam_admin.hq_outbox_heads h
+            LEFT JOIN karryam_admin.hq_outbox_acks a USING (dataset_id,partition_key)
+            ORDER BY h.dataset_id,h.partition_key,a.acked_at"""),
         ("source_coverage", "SELECT source_service,entity_type,bridge_coverage,bridge_open_gaps,bridge_freshness,bridge_backfill,observed_at FROM karryam_admin.source_coverage")])
+    if args.public_summary:
+        public_summary(output)
     print(json.dumps(output, indent=2))
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,6 +52,56 @@ test("staging release checks the canonical API CI job, not duplicate backend run
   assert.ok(p.includes('select(.name=="Verify Social Operations backend")'));
   assert.ok(p.includes('case "$api_status" in success) ;; missing|pending) pending=1 ;; *) ok=0 ;; esac'));
   assert.ok(original.includes("cache-from: type=gha,scope=ca-staging-api"));
+});
+
+test("the Karryam evidence operation cannot run a privileged release",()=>{
+  assert.ok(p.includes("connection-check, karryam-audit,"));
+  assert.ok(p.includes("op=karryam-audit; auto=false"));
+  assert.ok(p.includes("! grep -Ev"));
+  const start=p.indexOf('if [[ "$OP" == karryam-audit ]]; then');
+  const finish=p.indexOf("probe_args=()",start);
+  assert.ok(start>=0 && finish>start);
+  const block=p.slice(start,finish);
+  assert.ok(block.includes("audit-karryam-runtime.py"));
+  assert.ok(block.includes("--public-summary"));
+  assert.ok(block.includes("exit 0"));
+  assert.doesNotMatch(block,/sudo|compose/);
+});
+
+test("the staging plan distinguishes evidence-only, shared and unknown changes",(t)=>{
+  const start=p.indexOf("          set -euo pipefail",p.indexOf("      - id: p"));
+  const finish=p.indexOf("\n\n  s0:",start);
+  assert.ok(start>=0 && finish>start);
+  const plan=p.slice(start,finish).replace(/^          /gm,"");
+  const mockedGit='git() { if [[ "$1" == merge-base ]]; then return "${ANCESTRY_RESULT:-0}"; fi; printf "%s\\n" "$CHANGED_FILES"; }';
+  const audit="infrastructure/product-admin/staging/audit-karryam-runtime.py";
+  const workflow=".github/workflows/product-admin-staging-ops.yml";
+  const credential="infrastructure/product-admin/staging/bridge-credentials/install.sh";
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"pa-staging-plan-"));
+  const output=path.join(dir,"output");
+  fs.writeFileSync(output,"");
+  t.after(()=>{ fs.unlinkSync(output); fs.rmdirSync(dir); });
+  for (const [changed, expected] of [
+    [audit, "karryam-audit"],
+    [workflow, "connection-check"],
+    [[audit,credential,workflow].join("\n"), "karryam-audit"],
+    [[audit,"services/karryam-admin/src/server/index.js"].join("\n"), "deploy"],
+    ["", null],
+  ]) {
+    fs.writeFileSync(output,"");
+    const result=spawnSync("bash",["-s"],{
+      input:mockedGit+"\n"+plan,
+      encoding:"utf8",
+      env:{...process.env,BEFORE:"a".repeat(40),GITHUB_SHA:"b".repeat(40),EVENT:"push",CHANGED_FILES:changed,GITHUB_OUTPUT:output.replaceAll(path.sep,"/"),AUTO_DEPLOY:"",AUTO_CFMEET:"",CONFIRM:"",ANCESTRY_RESULT:"0"},
+    });
+    if (expected===null) assert.equal(result.status,1,result.stdout);
+    else {
+      assert.equal(result.status,0,result.stderr);
+      const state=fs.readFileSync(output,"utf8");
+      assert.ok(state.includes("operation="+expected+"\n"),state);
+      assert.ok(state.includes("cfmeet="+String(expected==="deploy")+"\n"),state);
+    }
+  }
 });
 
 
