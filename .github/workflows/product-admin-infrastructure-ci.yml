@@ -82,10 +82,14 @@ jobs:
           done
           test "$(sudo stat -c '%a %U' /etc/hq-cfmeet-bridge-credentials/backup.key)" = "400 root"
           test "$(sudo stat -c '%a' /opt/cosmicforge/hq-cfmeet-bridge-credentials/hq_cfmeet_bridge_credentials.py)" = "755"
-          systemctl is-enabled hq-cfmeet-bridge-credentials.timer
+          systemctl is-enabled hq-cfmeet-bridge-credentials.timer hq-cfmeet-bridge-credentials.path hq-cfmeet-bridge-credentials-poll.timer
+          systemctl is-active --quiet hq-cfmeet-bridge-credentials.path
+          systemctl is-active --quiet hq-cfmeet-bridge-credentials-poll.timer
+          systemctl cat hq-cfmeet-bridge-credentials.path | grep -qx 'PathChanged=/var/lib/cfmeet-bridge-rotation/cfmeet-to-hq'
+          systemctl cat hq-cfmeet-bridge-credentials-poll.timer | grep -qx 'OnUnitInactiveSec=45s'
           systemctl cat hq-cfmeet-bridge-credentials.timer | grep -qx 'RandomizedDelaySec=1h'
           sudo python3 /opt/cosmicforge/hq-cfmeet-bridge-credentials/hq_cfmeet_bridge_credentials.py status             | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["side"] == "hq" and d["active"] is False, d; print("status ok (inactive: no CF Meet files on the runner)")'
-          sudo systemctl disable --now hq-cfmeet-bridge-credentials.timer
+          sudo systemctl disable --now hq-cfmeet-bridge-credentials.timer hq-cfmeet-bridge-credentials.path hq-cfmeet-bridge-credentials-poll.timer
       - name: Empty placeholder env files at the real host paths (disposable runner; compose requires them to exist)
         run: |
           sudo install -d /etc/cosmicforge/staging

@@ -367,10 +367,18 @@ calls this as its last step. You can re-run it at any time:
 sudo bash infrastructure/product-admin/staging/bridge-credentials/install.sh
 ```
 
-This installs a daily systemd timer, `hq-cfmeet-bridge-credentials.timer`
-(`RandomizedDelaySec=1h`, `Persistent=true`), and a root-only backup key. It
-ends with a dry run. Copy `/etc/hq-cfmeet-bridge-credentials/backup.key` to
-the operator vault.
+The installer preserves the current agent configuration and backup key on upgrade.
+It checks the installation with a dry run before enabling these triggers:
+
+- `hq-cfmeet-bridge-credentials.timer` keeps the daily expiration pass and missed-run recovery.
+- `hq-cfmeet-bridge-credentials.path` wakes the agent when the CF Meet inbox directory changes.
+- `hq-cfmeet-bridge-credentials-poll.timer` runs within 45 seconds of an idle service, with a one-second timer accuracy. It covers boot, missed notifications and messages deferred while HQ is inactive.
+
+Verify each unit is active. The inbox uses change notifications so a deferred message does
+not keep the service active. A retry of a known verification ID gets its saved reply.
+If the agent stops during a file swap, it restores the prior files and checks signed connectivity
+before processing new messages. Keep an offline copy of
+`/etc/hq-cfmeet-bridge-credentials/backup.key` in the operator vault.
 
 **Prerequisite at CF Meet.** The probe reads `bridge.health.read` (purpose
 `ops-incident`) and `bridge.capabilities.read` as the staff subject

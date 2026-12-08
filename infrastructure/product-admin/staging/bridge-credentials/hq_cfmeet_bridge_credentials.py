@@ -763,6 +763,8 @@ class Agent:
                 else:
                     with open(path, "rb") as f:
                         msg = json.loads(f.read().decode("utf-8"))
+            except FileNotFoundError:
+                continue  # the sender may withdraw an expired message
             except (OSError, ValueError):
                 problem = "MESSAGE_NOT_JSON"
             if not problem:
@@ -775,7 +777,8 @@ class Agent:
                 elif not isinstance(msg.get("type"), str) or not TYPE_RE.match(msg["type"]):
                     problem = "MESSAGE_TYPE_INVALID"
             msgs.append((name, path, msg if not problem else None, problem))
-        msgs.sort(key=lambda m: ((m[2] or {}).get("created_at") or "", m[0]))
+        msgs.sort(key=lambda m: ((m[2] or {}).get("type") != "verify.request",
+                                 (m[2] or {}).get("created_at") or "", m[0]))
         return msgs
 
     def move_message(self, name, path, where):
@@ -786,7 +789,11 @@ class Agent:
         target, n = os.path.join(d, name), 2
         while os.path.exists(target):
             target, n = os.path.join(d, name[:-5] + "-" + str(n) + ".json"), n + 1
-        os.replace(path, target)
+        try:
+            os.replace(path, target)
+        except FileNotFoundError:
+            if os.path.exists(path):
+                raise
 
     # ---------------- runtime verification ----------------
 
@@ -821,18 +828,28 @@ class Agent:
             swap.rollback()
             reason = e.code if isinstance(e, AgentError) else "SWAP_IO_FAILED"
             self.audit("swap.failed", id=flow_id, reason=reason)
+            if swap.changes:
+                self.finish_swap_rollback(flow_id)
             return False, reason
         self.audit("swap.applied", id=flow_id, count=len(swap.changes))
         ok, code = self.verify_runtime(recreate=True)
         if ok:
+            swap.finish()
             return True, None
         swap.rollback()
         self.audit("swap.rolled_back", id=flow_id, reason=code)
-        rok, rcode = self.verify_runtime(recreate=True)
-        if not rok:
-            self.state["sticky_alerts"]["CFMEET_BRIDGE_ROLLBACK_VERIFY_FAILED"] = iso(self.hooks.now())
-            self.audit("rollback.verify_failed", id=flow_id, reason=rcode)
+        self.finish_swap_rollback(flow_id)
         return False, code
+
+    def finish_swap_rollback(self, flow_id=None):
+        ok, code = self.verify_runtime(recreate=True)
+        if ok:
+            Swap(self).finish()
+        else:
+            self.state["sticky_alerts"]["CFMEET_BRIDGE_ROLLBACK_VERIFY_FAILED"] = iso(self.hooks.now())
+            self.save_state()
+            self.audit("rollback.verify_failed", id=flow_id, reason=code)
+        return ok
 
     # ---------------- HQ-initiated flows ----------------
 
@@ -1229,6 +1246,19 @@ class Agent:
             return cf[mtype](msg, ctx)
         return "rejected", "UNKNOWN_MESSAGE_TYPE"
 
+    def replay_reply(self, msg, outcome):
+        # Repeat the saved receipt without probing again or repeating trust changes.
+        kind, fid = msg["type"], msg["id"]
+        replies = {"server-pin.add": ("server-pin.added", "server-pin.failed", ("PIN_ADDED",)),
+                   "server-pin.remove": ("server-pin.removed", "server-pin.failed", ("PIN_REMOVED", "PIN_NOT_PRESENT")),
+                   "verify.request": ("verify.ok", "verify.failed", ("VERIFY_OK",))}
+        if kind in replies:
+            success, failure, accepted = replies[kind]
+            if outcome in accepted:
+                self.send(success, fid)
+            else:
+                self.send(failure, fid, reason=outcome)
+
     def process_inbox(self):
         results = []
         for name, path, msg, problem in self.inbox_messages():
@@ -1240,6 +1270,7 @@ class Agent:
             key = msg["id"] + ":" + msg["type"]
             if key in self.state["handled"]:
                 self.audit("message.duplicate", id=msg["id"], type=msg["type"])
+                self.replay_reply(msg, self.state["handled"][key]["outcome"])
                 self.move_message(name, path, "processed")
                 results.append({"id": msg["id"], "type": msg["type"], "outcome": "duplicate"})
                 continue
@@ -1402,6 +1433,12 @@ class Agent:
             self.load_state()
             if not dry_run:
                 self.ensure_spool()
+                if self.state.get("runtime_swap"):
+                    Swap(self).rollback()
+                    if not self.finish_swap_rollback():
+                        self.write_status(self.status_doc(self.inspect()))
+                        raise AgentError("CFMEET_BRIDGE_ROLLBACK_VERIFY_FAILED")
+                    self.audit("swap.recovered")
             ctx = self.inspect()
             self.audit("run.start", detail=ctx["inactive_reason"] or "ACTIVE")
             handled = self.process_inbox()
@@ -1509,7 +1546,11 @@ class Swap:
 
     def __init__(self, agent):
         self.agent = agent
-        self.changes = []
+        self.changes = agent.state.get("runtime_swap", [])
+
+    def finish(self):
+        if self.agent.state.pop("runtime_swap", None):
+            self.agent.save_state()
 
     def write(self, path, data, default_meta):
         a = self.agent
@@ -1521,21 +1562,25 @@ class Swap:
         meta = a.file_meta(path, default_meta)
         if existed:
             a.atomic_write(path + ".prev", a.read_file(path), meta)
-        a.atomic_write(path, data, meta)
         self.changes.append((path, existed))
+        a.state["runtime_swap"] = self.changes
+        a.save_state()
+        a.atomic_write(path, data, meta)
 
     def rollback(self):
         a = self.agent
         for path, existed in reversed(self.changes):
+            direct_secret = os.path.dirname(os.path.normpath(path)) == a.paths.secrets_dir and not path.endswith(".prev")
+            if path != a.paths.env_file and not direct_secret:
+                raise AgentError("ROLLBACK_PATH_INVALID")
             if existed:
                 prev = path + ".prev"
                 a.atomic_write(path, a.read_file(prev), a.file_meta(prev, a.file_meta(path, (0, 0, 0o600))))
             else:
                 try:
                     os.unlink(path)
-                except OSError:
+                except FileNotFoundError:
                     pass
-        self.changes = []
 
 
 def main(argv=None, agent=None):
