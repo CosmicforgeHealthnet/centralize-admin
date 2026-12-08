@@ -136,13 +136,14 @@ jobs:
           set -euo pipefail
           if [[ "$EVENT" == push ]]; then
             sha="$GITHUB_SHA"
+            [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]] &&
+              git merge-base --is-ancestor "$BEFORE" "$sha" &&
+              files=$(git -c core.quotePath=true diff --no-renames --name-only "$BEFORE" "$sha") &&
+              [[ -n "$files" ]] || { echo "::error::Cannot classify the staging push safely."; exit 1; }
             credentials_only=false
             # The root-owned rotation agent uses a separate installer. Keep
             # all application images in place when only this agent changes.
-            if [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]] &&
-               git merge-base --is-ancestor "$BEFORE" "$sha" &&
-               files=$(git -c core.quotePath=true diff --no-renames --name-only "$BEFORE" "$sha") &&
-               [[ "$files" == *infrastructure/product-admin/staging/bridge-credentials/* ]]; then
+            if [[ "$files" == *infrastructure/product-admin/staging/bridge-credentials/* ]]; then
               credentials_only=true
               while IFS= read -r file; do
                 case "$file" in
@@ -155,8 +156,10 @@ jobs:
             else op=deploy; auto=true; fi
             # Evidence changes need the existing unprivileged staging account.
             # Keep mixed changes on their normal release path.
-            if [[ "${files:-}" == *infrastructure/product-admin/staging/audit-karryam-runtime.py* ]] &&
-               ! grep -Ev '^(infrastructure/product-admin/staging/audit-karryam-runtime[.]py|[.]github/workflows/product-admin-staging-ops[.]yml|infrastructure/scripts/tests/product-admin-staging-connection[.]test[.]mjs)$' <<< "$files" >/dev/null; then
+            if ! grep -Ev '^([.]github/workflows/product-admin-staging-ops[.]yml|infrastructure/scripts/tests/product-admin-staging-connection[.]test[.]mjs)$' <<< "$files" >/dev/null; then
+              op=connection-check; auto=false
+            elif grep -Fxq infrastructure/product-admin/staging/audit-karryam-runtime.py <<< "$files" &&
+               ! grep -Ev '^(infrastructure/product-admin/staging/(audit-karryam-runtime[.]py|bridge-credentials/.*)|docs/product-admin/cfmeet-admin-go-live[.]md|[.]github/workflows/product-admin-(staging-ops|platform-ci|infrastructure-ci)[.]yml|infrastructure/scripts/tests/product-admin-staging-connection[.]test[.]mjs)$' <<< "$files" >/dev/null; then
               op=karryam-audit; auto=false
             fi
           else op="$OP"; sha="${INPUT_SHA:-$GITHUB_SHA}"; auto=false; fi
@@ -387,7 +390,7 @@ jobs:
           # The staging account reads the diagnostic without sudo.
           mkdir -p _evidence
           if [[ "$OP" == karryam-audit ]]; then
-            "$RUNNER_TEMP/ssh" 'python3 -I -' < infrastructure/product-admin/staging/audit-karryam-runtime.py > _evidence/karryam-runtime-audit.json
+            "$RUNNER_TEMP/ssh" 'python3 -I - --public-summary' < infrastructure/product-admin/staging/audit-karryam-runtime.py > _evidence/karryam-runtime-audit.json
             jq -e '.read_only == true and (.signed_policy | type == "object")' _evidence/karryam-runtime-audit.json >/dev/null
             exit 0
           fi

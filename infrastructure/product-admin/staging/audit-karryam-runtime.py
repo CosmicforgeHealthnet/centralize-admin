@@ -5,6 +5,7 @@ Uses Docker inspect and SELECT-only transactions in the two integration services
 Never prints environment values, credentials, source business rows or policy keys.
 Does not restart services, change flags, enroll principals or grant staff access.
 """
+import argparse
 import datetime
 import json
 import subprocess
@@ -146,7 +147,24 @@ const db=new Client({connectionString:process.env[ENV_NAME],connectionTimeoutMil
             rows.append(json.loads(line))
     return {"succeeded": result.returncode == 0, "checks": rows}
 
+def public_summary(output):
+    # GitHub Actions artifacts in this repository are public. Keep consistent
+    # partition labels within this report without publishing scope identifiers.
+    output["signed_policy"].pop("rules", None)
+    labels = {}
+    for service in ("hq", "karryam_admin"):
+        for check in output[service]["checks"]:
+            for row in check.get("rows", []):
+                row.pop("approved_signer_kid", None)
+                key = row.get("partition_key")
+                if key is not None:
+                    row["partition_key"] = labels.setdefault(key, f"partition-{len(labels)+1}")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--public-summary", action="store_true", help="omit policy rules, signer IDs and real partition identifiers")
+    args = parser.parse_args()
     output = {"checked_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "read_only": True, "source_services": [], "caveat": "Running containers and static flags do not prove an authorized live source read."}
     for title, owner, names in SERVICES:
@@ -202,6 +220,8 @@ def main():
             LEFT JOIN karryam_admin.hq_outbox_acks a USING (dataset_id,partition_key)
             ORDER BY h.dataset_id,h.partition_key,a.acked_at"""),
         ("source_coverage", "SELECT source_service,entity_type,bridge_coverage,bridge_open_gaps,bridge_freshness,bridge_backfill,observed_at FROM karryam_admin.source_coverage")])
+    if args.public_summary:
+        public_summary(output)
     print(json.dumps(output, indent=2))
 
 if __name__ == "__main__":
