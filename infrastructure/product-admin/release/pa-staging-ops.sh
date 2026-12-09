@@ -1166,7 +1166,6 @@ auto_deploy_karryam() {
   [[ -f "$images" && ! -L "$images" ]] || die "the existing shared release must be recorded"
   if [[ -e "$pending" ]]; then
     recover_karryam
-    die "recovered an interrupted Karryam rollout; submit a fresh certified deployment"
   fi
   pic="$(sed -n 's/^PIC_IMAGE=//p' "$images")"
   previous="$(sed -n 's/^KARRYAM_ADMIN_IMAGE=//p' "$images")"

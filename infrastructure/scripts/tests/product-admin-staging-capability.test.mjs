@@ -159,15 +159,9 @@ if [[ "$first" == 0 ]]; then
 elif [[ "$MODE" == interrupt ]]; then
   [[ "$first" == 23 ]]
   [[ -f "$tmp/karryam-pending/previous.env" && $(wc -l < "$tmp/apply") -eq 1 ]]
-  set +e
-  ( set -e; auto_deploy_karryam )
-  second=$?
-  set -e
-  [[ "$second" == 1 ]]
-  [[ ! -e "$tmp/karryam-pending" && $(wc -l < "$tmp/apply") -eq 2 ]]
-  grep -Fxq 'KARRYAM_ADMIN_IMAGE=karryam-admin@old' "$tmp/images.env"
   MODE=success auto_deploy_karryam
-  [[ $(wc -l < "$tmp/apply") -eq 3 ]]
+  [[ ! -e "$tmp/karryam-pending" && $(wc -l < "$tmp/apply") -eq 3 ]]
+  grep -Fxq 'KARRYAM_ADMIN_IMAGE=karryam-admin@old' "$tmp/run/karryam-rolled-back/previous.env"
   grep -Fxq "KARRYAM_ADMIN_IMAGE=$PA_KA_IMAGE" "$tmp/images.env"
 else
   [[ "$MODE" == rollback && $(wc -l < "$tmp/apply") -eq 2 ]]
@@ -176,7 +170,7 @@ fi
 `;
   for(const mode of ["success","rollback","interrupt"]) {
     const result=execFileSync("bash",["-s"],{input:operation+"\n"+fixture,encoding:"utf8",env:{...process.env,MODE:mode}});
-    assert.match(result,mode==="success"?/"already_applied":true/:mode==="rollback"?/prior image was restored/:/recovered an interrupted Karryam rollout/);
+    assert.match(result,mode==="success"?/"already_applied":true/:mode==="rollback"?/prior image was restored/:/PA_KARRYAM_ROLLED_BACK .*\nPA_KARRYAM_DEPLOYMENT /);
   }
 });
 
