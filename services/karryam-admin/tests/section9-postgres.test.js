@@ -69,7 +69,7 @@ test("Section 9: Karryam Admin database governance on disposable PostgreSQL", { 
     const clean = await preview({ connectionString: d.migrationUrl, runtimeRole: d.runtime });
     assert.equal(clean.ok, true, JSON.stringify(clean.errors));
     assert.deepEqual(clean.pending, []);
-    assert.equal(clean.backup_required, false);
+    assert.equal(clean.automatic_compatible, true);
     assert.equal(JSON.stringify(clean).includes(d.password), false, "credentials never appear in preview output");
   });
 
@@ -79,7 +79,7 @@ test("Section 9: Karryam Admin database governance on disposable PostgreSQL", { 
     const url = d.url(fresh, d.migrator);
     const pv = await preview({ connectionString: url, runtimeRole: d.runtime });
     assert.deepEqual(pv.pending.map((p) => p.version), listMigrations().map((m) => m.version));
-    assert.equal(pv.backup_required, true);
+    assert.equal(pv.automatic_compatible, true);
     assert.ok(pv.pending.find((p) => p.version === "003_section_9_data_governance").counts.TABLE_REWRITE >= 1, "the hq_outbox rewrite is surfaced for review");
     assert.deepEqual(pv.pending.flatMap((p) => p.blocking), []);
     const c = new Client({ connectionString: url });
@@ -87,6 +87,27 @@ test("Section 9: Karryam Admin database governance on disposable PostgreSQL", { 
     const { rows: [s] } = await c.query(`SELECT to_regnamespace('karryam_admin') AS ns`);
     await c.end();
     assert.equal(s.ns, null, "preview created nothing");
+  });
+
+  await t.test("automatic migrations add compatible columns and refuse destructive changes before applying any pending files", async () => {
+    const alternate = await createDisposable("ka_t9_auto");
+    t.after(() => alternate.drop());
+    await migrate({ connectionString: alternate.migrationUrl, compatibleOnly: true });
+    const db = await alternate.owner();
+    const dir = alternate.migrationsUpTo(listMigrations().length);
+    fs.writeFileSync(path.join(dir, "997_expand.sql"), "ALTER TABLE karryam_admin.metric_snapshots ADD COLUMN rollout_test_note text;\n");
+    const unsafe = path.join(dir, "998_contract.sql");
+    fs.writeFileSync(unsafe, "ALTER TABLE karryam_admin.metric_snapshots DROP COLUMN unit;\n");
+    const options = { connectionString: alternate.migrationUrl, dir };
+    assert.equal((await preview(options)).automatic_compatible, false);
+    await rejects(migrate({ ...options, compatibleOnly: true }), /AUTOMATIC_MIGRATION_NOT_COMPATIBLE:998_contract/);
+    assert.equal((await db.query("SELECT count(*)::int AS n FROM karryam_admin.schema_migrations WHERE version LIKE '997_%'")).rows[0].n, 0);
+    fs.unlinkSync(unsafe);
+    assert.equal((await preview(options)).automatic_compatible, true);
+    assert.deepEqual((await migrate({ ...options, compatibleOnly: true })).applied, ["997_expand"]);
+    assert.deepEqual((await migrate({ ...options, compatibleOnly: true })).applied, []);
+    const result = await db.query("SELECT unit, rollout_test_note FROM karryam_admin.metric_snapshots");
+    assert.deepEqual(result.fields.map(({ name }) => name), ["unit", "rollout_test_note"]);
   });
 
   await t.test("9.5 concurrent runs serialize on the advisory lock; an interrupted migration leaves nothing behind", async () => {
