@@ -74,7 +74,7 @@ test("Section 9: CF Meet Admin database governance on disposable PostgreSQL", { 
     const clean = await preview({ connectionString: d.migrationUrl, runtimeRole: d.runtime });
     assert.equal(clean.ok, true, JSON.stringify(clean.errors));
     assert.deepEqual(clean.pending, []);
-    assert.equal(clean.backup_required, false);
+    assert.equal(clean.automatic_compatible, true);
     assert.equal(JSON.stringify(clean).includes(d.password), false, "credentials never appear in preview output");
   });
 
@@ -84,7 +84,7 @@ test("Section 9: CF Meet Admin database governance on disposable PostgreSQL", { 
     const url = d.url(fresh, d.migrator);
     const pv = await preview({ connectionString: url, runtimeRole: d.runtime });
     assert.deepEqual(pv.pending.map((p) => p.version), listMigrations().map((m) => m.version));
-    assert.equal(pv.backup_required, true);
+    assert.equal(pv.automatic_compatible, true);
     assert.ok(pv.pending.find((p) => p.version === "003_section_9_data_governance").counts.TABLE_REWRITE >= 1, "the hq_outbox rewrite is surfaced for review");
     assert.deepEqual(pv.pending.flatMap((p) => p.blocking), []);
     const c = new Client({ connectionString: url });

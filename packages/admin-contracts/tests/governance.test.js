@@ -9,6 +9,25 @@ const C = require("..");
 
 const MS = C.migrationSafety;
 
+test("automatic expansion accepts additive tables and nullable columns in the service schema", () => {
+  const schema = "example_admin";
+  assert.equal(MS.isCompatibleExpansion(`
+    CREATE TABLE example_admin.example (id uuid PRIMARY KEY, label text);
+    ALTER TABLE example_admin.previous ADD COLUMN correlation_id uuid;
+  `, schema), true);
+  for (const statement of [
+    "ALTER TABLE another_admin.previous ADD COLUMN correlation_id uuid",
+    "ALTER TABLE example_admin.previous ADD COLUMN correlation_id uuid NOT NULL",
+    "ALTER TABLE example_admin.previous ADD COLUMN correlation_id uuid DEFAULT gen_random_uuid()",
+    "ALTER TABLE example_admin.previous DROP COLUMN correlation_id",
+    "CREATE TABLE example_admin.example AS SELECT * FROM example_admin.previous",
+    "CREATE TABLE example_admin.example (id uuid REFERENCES example_admin.previous(id))",
+    "ALTER TABLE example_admin.previous ADD COLUMN correlation_id uuid; TRUNCATE example_admin.previous",
+  ]) {
+    assert.equal(MS.isCompatibleExpansion(statement, schema), false, statement);
+  }
+});
+
 test("statement splitting respects comments, quotes and dollar-quoted bodies", () => {
   const sql = `-- comment; with semicolon
 CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'a;b'; END; $$;
