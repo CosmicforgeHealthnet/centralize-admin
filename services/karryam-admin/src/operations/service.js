@@ -209,10 +209,8 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
     let staff;
     try { staff = bridgeStaffContext(ctx.delegation, config.bridge, nowS, R.needsZoneTenant(source) ? { zone: scope.zone, tenant: scope.tenant } : {}); }
     catch (err) { throw new P("FORBIDDEN", err instanceof StaffContextError ? err.reason : "STAFF_CONTEXT_INVALID"); }
-    // HQ approval (plan C2): owner-command submits need one exactly when the
-    // pinned owner dictionary marks params.body.action RequiresApproval (an
-    // action outside the dictionary is refused); every other command when it
-    // is R3/R4. A presented approval is verified and forwarded whenever present.
+    // Owner-command approval follows the combined HQ and source action rules.
+    // Other commands require approval at R3/R4. Check any presented approval.
     const dictionary = R.ownerDictionary(source.id);
     if (dictionary && !(typeof params.body.action === "string" && Object.prototype.hasOwnProperty.call(dictionary.actions, params.body.action))) {
       throw new P("INVALID_REQUEST", "OWNER_ACTION_UNKNOWN");
@@ -237,9 +235,8 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
     // The source body's approval_id is HQ's approval ID (or "" without one);
     // HQ may send "" (the approval ID did not exist when the command was
     // drafted) or the ID itself. Validated against the source schema after.
-    // An owner action that needs no approval always carries "": the owner
-    // contract refuses an approval_id there, while a presented HQ approval
-    // still travels (verified) as the staff-assertion claim.
+    // For an owner action that requires approval only at HQ, the source
+    // accepts the same approval as optional and records its receipt.
     let body = params.body;
     const bodyApproval = approval && (needsApproval || !dictionary) ? approval : null;
     if (Object.prototype.hasOwnProperty.call(body, "approval_id")) {

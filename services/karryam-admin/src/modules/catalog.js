@@ -83,8 +83,8 @@ function commandExposure(cap, config) {
 }
 
 // Owner-command submits (<domain>.command.submit) decide per action: an HQ
-// approval is required exactly when the pinned owner dictionary marks
-// params.body.action RequiresApproval (approvalActions). Every other command
+// approval is required when the HQ or source policy lists params.body.action
+// (approvalActions). Every other command
 // needs one when it is R3/R4. Either way the delegation must then carry an
 // HQ approval bound to the exact command.
 function requiresApproval(cap) {
@@ -99,7 +99,7 @@ function commandNeedsApproval(cap, body) {
   if (!dictionary) return requiresApproval(cap);
   const action = body && typeof body === "object" ? body.action : undefined;
   const spec = typeof action === "string" && Object.prototype.hasOwnProperty.call(dictionary.actions, action) ? dictionary.actions[action] : null;
-  return spec ? spec.requires_approval === true : true;
+  return spec ? R.approvalActions(cap.id).includes(action) : true;
 }
 
 // Closed request schema: the exact Bridge body travels in params.body and is

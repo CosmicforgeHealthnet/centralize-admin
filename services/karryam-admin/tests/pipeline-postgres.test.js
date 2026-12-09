@@ -130,6 +130,30 @@ test("Stage A and Stage B on disposable PostgreSQL", { skip: !ADMIN_URL && "KARR
     void outCount;
   });
 
+  await t.test("a failed signed head check makes prior zero lag unavailable until verified again", async () => {
+    const s = scope("tenant-a");
+    const key = partitionKeyFor(s);
+    const metric = "karryam.sync.bridge_lag_events";
+    const pending = () => latestMetric("tenant-a", metric);
+    const initial = await pending();
+    assert.equal(initial.value_state, "OBSERVED");
+    assert.equal(Number(initial.value), 0);
+    const c = createBridgeConsumer({ feed: feedFor("tenant-a"), store, bridgeClient: {
+      call: async () => { throw Object.assign(new Error("not enrolled"), { category: "UNAUTHORIZED" }); },
+    } });
+    assert.equal((await c.syncPartition(s)).status, "FAILED");
+    const unavailable = await pending();
+    assert.equal(unavailable.value_state, "UNAVAILABLE");
+    assert.equal(unavailable.value, null);
+    assert.equal(Number((await store.partition(key)).head_sequence), 4, "keep the last observed head for diagnostics");
+
+    const normal = await consumerFor("tenant-a");
+    assert.equal((await normal.syncPartition(s)).status, "SUCCEEDED");
+    const recovered = await pending();
+    assert.equal(recovered.value_state, "OBSERVED");
+    assert.equal(Number(recovered.value), 0);
+  });
+
   await t.test("tombstones, older versions and entity-version gaps; snapshot backfill repairs the gap", async () => {
     const s = scope("tenant-b");
     const c = await consumerFor("tenant-b");
