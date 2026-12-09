@@ -89,11 +89,19 @@ async function applyRuntimeGrants(client, role) {
 
 // A running previous image must still be able to read and write its tables.
 function isCompatibleExpansion(sql) {
-  const name = "(?:karryam_admin\\.)?[a-z_][a-z0-9_]*";
+  const identifier = "[a-z_][a-z0-9_]*";
+  const name = SCHEMA + "\\." + identifier;
   const type = "(?:text|boolean|bigint|integer|uuid|timestamptz|jsonb|numeric|date)";
-  const nullableColumn = new RegExp("^ALTER TABLE (?:IF EXISTS )?" + name +
-    " ADD COLUMN (?:IF NOT EXISTS )?[a-z_][a-z0-9_]* " + type + "(?: NULL)?$", "i");
-  return MS.splitStatements(sql).every((statement) => nullableColumn.test(statement.trim().replace(/\s+/g, " ")));
+  const column = identifier + " " + type;
+  const addColumn = new RegExp("^ALTER TABLE (?:IF EXISTS )?" + name +
+    " ADD COLUMN (?:IF NOT EXISTS )?" + column + "(?: NULL)?$", "i");
+  const newColumn = column + "(?: NULL| NOT NULL| PRIMARY KEY| UNIQUE)?";
+  const createTable = new RegExp("^CREATE TABLE (?:IF NOT EXISTS )?" + name +
+    " *\\( *" + newColumn + "(?: *, *" + newColumn + ")* *\\)$", "i");
+  return MS.splitStatements(sql).every((statement) => {
+    const canonical = statement.replace(/\s+/g, " ");
+    return addColumn.test(canonical) || createTable.test(canonical);
+  });
 }
 
 async function emptyMigrationSchema(client) {
