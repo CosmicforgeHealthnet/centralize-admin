@@ -116,6 +116,57 @@ const safe=(value)=>typeof value==='string' && /^[A-Z][A-Z_0-9]{0,95}$/.test(val
         pass
     return {"result": "PROBE_UNAVAILABLE"}
 
+def compare_signed_catalog():
+    # Reuse PIC's actual staging endpoint and enrolled signer. The existing
+    # active catalog is read with the service's own role in a read-only transaction.
+    script = r"""const { Client } = require('pg');
+const { loadConfig } = require('./src/config');
+const { clientFor } = require('./src/registry/endpoints');
+const C = require('../../packages/admin-contracts');
+(async () => {
+  const config = loadConfig();
+  if (!config.enabled || config.environment !== 'staging') return { result: 'ENVIRONMENT_REFUSED' };
+  const db = new Client({connectionString: config.databaseUrl, connectionTimeoutMillis: 3000, statement_timeout: 5000});
+  let row;
+  await db.connect();
+  try {
+    await db.query('BEGIN READ ONLY');
+    const { rows } = await db.query(
+      'SELECT p.product_id,p.endpoint_ref,p.environment,p.workload_identity,p.service_instance_id,p.approved_signer_kid,' +
+      'p.manifest_revision,c.revision AS active_revision,c.catalog ' +
+      'FROM hq_integration.hq_product_admins p JOIN hq_integration.hq_product_admin_contracts c ' +
+      'ON c.id=p.current_contract_id AND c.product_admin_id=p.id AND c.status=\'ACTIVE\' ' +
+      'WHERE p.product_id=$1 AND p.environment=$2 AND p.lifecycle_status=$3',
+      ['karryam','staging','ENABLED']);
+    if (rows.length !== 1) return { result: 'ACTIVE_CONTRACT_NOT_FOUND' };
+    [row] = rows;
+    await db.query('COMMIT');
+  } finally { await db.end(); }
+  if (!row.approved_signer_kid || !config.trustStore.isCurrent()) return { result: 'TRUST_NOT_CURRENT' };
+  const response = await clientFor(config.endpoints, row).getManifest();
+  if (response.status !== 200) return { result: 'MANIFEST_UNAVAILABLE' };
+  const verified = C.verifyManifest(response.json.result, {
+    trustStore: config.trustStore, now: Date.now(),
+    expected: { productId: 'karryam', environment: 'staging', serviceInstanceId: row.service_instance_id,
+      workloadIdentity: row.workload_identity, signerKid: row.approved_signer_kid, minimumRevision: row.manifest_revision || undefined },
+  });
+  const comparison = C.compareCatalogs(row.catalog, verified.manifest);
+  return { result: 'VERIFIED', active_revision: row.active_revision, manifest_revision: verified.manifest.manifest_revision,
+    decision: comparison.decision, changes: comparison.changes };
+})().then(r => console.log(JSON.stringify(r))).catch(e => {
+  const reason = typeof e.reason === 'string' && /^[A-Z0-9_]{2,96}$/.test(e.reason) ? e.reason : 'COMPARISON_FAILED';
+  console.log(JSON.stringify({ result: reason }));
+});"""
+    try:
+        result = command(["docker", "exec", "--user", "10002:10002",
+            "cf-product-admin-staging-product-integration-core-1", "node", "-e", script], timeout=20)
+        if result.returncode == 0:
+            return json.loads(result.stdout)
+    except (subprocess.TimeoutExpired, ValueError):
+        pass
+    return {"result": "PROBE_UNAVAILABLE"}
+
+
 def database_checks(container, env_name, queries):
     # This code runs inside the service, using only its own existing runtime DB role.
     script = """const {Client}=require('pg');
@@ -150,6 +201,14 @@ const db=new Client({connectionString:process.env[ENV_NAME],connectionTimeoutMil
 def public_summary(output):
     # GitHub Actions artifacts in this repository are public. Keep consistent
     # partition labels within this report without publishing scope identifiers.
+    comparison = output.get("signed_catalog_comparison", {})
+    changes = comparison.pop("changes", [])
+    if changes:
+        counts = {}
+        for change in changes:
+            key = change["severity"] + ":" + change["kind"]
+            counts[key] = counts.get(key, 0) + 1
+        comparison["change_counts"] = counts
     output["signed_policy"].pop("rules", None)
     labels = {}
     for service in ("hq", "karryam_admin"):
@@ -178,6 +237,7 @@ def main():
     output["karryam_admin_worker"] = public_metadata(worker) if worker else None
     output["signed_feed_probe"] = signed_feed_probe(worker) if worker else {"result": "WORKER_UNAVAILABLE"}
     output["signed_policy"] = signed_policy_summary(bridge) if bridge else {"configured": False}
+    output["signed_catalog_comparison"] = compare_signed_catalog()
     output["hq"] = database_checks("cf-product-admin-staging-product-integration-core-1", "PIC_DATABASE_URL", [
         ("products", """SELECT product_id,lifecycle_status,health_status,health_checked_at,sync_status,drift_status,
             operations_enabled,approved_signer_kid,manifest_revision,manifest_expires_at
