@@ -79,9 +79,8 @@ test("scoped Karryam deployment applies and rolls back only its app services", (
   const changes=body.split("\n").filter((line)=>line.includes(" up -d "));
   assert.equal(changes.length,2);
   for(const line of changes) assert.match(line,/--no-deps --no-build --pull never "\$\{app\[@\]\}"/);
-  assert.doesNotMatch(body,/--remove-orphans|migrate_service apply|stop_cfmeet|restore_previous/);
-  assert.match(body,/AUTO_POST_MIGRATION=1 migrate_service preview karryam/);
-  assert.match(body,/\[\[ "\$before" != "\$after" \]\]/);
+  assert.doesNotMatch(body,/--remove-orphans|stop_cfmeet|restore_previous|verified_backup|verify_deploy|cm_bridge_env/);
+  assert.match(body,/migrate_service compatible karryam/);
   for (const operation of ["prepare_host","deploy","auto_deploy","migrate_apply","rollback","disable"]) {
     assert.match(ops, new RegExp("^"+operation+'\\(\\) \\{\\n  require_root\\n  \\[\\[ ! -e "\\$RELEASE_DIR/karryam-pending"', "m"));
   }
@@ -95,27 +94,22 @@ set -euo pipefail
 tmp=$(mktemp -d)
 cleanup() {
   for j in "$tmp/run/karryam-committed" "$tmp/run/karryam-rolled-back" "$tmp/karryam-pending"; do
-    if [[ -d "$j" ]]; then rm -f -- "$j/previous.env" "$j/candidate.env" "$j/worker"; rmdir "$j"; fi
+    if [[ -d "$j" ]]; then rm -f -- "$j/previous.env" "$j/candidate.env" "$j/worker" "$j/app"; rmdir "$j"; fi
   done
-  rm -f -- "$tmp/images.env" "$tmp/images.env.new" "$tmp/db-b-karryam_admin.dump" "$tmp/apply" "$tmp/run/karryam-images.env" "$tmp/run/resolved.json"
+  rm -f -- "$tmp/images.env" "$tmp/images.env.new" "$tmp/apply" "$tmp/run/karryam-images.env" "$tmp/run/resolved.json"
   rmdir "$tmp/run" "$tmp"
 }
 trap cleanup EXIT
 mkdir "$tmp/run"
 printf 'PIC_IMAGE=pic\nKARRYAM_ADMIN_IMAGE=old\nCFMEET_ADMIN_IMAGE=cf\n' > "$tmp/images.env"
-printf x > "$tmp/db-b-karryam_admin.dump"
 touch "$tmp/apply"
 require_root() { :; }
 die() { printf '%s\n' "$*"; exit 1; }
 valid_ref() { return 0; }
-cm_bridge_env() { :; }
-cm_in() { return 0; }
-release_cm_on() { return 0; }
-latest_backup_directory() { printf '%s\n' "$tmp"; }
-verified_backup_age_ok() { return 0; }
+
 running() { [[ "$1" != "worker" ]]; }
 enabled_in() { return 1; }
-verify_deploy() { if [[ "$2" == "$PA_KA_IMAGE" && "$MODE" == rollback ]]; then FAILED=1; fi; }
+verify_karryam() { [[ "$1" != "$PA_KA_IMAGE" || "$MODE" != rollback ]]; }
 config_check() { printf '{"event":"config_valid"}\n'; }
 migrate_service() { :; }
 bash() { return 0; }
@@ -130,8 +124,10 @@ docker() {
     *) return 1 ;;
   esac
 }
-compose_with() {
-  if [[ "$2" == up ]]; then
+compose_karryam_with() {
+  if [[ "$2" == rm ]]; then
+    [[ "$*" != *"cfmeet-admin"* ]]
+  elif [[ "$2" == up ]]; then
     [[ "$*" == *"karryam-admin" && "$*" != *"cfmeet-admin"* ]] || exit 9
     printf '%s\n' "$1" >> "$tmp/apply"
     if [[ "$MODE" == interrupt && "$1" == "$tmp/run/karryam-images.env" ]]; then exit 23; fi
@@ -148,7 +144,7 @@ PA_KA_IMAGE="karryam-admin@sha256:$(printf '%064d' 1)"
 # satisfy the operation's product-prefix checks.
 sed -i 's/^PIC_IMAGE=pic/PIC_IMAGE=product-integration-core@old/;s/^KARRYAM_ADMIN_IMAGE=old/KARRYAM_ADMIN_IMAGE=karryam-admin@old/' "$tmp/images.env"
 PA_API_CONTAINER=api; PA_HQ_DB_CONTAINER=hqdb; PA_BRIDGE_CONTAINER=bridge; PA_BRIDGE_ADDRESS=10.231.12.10
-CTR_CM=meet; CTR_CW=meetworker; CTR_CDB=meetdb; PA_CM_RELAY_CONTAINER=relay; CTR_PIC=pic; CTR_KDB=kdb; CTR_KW=worker
+CTR_CM=meet; CTR_CW=meetworker; CTR_CDB=meetdb; PA_CM_RELAY_CONTAINER=relay; CTR_PIC=pic; CTR_KDB=kdb; CTR_KW=worker; CTR_KA=karryam
 GHCR_TOKEN=fixture; GHCR_USER=fixture; FAILED=0
 set +e
 ( set -e; auto_deploy_karryam )
@@ -242,7 +238,7 @@ test("managed env helper ships in the root bundle and auto-deploy validates befo
   assert.ok(fn.indexOf("config_check") < fn.indexOf("mv -f"), "candidate is validated before it is installed");
   assert.match(fn, /env-before/);
   const auto = ops.slice(ops.indexOf("auto_deploy() {"));
-  assert.ok(auto.indexOf("reconcile_managed_env") < auto.indexOf("migrate_service apply pic"), "managed keys settle before migrations");
+  assert.ok(auto.indexOf("reconcile_managed_env") < auto.indexOf("migrate_service compatible pic"), "managed keys settle before migrations");
 });
 
 test("env files: quoted values are normalised to what Compose reads, ambiguous ones refused by name, never by value", () => {
@@ -299,33 +295,15 @@ test("every release configuration refusal carries the service's sanitized reason
 });
 
 
-test("auto deploy checks its own backup and ignores unrelated backup directories", () => {
+test("staging deployment and migrations run independently of backup and restore", () => {
   const ops = fs.readFileSync(new URL("../../product-admin/release/pa-staging-ops.sh", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const auto = ops.slice(ops.indexOf("auto_deploy() {"));
-  assert.match(auto, /backup "\$backup_timestamp"\n  \(\( FAILED == 0 \)\) && verified_backup_age_ok "\$last_backup"/);
-  assert.doesNotMatch(auto, /last_backup="\$\((?:ls|latest_backup_directory)\b/);
-
-  const validators = ops.slice(ops.indexOf("latest_backup_directory() {"), ops.indexOf("migrate_service() {"));
-  const script = validators + String.raw`
-set -eu
-PA_HOST_ROOT=$(mktemp -d)
-trap 'rm -f -- "$recent/test.dump" "$recent/backup-evidence.json" "$recent/SHA256SUMS"; rmdir -- "$recent" "$other" "$PA_HOST_ROOT/backups" "$PA_HOST_ROOT"' EXIT
-recent="$PA_HOST_ROOT/backups/20261206T233550Z"
-other="$PA_HOST_ROOT/backups/zzz-operator-backup"
-mkdir -p "$recent" "$other"
-printf 'fixture' > "$recent/test.dump"
-printf '{"restore_verified":true}\n' > "$recent/backup-evidence.json"
-(cd "$recent" && sha256sum ./test.dump > SHA256SUMS)
-test "$(latest_backup_directory)" = "$recent"
-verified_backup_age_ok "$recent"
-if verified_backup_age_ok "$other"; then exit 1; fi
-touch -t 200001010000 "$recent/backup-evidence.json"
-if verified_backup_age_ok "$recent"; then exit 1; fi
-touch "$recent/backup-evidence.json"
-printf 'changed' >> "$recent/test.dump"
-if verified_backup_age_ok "$recent"; then exit 1; fi
-printf 'PASS: backup directory, freshness and checksum checks\n'
-`;
-  const result = execFileSync("bash", ["-c", script], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  assert.match(result, /PASS: backup directory, freshness and checksum checks/);
+  for (const [before, after] of [
+    ["auto_deploy_karryam() {", "status() {"],
+    ["auto_deploy() {", "if ! why="],
+    ["migrate_apply() {", "disable() {"],
+  ]) {
+    const operation = ops.slice(ops.indexOf(before), ops.indexOf(after, ops.indexOf(before)));
+    assert.doesNotMatch(operation, /latest_backup|verified_backup|^\s*backup\b|pg_restore/m);
+  }
+  assert.match(ops, /^backup\(\) \{/m);
 });

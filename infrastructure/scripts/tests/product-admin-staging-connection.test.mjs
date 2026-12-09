@@ -59,7 +59,7 @@ test("the Karryam evidence operation cannot run a privileged release",()=>{
   assert.ok(p.includes("op=karryam-audit; auto=false"));
   assert.ok(p.includes("! grep -Ev"));
   const start=p.indexOf('if [[ "$OP" == karryam-audit ]]; then');
-  const finish=p.indexOf("probe_args=()",start);
+  const finish=p.indexOf("exit 0",start)+"exit 0".length;
   assert.ok(start>=0 && finish>start);
   const block=p.slice(start,finish);
   assert.ok(block.includes("audit-karryam-runtime.py"));
