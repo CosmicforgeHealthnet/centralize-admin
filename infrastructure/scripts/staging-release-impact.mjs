@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { privateStagingCompose } from "./staging-private-runtime.mjs";
 
 const releaseManifest = /^services\/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\/staging-release\.json$/;
 const commit = /^[0-9a-f]{40}$/;
@@ -28,6 +29,7 @@ function readCatalog(repository, revision) {
     if (manifest.schema !== 1 || !Array.isArray(manifest.sharedInputs) || !manifest.sharedInputs.every(input)) {
       throw new Error("Invalid staging runtime manifest for " + id);
     }
+    if (manifest.runtime !== undefined) privateStagingCompose(id, "0".repeat(64), manifest.runtime);
     if (!tracked.has("services/" + id + "/Dockerfile")) throw new Error("Missing Dockerfile for " + id);
     return [{ id, directory: "services/" + id + "/", sharedInputs: manifest.sharedInputs }];
   });
@@ -41,9 +43,11 @@ export function selectStagingComponents(catalog, changedPaths) {
     || sharedInputs.some((input) => matchesPath(file, input))));
 }
 
-export function readStagingImpact({ repository, base, head, lastApplied = {} }) {
+export function readStagingImpact({ repository, base, head, lastApplied }) {
   if (!commit.test(base) || !commit.test(head)) throw new Error("Expected full staging commit IDs");
-  if (!lastApplied || typeof lastApplied !== "object" || Array.isArray(lastApplied)) throw new Error("Expected component release baselines");
+  if (lastApplied !== undefined && (!lastApplied || typeof lastApplied !== "object" || Array.isArray(lastApplied))) {
+    throw new Error("Expected component release baselines");
+  }
   const catalog = readCatalog(repository, head);
   const before = new Set(readCatalog(repository, base).map(({ id }) => id));
   const changedByBase = new Map();
@@ -56,21 +60,26 @@ export function readStagingImpact({ repository, base, head, lastApplied = {} }) 
     return changedByBase.get(start);
   }
   changedSince(base);
+  const provision = [];
   const affected = catalog.filter((component) => {
-    const deployed = Object.hasOwn(lastApplied, component.id) ? lastApplied[component.id] : undefined;
-    return (!before.has(component.id) && deployed === undefined)
-      || selectStagingComponents([component], changedSince(deployed ?? base)).length > 0;
+    const deployed = lastApplied && Object.hasOwn(lastApplied, component.id) ? lastApplied[component.id] : undefined;
+    if (deployed === undefined && (lastApplied !== undefined || !before.has(component.id))) {
+      provision.push(component.id);
+      return true;
+    }
+    return selectStagingComponents([component], changedSince(deployed === undefined ? base : deployed)).length > 0;
   });
   const present = new Set(catalog.map(({ id }) => id));
   return {
     affected: affected.map(({ id }) => id),
+    provision,
     removed: [...before].filter((id) => !present.has(id)),
   };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , base, head, deployedState] = process.argv;
-  const lastApplied = deployedState ? JSON.parse(readFileSync(deployedState, "utf8")) : {};
+  const lastApplied = deployedState ? JSON.parse(readFileSync(deployedState, "utf8")) : undefined;
   const result = readStagingImpact({ repository: process.cwd(), base, head, lastApplied });
   process.stdout.write(JSON.stringify(result) + "\n");
 }

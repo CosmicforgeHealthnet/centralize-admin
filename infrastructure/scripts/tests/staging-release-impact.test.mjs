@@ -35,17 +35,17 @@ test("staging impact selects changed components from their last successful revis
   file("services/unrelated/tests/contract.test.js", "test edit");
   const first = commit("migration and inert changes");
   const plan = (base, head, lastApplied) => readStagingImpact({ repository, base, head, lastApplied });
-  assert.deepEqual(plan(deployed, first), { affected: ["karryam"], removed: [] });
+  assert.deepEqual(plan(deployed, first), { affected: ["karryam"], provision: [], removed: [] });
   file("packages/contracts/index.js", "module.exports = {};");
   service("new-product");
   const second = commit("shared input and new product");
-  assert.deepEqual(plan(first, second), { affected: ["core", "karryam", "new-product"], removed: [] });
+  assert.deepEqual(plan(first, second), { affected: ["core", "karryam", "new-product"], provision: ["new-product"], removed: [] });
   file("docs/other.md", "new docs");
   const third = commit("docs only");
-  assert.deepEqual(plan(second, third, { karryam: deployed, core: second, "new-product": second }),
-    { affected: ["karryam"], removed: [] });
-  assert.deepEqual(plan(third, third), { affected: [], removed: [] });
+  assert.deepEqual(plan(second, third, { karryam: deployed, core: second, unrelated: deployed }),
+    { affected: ["karryam", "new-product"], provision: ["new-product"], removed: [] });
+  assert.deepEqual(plan(third, third), { affected: [], provision: [], removed: [] });
   git("rm", "-rq", "services/unrelated");
-  assert.deepEqual(plan(third, commit("remove a service")), { affected: [], removed: ["unrelated"] });
+  assert.deepEqual(plan(third, commit("remove a service")), { affected: [], provision: [], removed: ["unrelated"] });
 
 });
