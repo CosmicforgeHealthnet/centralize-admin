@@ -1083,7 +1083,8 @@ compose_karryam_with() {
 
 verify_karryam() { # immutable image, desired worker state
   local image="$1" worker="$2" id container code expected=503 n meta
-  local containers=("$CTR_KA") networks=(cf-staging-karryam-bridge cf-staging-karryam-admin-db)
+  local admin_network=cf-staging-admin-private
+  local containers=("$CTR_KA") networks=(cf-staging-karryam-bridge cf-staging-karryam-admin-db) expected_networks
   (( worker == 0 )) || containers+=("$CTR_KW")
   id="$(docker image inspect -f '{{.Id}}' "$image")" || return 1
   [[ -n "$id" ]] || return 1
@@ -1091,10 +1092,11 @@ verify_karryam() { # immutable image, desired worker state
     meta="$(docker inspect -f '{{.Image}} {{.State.Running}} {{.HostConfig.Privileged}} {{json .HostConfig.PortBindings}}' "$container")" || return 1
     [[ "$meta" == "$id true false null" || "$meta" == "$id true false {}" ]] || return 1
     [[ "$(docker exec "$container" id -u)" == 10001 ]] || return 1
-    [[ "$(docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{println $n}}{{end}}' "$container" | sort)" == "$(printf '%s
-' "${networks[@]}" | sort)" ]] || return 1
+    expected_networks=("${networks[@]}")
+    [[ "$container" != "$CTR_KA" ]] || expected_networks+=("$admin_network")
+    [[ "$(docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{println $n}}{{end}}' "$container" | sort)" == "$(printf '%s\n' "${expected_networks[@]}" | sort)" ]] || return 1
   done
-  for n in "${networks[@]}"; do
+  for n in "$admin_network" "${networks[@]}"; do
     [[ "$(docker network inspect -f '{{.Internal}}' "$n")" == true ]] || return 1
     for container in $(docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' "$n"); do
       permitted "$n" "$(role_of "$container")" || return 1
