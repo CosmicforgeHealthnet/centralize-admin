@@ -1,0 +1,39 @@
+{
+ "contract": "cfmeet-admin-bridge",
+ "contract_version": "2.2.0",
+ "contract_status": "PINNED",
+ "source_repository": "CosmicforgeHealthnet/cfmeet",
+ "source_commit": "75cd2abb69dafcf241c3fff78a688c46bac1e02c",
+ "reviewed_at": "2026-12-04",
+ "bridge_base_path": "/internal/cfmeet-admin/v1",
+ "hq_principal": "cosmicforge-hq-cfmeet-admin",
+ "product": "cfmeet",
+ "authentication": [
+  "private transport",
+  "TLS 1.3 mutual TLS with enrolled HQ client certificate fingerprint",
+  "HMAC v2 service signature (X-Service-Signature-Version: 2, X-HQ-Key-ID)",
+  "Ed25519 staff assertion bound to request_digest; approval claim on TWO_PERSON capabilities"
+ ],
+ "artifacts": {
+  "services/admin-bridge/docs/contract/openapi.json": "4efd10829f81dff44c7005fc8bb20c061dfbcbe8dd582c7ee2bade32a6b5b8fe",
+  "services/admin-bridge/docs/contract/CFMEET_ADMIN_CAPABILITY_MATRIX.json": "33bd061c11ffe92c581fd9c3600256ae901052f0951fb144d8a170f9b793a468",
+  "services/admin-bridge/docs/contract/event-adapters.v1.json": "5db9e0f2d74cc2795928a37491723ce175ab4f9f2640234e7ce7105289113c67",
+  "services/admin-bridge/docs/contract/signing-profile.md": "c675917c1893e26dffc3678a98000a2fe0cdf9bae1cfbc0e2942ccba8151fbbc",
+  "services/admin-bridge/docs/contract/SHA256SUMS": "96279d05369bc77c5207fc934473f5542965f6cac55442787d428a1cfeecfbfa"
+ },
+ "openapi": {
+  "openapi": "3.1.0",
+  "info_version": "2.2.0",
+  "path_count": 255
+ },
+ "capability_matrix": {
+  "total": 278,
+  "by_state": {
+   "READ_ONLY": 139,
+   "AVAILABLE": 124,
+   "DISABLED": 5,
+   "BLOCKED_DEPENDENCY": 10
+  }
+ },
+ "authorization_rule": "Source-matrix AVAILABLE is artifact state, never runtime authorization: HQ grants, recent MFA, operator enablement, certification, independent approval and the Bridge's signed access policy all apply."
+}

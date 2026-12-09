@@ -21,8 +21,11 @@ const PLATFORM_ROLES = {
   approver: ["integration.read", "integration.approve", "integration.suspend", "integration.revoke", "integration.subscriptions.manage"],
 };
 
-async function startHarness({ extraEndpoints = {}, extraSigners = {} } = {}) {
-  const database = await db.createDisposableDatabase();
+// defaultClaims(path) -> extra HQ delegation claims the simulated Central
+// Admin API adds to every call on that path (e.g. the HQ `sections` claim of
+// an HQ-governed product); per-call `claims` override them.
+async function startHarness({ extraEndpoints = {}, extraSigners = {}, migrationsDir, hqGovernedProducts = [], defaultClaims = null } = {}) {
+  const database = await db.createDisposableDatabase({ migrationsDir });
   const product = await startSyntheticProductAdmin();
   const endpoints = buildEndpoints({ endpoints: { ...product.endpointConfig(), ...extraEndpoints } }, { environment: "test", allowInsecureLoopback: true });
   const trustStore = buildTrustStore({ signers: { ...product.signerConfig(), ...extraSigners } }, { environment: "test" });
@@ -32,12 +35,12 @@ async function startHarness({ extraEndpoints = {}, extraSigners = {} } = {}) {
   const now = () => Date.now() + clock.offsetMs;
   const engines = [];
   const makeEngine = (options = {}) => {
-    const engine = createSyncEngine({ pool: database.pool, endpoints, environment: "test", now, leaseSeconds: 30, ...options });
+    const engine = createSyncEngine({ pool: database.pool, endpoints, environment: "test", trustStore, now, leaseSeconds: 30, ...options });
     engines.push(engine);
     return engine;
   };
   const defaultEngine = makeEngine({ workerId: "pic-worker-a" });
-  const app = createApp({ pool: database.pool, endpoints, trustStore, hqDelegationKeys, environment: "test", nonceStore: createNonceStore(database.pool), now, syncEngine: defaultEngine });
+  const app = createApp({ pool: database.pool, endpoints, trustStore, hqDelegationKeys, environment: "test", nonceStore: createNonceStore(database.pool), now, syncEngine: defaultEngine, hqGovernedProducts });
   const server = http.createServer(app);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -50,11 +53,12 @@ async function startHarness({ extraEndpoints = {}, extraSigners = {} } = {}) {
   }
 
   // Calls the PIC API as the Central Admin API would after session checks.
-  function call(who, method, path, body, { mfa = true, tamper = null, raw = false, token: forcedToken } = {}) {
+  function call(who, method, path, body, { mfa = true, tamper = null, raw = false, token: forcedToken, claims: extraClaims = {} } = {}) {
     const s = typeof who === "string" ? subject(who, { mfa }) : who;
     const payload = body === undefined ? Buffer.alloc(0) : Buffer.from(JSON.stringify(body));
     const fullPath = "/internal/pic/v1" + path;
-    const token = forcedToken || I.signDelegation({ iss: "central-admin-api", aud: "product-integration-core", sub: s.staffId, sid: s.sessionId, auth_time: s.authTime, mfa_at: s.mfaAt, tier: s.tier, bnd: I.requestBinding(method, tamper && tamper.path ? "/internal/pic/v1" + tamper.path : fullPath, payload) }, { key: hqKey, kid: "hq-k1", typ: I.TYPES.HQ, now: now() });
+    const claims = { ...(defaultClaims ? defaultClaims(path) : {}), ...extraClaims };
+    const token = forcedToken || I.signDelegation({ iss: "central-admin-api", aud: "product-integration-core", sub: s.staffId, sid: s.sessionId, auth_time: s.authTime, mfa_at: s.mfaAt, tier: s.tier, ...claims, bnd: I.requestBinding(method, tamper && tamper.path ? "/internal/pic/v1" + tamper.path : fullPath, payload) }, { key: hqKey, kid: "hq-k1", typ: I.TYPES.HQ, now: now() });
     return new Promise((resolve, reject) => {
       const headers = { Accept: "application/json" };
       if (!raw) headers["X-CF-HQ-Delegation"] = token;

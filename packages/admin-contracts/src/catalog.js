@@ -65,6 +65,10 @@ function catalogErrors(manifest) {
       } catch { errors.push("COMMAND_SCHEMA_INVALID:" + cap.id); }
     }
     for (const ds of cap.datasets) if (!datasetIds.has(ds)) errors.push("CAPABILITY_UNKNOWN_DATASET:" + cap.id);
+    if (cap.approval_actions !== undefined) {
+      if (cap.kind !== "COMMAND") errors.push("APPROVAL_ACTIONS_ON_NON_COMMAND:" + cap.id);
+      if (cap.requires_independent_approval !== false) errors.push("APPROVAL_ACTIONS_WITH_CAPABILITY_APPROVAL:" + cap.id);
+    }
   }
   for (const ds of datasets) {
     if (ds.schema_digest !== datasetSchemaDigest(ds)) errors.push("DATASET_SCHEMA_DIGEST_MISMATCH:" + ds.dataset_id);
@@ -91,6 +95,27 @@ function catalogErrors(manifest) {
       errors.push("METRIC_OBSERVATION_SCHEMA_NOT_STANDARD:" + fam.family);
     }
   }
+  errors.push(...prohibitedFieldErrors(datasets, families));
+  return errors;
+}
+
+// Field names that never belong in a generic HQ dataset, for any product
+// (Section 11.4): identity numbers, one-time codes, credentials, payment
+// secrets, raw identity documents, raw location tracks and medical records.
+// The HQ inbox carries the same rule as a database constraint.
+const PROHIBITED_FIELD = /^(nin|bvn|ssn|otp|one_time_code|password|passcode|pin|cvv|cvc|card_number|pan|iban|account_number|bank_account|routing_number|secret|api_key|access_token|refresh_token|private_key|passport_number|identity_document|id_document_image|selfie|gps_trail|location_trail|location_track|raw_location|latitude|longitude|diagnosis|medical_record|health_record|prescription)$/;
+
+function schemaPropertyNames(schema, out = [], depth = 0) {
+  if (!schema || typeof schema !== "object" || depth > 8) return out;
+  for (const [name, sub] of Object.entries(schema.properties || {})) { out.push(name); schemaPropertyNames(sub, out, depth + 1); }
+  if (schema.items) schemaPropertyNames(schema.items, out, depth + 1);
+  return out;
+}
+
+function prohibitedFieldErrors(datasets, families) {
+  const errors = [];
+  for (const ds of datasets) for (const f of ds.allowed_fields || []) if (PROHIBITED_FIELD.test(String(f.name).toLowerCase())) errors.push("PROHIBITED_FIELD:" + ds.dataset_id + "." + f.name);
+  for (const fam of families) for (const name of schemaPropertyNames(fam.payload_schema)) if (PROHIBITED_FIELD.test(String(name).toLowerCase())) errors.push("PROHIBITED_FIELD:" + fam.family + "." + name);
   return errors;
 }
 
@@ -123,4 +148,20 @@ function standardMetricObservationFamily({ family, datasetId, classification = "
   };
 }
 
-module.exports = { standardMetricObservationFamily, datasetSchemaDigest, withSchemaDigest, catalogDigest, catalogErrors, findDataset, findMetric };
+// Whether one command needs an independent (HQ) approval under its
+// capability's declared rule (build plan C2):
+//  - approval_actions present: exactly when params.body.action is listed, or
+//    is missing / not a string (fails closed);
+//  - otherwise: requires_independent_approval, or risk R3/R4.
+const APPROVAL_RISKS = Object.freeze(["R3", "R4"]);
+function commandApprovalRequired(capability, command) {
+  if (!capability || typeof capability !== "object") return true;
+  if (Array.isArray(capability.approval_actions)) {
+    const body = command && command.params && typeof command.params === "object" ? command.params.body : undefined;
+    const action = body && typeof body === "object" && !Array.isArray(body) ? body.action : undefined;
+    return typeof action !== "string" || capability.approval_actions.includes(action);
+  }
+  return capability.requires_independent_approval === true || APPROVAL_RISKS.includes(capability.risk);
+}
+
+module.exports = { commandApprovalRequired, PROHIBITED_FIELD, prohibitedFieldErrors, standardMetricObservationFamily, datasetSchemaDigest, withSchemaDigest, catalogDigest, catalogErrors, findDataset, findMetric };
