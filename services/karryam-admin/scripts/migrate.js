@@ -87,20 +87,6 @@ async function applyRuntimeGrants(client, role) {
   }
 }
 
-// A running previous image must still be able to read and write its tables.
-function isCompatibleExpansion(sql) {
-  const name = "(?:karryam_admin\\.)?[a-z_][a-z0-9_]*";
-  const type = "(?:text|boolean|bigint|integer|uuid|timestamptz|jsonb|numeric|date)";
-  const nullableColumn = new RegExp("^ALTER TABLE (?:IF EXISTS )?" + name +
-    " ADD COLUMN (?:IF NOT EXISTS )?[a-z_][a-z0-9_]* " + type + "(?: NULL)?$", "i");
-  return MS.splitStatements(sql).every((statement) => nullableColumn.test(statement.trim().replace(/\s+/g, " ")));
-}
-
-async function emptyMigrationSchema(client) {
-  const tables = await existingTables(client);
-  return tables.size === 0 || (tables.size === 1 && tables.has("schema_migrations"));
-}
-
 async function migrate({ connectionString, runtimeRole = null, runtimeConnectionString = null, dir = MIGRATIONS_DIR, compatibleOnly = false, log = () => {} }) {
   if (!connectionString) throw new Error("KARRYAM_ADMIN_MIGRATION_DATABASE_URL_REQUIRED");
   if (runtimeConnectionString && runtimeConnectionString === connectionString) throw new Error("RUNTIME_AND_MIGRATION_CREDENTIALS_MUST_DIFFER");
@@ -118,8 +104,9 @@ async function migrate({ connectionString, runtimeRole = null, runtimeConnection
     await client.query(`CREATE SCHEMA IF NOT EXISTS ${SCHEMA}`);
     await client.query(`CREATE TABLE IF NOT EXISTS ${LEDGER} (version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
     const existing = new Map((await client.query(`SELECT version, checksum FROM ${LEDGER}`)).rows.map((r) => [r.version, r.checksum]));
-    if (compatibleOnly && (existing.size || !await emptyMigrationSchema(client))) {
-      const unsafe = migrations.find((m) => !existing.has(m.version) && !isCompatibleExpansion(m.sql));
+    if (compatibleOnly) {
+      const unsafe = await MS.incompatibleAutomaticMigration(client, SCHEMA, "schema_migrations", existing.size,
+        migrations.filter((m) => !existing.has(m.version)));
       if (unsafe) throw new Error("AUTOMATIC_MIGRATION_NOT_COMPATIBLE:" + unsafe.version);
     }
     for (const known of existing.keys()) {
@@ -196,7 +183,7 @@ async function preview({ connectionString, runtimeRole = null, dir = MIGRATIONS_
       }
     }
     const { rows: ext } = await client.query("SELECT extname FROM pg_extension ORDER BY 1");
-    const automaticCompatible = (!recorded.length && await emptyMigrationSchema(client)) || pending.every((m) => isCompatibleExpansion(m.sql));
+    const automaticCompatible = !await MS.incompatibleAutomaticMigration(client, SCHEMA, "schema_migrations", recorded.length, pending);
     await client.query("ROLLBACK");
     return {
       schema: SCHEMA, server_version_num: server.version, migration_role: server.role,
@@ -224,4 +211,4 @@ if (require.main === module) {
   run.catch((err) => { log({ event: "failed", reason: MS.redactUrl(err.message) }); process.exit(1); });
 }
 
-module.exports = { migrate, preview, isCompatibleExpansion, listMigrations, GRANT_SETS, expectedRuntimePrivileges, LOCK_KEY };
+module.exports = { migrate, preview, listMigrations, GRANT_SETS, expectedRuntimePrivileges, LOCK_KEY };

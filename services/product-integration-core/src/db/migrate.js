@@ -88,7 +88,7 @@ async function applyRuntimeGrants(client, role) {
   }
 }
 
-async function migrate(client, { runtimeRole = null, dir = MIGRATIONS_DIR, log = () => {} } = {}) {
+async function migrate(client, { runtimeRole = null, dir = MIGRATIONS_DIR, compatibleOnly = false, log = () => {} } = {}) {
   if (runtimeRole !== null && !ROLE.test(runtimeRole)) throw new Error("runtime_role_invalid");
   const migrations = listMigrations(dir);
   await client.query("SELECT pg_advisory_lock($1)", [LOCK_KEY]);
@@ -101,6 +101,11 @@ async function migrate(client, { runtimeRole = null, dir = MIGRATIONS_DIR, log =
     await client.query(`CREATE TABLE IF NOT EXISTS ${LEDGER} (version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
     const { rows } = await client.query(`SELECT version, checksum FROM ${LEDGER}`);
     const applied = new Map(rows.map((r) => [r.version, r.checksum]));
+    if (compatibleOnly) {
+      const unsafe = await MS.incompatibleAutomaticMigration(client, SCHEMA, LEDGER_TABLE, applied.size,
+        migrations.filter((m) => !applied.has(m.version)));
+      if (unsafe) throw new Error("AUTOMATIC_MIGRATION_NOT_COMPATIBLE:" + unsafe.version);
+    }
     for (const known of applied.keys()) {
       if (!migrations.some((m) => m.version === known)) throw new Error("applied_migration_missing:" + known);
     }
@@ -113,6 +118,7 @@ async function migrate(client, { runtimeRole = null, dir = MIGRATIONS_DIR, log =
       }
       await client.query("BEGIN");
       try {
+        if (compatibleOnly) await client.query("SET LOCAL lock_timeout = '5s'");
         await client.query(m.sql);
         await client.query(`INSERT INTO ${LEDGER} (version, checksum) VALUES ($1, $2)`, [m.version, m.checksum]);
         await client.query("COMMIT");
@@ -147,7 +153,8 @@ async function preview(client, { runtimeRole = null, dir = MIGRATIONS_DIR } = {}
     for (const r of recorded) if (!migrations.some((m) => m.version === r.version)) errors.push("APPLIED_MIGRATION_MISSING:" + r.version);
     const changed = migrations.filter((m) => byVersion.has(m.version) && byVersion.get(m.version).checksum !== m.checksum).map((m) => m.version);
     for (const v of changed) errors.push("APPLIED_MIGRATION_CHANGED:" + v);
-    const pending = migrations.filter((m) => !byVersion.has(m.version)).map((m) => ({ version: m.version, checksum: m.checksum, ...MS.summarize(MS.analyzeSql(m.sql)) }));
+    const pendingMigrations = migrations.filter((m) => !byVersion.has(m.version));
+    const pending = pendingMigrations.map((m) => ({ version: m.version, checksum: m.checksum, ...MS.summarize(MS.analyzeSql(m.sql)) }));
     for (const p of pending) for (const b of p.blocking) errors.push("BLOCKING_STATEMENT:" + p.version + ":" + b.kind);
     const estimates = {};
     for (const t of [...new Set(pending.flatMap((p) => p.locked_tables))]) {
@@ -165,12 +172,12 @@ async function preview(client, { runtimeRole = null, dir = MIGRATIONS_DIR } = {}
         runtime = { role: runtimeRole, problems, current_privileges: problems.includes("RUNTIME_ROLE_NOT_FOUND") ? null : await MS.tablePrivileges(client, runtimeRole, SCHEMA), privileges_after_run: expectedRuntimePrivileges(null) };
       }
     }
+    const automaticCompatible = !await MS.incompatibleAutomaticMigration(client, SCHEMA, LEDGER_TABLE, recorded.length, pendingMigrations);
     return {
       schema: SCHEMA, server_version_num: server.version, migration_role: server.role,
       applied: recorded.map((r) => ({ version: r.version, checksum: r.checksum, applied_at: r.applied_at.toISOString() })),
       pending, changed, row_estimates: estimates, required_extensions: [], runtime,
-      backup_required: pending.length > 0,
-      requirements: pending.length ? ["PRE_MIGRATION_BACKUP_VERIFIED_RESTORABLE", "RUN_WITH_MIGRATION_CREDENTIAL_ONLY", "APPLICATION_IMAGE_COMPATIBLE_WITH_BOTH_SCHEMAS"] : [],
+      automatic_compatible: automaticCompatible,
       errors, warnings, ok: errors.length === 0,
     };
   } finally {

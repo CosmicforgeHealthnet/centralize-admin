@@ -67,6 +67,41 @@ function splitStatements(sql) {
   return out;
 }
 
+// Keep the previous image able to read and write while the candidate rolls out.
+// On an initialized schema, only recognize additive statements whose ordinary
+// PostgreSQL grammar cannot rewrite old data or constrain old application writes.
+function isCompatibleExpansion(sql, schema) {
+  if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw new TypeError("schema must be an unquoted SQL identifier");
+  const identifier = "[a-z_][a-z0-9_]*";
+  const table = schema + "\\." + identifier;
+  const type = "(?:text|boolean|bigint|integer|uuid|timestamptz|jsonb|numeric|date)";
+  const column = identifier + " " + type;
+  const addColumn = new RegExp("^ALTER TABLE (?:IF EXISTS )?" + table +
+    " ADD COLUMN (?:IF NOT EXISTS )?" + column + "(?: NULL)?$", "i");
+  const newColumn = column + "(?: NULL| NOT NULL| PRIMARY KEY| UNIQUE)?";
+  const createTable = new RegExp("^CREATE TABLE (?:IF NOT EXISTS )?" + table +
+    " *\\( *" + newColumn + "(?: *, *" + newColumn + ")* *\\)$", "i");
+  return splitStatements(sql).every((statement) => {
+    const canonical = statement.replace(/\s+/g, " ");
+    return addColumn.test(canonical) || createTable.test(canonical);
+  });
+}
+
+async function migrationSchemaIsEmpty(client, schema, ledgerTable) {
+  const { rowCount } = await client.query(
+    `SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname=$1 AND c.relname<>$2
+        AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indexrelid=c.oid AND i.indrelid=to_regclass(format('%I.%I',$1,$2)))
+      LIMIT 1`,
+    [schema, ledgerTable]);
+  return rowCount === 0;
+}
+
+async function incompatibleAutomaticMigration(client, schema, ledgerTable, appliedCount, pending) {
+  if (pending.length && !appliedCount && await migrationSchemaIsEmpty(client, schema, ledgerTable)) return;
+  return pending.find((migration) => !isCompatibleExpansion(migration.sql, schema));
+}
+
 // First matching rule wins; ordered from most to least disruptive.
 const RULES = [
   ["DESTRUCTIVE", /^\s*DROP\s+(TABLE|SCHEMA|DATABASE)\b|\bDROP\s+COLUMN\b/i, "Drops data: forbidden in forward-only product-admin migrations"],
@@ -157,4 +192,4 @@ function redactUrl(text) {
   return String(text).replace(/postgres(?:ql)?:\/\/[^\s"']+/gi, "[redacted-url]");
 }
 
-module.exports = { splitStatements, analyzeSql, summarize, roleAttributes, runtimeRoleProblems, tablePrivileges, redactUrl, BLOCKING_KINDS, REVIEW_KINDS };
+module.exports = { splitStatements, isCompatibleExpansion, incompatibleAutomaticMigration, analyzeSql, summarize, roleAttributes, runtimeRoleProblems, tablePrivileges, redactUrl, BLOCKING_KINDS, REVIEW_KINDS };

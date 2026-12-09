@@ -87,7 +87,7 @@ async function applyRuntimeGrants(client, role) {
   }
 }
 
-async function migrate({ connectionString, runtimeRole = null, runtimeConnectionString = null, dir = MIGRATIONS_DIR, log = () => {} }) {
+async function migrate({ connectionString, runtimeRole = null, runtimeConnectionString = null, dir = MIGRATIONS_DIR, compatibleOnly = false, log = () => {} }) {
   if (!connectionString) throw new Error("CFMEET_ADMIN_MIGRATION_DATABASE_URL_REQUIRED");
   if (runtimeConnectionString && runtimeConnectionString === connectionString) throw new Error("RUNTIME_AND_MIGRATION_CREDENTIALS_MUST_DIFFER");
   if (runtimeRole !== null && !ROLE.test(runtimeRole)) throw new Error("CFMEET_ADMIN_RUNTIME_ROLE_INVALID");
@@ -104,6 +104,11 @@ async function migrate({ connectionString, runtimeRole = null, runtimeConnection
     await client.query(`CREATE SCHEMA IF NOT EXISTS ${SCHEMA}`);
     await client.query(`CREATE TABLE IF NOT EXISTS ${LEDGER} (version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
     const existing = new Map((await client.query(`SELECT version, checksum FROM ${LEDGER}`)).rows.map((r) => [r.version, r.checksum]));
+    if (compatibleOnly) {
+      const unsafe = await MS.incompatibleAutomaticMigration(client, SCHEMA, "schema_migrations", existing.size,
+        migrations.filter((m) => !existing.has(m.version)));
+      if (unsafe) throw new Error("AUTOMATIC_MIGRATION_NOT_COMPATIBLE:" + unsafe.version);
+    }
     for (const known of existing.keys()) {
       if (!migrations.some((m) => m.version === known)) throw new Error("APPLIED_MIGRATION_MISSING:" + known);
     }
@@ -114,6 +119,7 @@ async function migrate({ connectionString, runtimeRole = null, runtimeConnection
       }
       await client.query("BEGIN");
       try {
+        if (compatibleOnly) await client.query("SET LOCAL lock_timeout = '5s'");
         await client.query(m.sql);
         await client.query(`INSERT INTO ${LEDGER}(version, checksum) VALUES ($1, $2)`, [m.version, m.checksum]);
         await client.query("COMMIT");
@@ -177,6 +183,7 @@ async function preview({ connectionString, runtimeRole = null, dir = MIGRATIONS_
       }
     }
     const { rows: ext } = await client.query("SELECT extname FROM pg_extension ORDER BY 1");
+    const automaticCompatible = !await MS.incompatibleAutomaticMigration(client, SCHEMA, "schema_migrations", recorded.length, pending);
     await client.query("ROLLBACK");
     return {
       schema: SCHEMA, server_version_num: server.version, migration_role: server.role,
@@ -184,8 +191,7 @@ async function preview({ connectionString, runtimeRole = null, dir = MIGRATIONS_
       pending: analysis, changed, row_estimates: estimates,
       required_extensions: [], installed_extensions: ext.map((e) => e.extname),
       runtime,
-      backup_required: pending.length > 0,
-      requirements: pending.length ? ["PRE_MIGRATION_BACKUP_VERIFIED_RESTORABLE", "RUN_WITH_MIGRATION_CREDENTIAL_ONLY", "APPLICATION_IMAGE_COMPATIBLE_WITH_BOTH_SCHEMAS"] : [],
+      automatic_compatible: automaticCompatible,
       errors, warnings, ok: errors.length === 0,
     };
   } finally {
@@ -200,7 +206,7 @@ if (require.main === module) {
   const role = process.env.CFMEET_ADMIN_RUNTIME_ROLE || null;
   const run = process.argv.includes("--preview")
     ? preview({ connectionString: url, runtimeRole: role }).then((r) => { log({ event: "preview", ...r }); if (!r.ok) process.exitCode = 2; })
-    : migrate({ connectionString: url, runtimeRole: role, runtimeConnectionString: process.env.CFMEET_ADMIN_DATABASE_URL || null, log })
+    : migrate({ connectionString: url, runtimeRole: role, runtimeConnectionString: process.env.CFMEET_ADMIN_DATABASE_URL || null, compatibleOnly: process.argv.includes("--compatible-only"), log })
       .then((r) => log({ event: "done", applied: r.applied.length, total: r.total }));
   run.catch((err) => { log({ event: "failed", reason: MS.redactUrl(err.message) }); process.exit(1); });
 }

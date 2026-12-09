@@ -22,7 +22,11 @@ async function main() {
       if (!result.ok) process.exitCode = 2;
       return;
     }
-    const results = await migrate(client, { runtimeRole: process.env.PIC_RUNTIME_ROLE || null, log: (e) => console.log(JSON.stringify(e)) });
+    const results = await migrate(client, {
+      runtimeRole: process.env.PIC_RUNTIME_ROLE || null,
+      compatibleOnly: process.argv.includes("--compatible-only"),
+      log: (e) => console.log(JSON.stringify(e)),
+    });
     console.log(JSON.stringify({ event: "migrations_complete", results }));
   } finally {
     await client.end();
