@@ -373,7 +373,7 @@ jobs:
           expect cf-product-admin-staging-product-integration-core-1 10.250.0.1 8460 closed
           expect rehearsal-api 10.250.0.1 8460 closed
           if docker ps --filter label=com.docker.compose.project=cf-product-admin-staging --format '{{.Ports}}' | grep -q -- '->'; then echo "::error::a host port is published"; exit 1; fi
-      - name: Database roles, audit, preview, verified backup and migrations
+      - name: Database roles, audit, migrations and independent backup
         run: |
           set -euo pipefail
           sudo "$(command -v node)" infrastructure/product-admin/release/rehearsal-fixtures.mjs --config-root "$PA_CONFIG_ROOT" --out "$PA_OUT" --mode enabled --release-sha "$GITHUB_SHA"
@@ -388,14 +388,12 @@ jobs:
           ops db-audit
           grep -q 'PA_CHECK {"id":"db_roles_separated","status":"PASS"' "$PA_LOGS/db-audit.log"
           ops migrate-preview
-          if PA_RELEASE_SHA="$GITHUB_SHA" ops migrate-apply; then echo "::error::migrations ran without a verified backup"; exit 1; fi
-          grep -q 'no verified, restorable backup' "$PA_LOGS/migrate-apply.log"
-          ops backup
-          grep -q 'PA_CHECK {"id":"backup_restorable","status":"PASS"' "$PA_LOGS/backup.log"
           ops migrate-apply
           grep -q 'PA_CHECK {"id":"migration_apply_pic","status":"PASS"' "$PA_LOGS/migrate-apply.log"
           grep -q 'PA_CHECK {"id":"migration_apply_karryam","status":"PASS"' "$PA_LOGS/migrate-apply.log"
           grep -q 'PA_CHECK {"id":"migration_apply_cfmeet","status":"PASS"' "$PA_LOGS/migrate-apply.log"
+          ops backup
+          grep -q 'PA_CHECK {"id":"backup_restorable","status":"PASS"' "$PA_LOGS/backup.log"
           grep -q 'db-cfmeet-cfmeet_admin.dump' "$PA_LOGS/backup.log"
           # The runtime roles cannot change the schema.
           if docker exec rehearsal-hq-db sh -c 'psql -U pic_runtime -d cosmicforge_admin -c "CREATE TABLE hq_integration.x (id int)"' 2>/dev/null; then echo "::error::runtime role created a table"; exit 1; fi

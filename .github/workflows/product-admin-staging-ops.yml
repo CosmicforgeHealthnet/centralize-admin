@@ -407,6 +407,7 @@ jobs:
           VPS_USER: cf-staging-deploy
           VPS_KEY: ${{ secrets.STAGING_SSH_KEY }}
           OP: ${{ needs.plan.outputs.operation }}
+          RELEASE_SCOPE: ${{ needs.plan.outputs.release_scope }}
         run: |
           set -euo pipefail
           umask 077
@@ -428,6 +429,11 @@ jobs:
           if [[ "$OP" == karryam-audit ]]; then
             "$RUNNER_TEMP/ssh" 'python3 -I - --public-summary' < infrastructure/product-admin/staging/audit-karryam-runtime.py > _evidence/karryam-runtime-audit.json
             jq -e '.read_only == true and (.signed_policy | type == "object")' _evidence/karryam-runtime-audit.json >/dev/null
+            exit 0
+          fi
+
+          if [[ "$OP" == deploy && "$RELEASE_SCOPE" == karryam ]]; then
+            printf '%s\n' '{"op":"probe"}' | "$RUNNER_TEMP/ssh" 'sudo -n /usr/local/sbin/cf-product-admin-staging' | grep -Fx cf-product-admin-staging-v1
             exit 0
           fi
           probe_args=()
@@ -555,7 +561,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          [[ "${CM_BRIDGE_MODE:-same-host}" == same-host && "${CM_BRIDGE_ADDRESS:-10.231.14.2}" == 10.231.14.2 && "${CM_BRIDGE_PORT:-8460}" == 8460 && -z "$CM_DENY_TARGETS" ]] \
+          [[ "$RELEASE_SCOPE" == karryam || ( "${CM_BRIDGE_MODE:-same-host}" == same-host && "${CM_BRIDGE_ADDRESS:-10.231.14.2}" == 10.231.14.2 && "${CM_BRIDGE_PORT:-8460}" == 8460 && -z "$CM_DENY_TARGETS" ) ]] \
             || { echo "::error::Installed capability supports only the reviewed same-host staging transport. No host mutation."; exit 1; }
           # Only typed data crosses SSH stdin. No shell, archive or code is uploaded as root.
           python3 -c 'import os,json; e=os.environ; print(json.dumps(dict(op="deploy-karryam" if e["RELEASE_SCOPE"]=="karryam" else "deploy",sha=e["SHA"],pic=e["PIC"],karryam=e["KA"],cfmeet=e["CM"],run=e["GITHUB_RUN_ID"]+"-"+e["GITHUB_RUN_ATTEMPT"],user=e["GHCR_USER"],token=e["GHCR_TOKEN"])))' \
