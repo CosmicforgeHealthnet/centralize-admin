@@ -1078,7 +1078,7 @@ attach_gateway() {
 # Construct and apply the scoped model without activating any other product.
 compose_karryam_with() {
   local images="$1"; shift
-  COMPOSE_PROFILES= docker compose --project-name "$PROJECT" --env-file "$images" -f "$COMPOSE" "$@"
+  COMPOSE_PROFILES='' docker compose --project-name "$PROJECT" --env-file "$images" -f "$COMPOSE" "$@"
 }
 
 verify_karryam() { # immutable image, desired worker state
