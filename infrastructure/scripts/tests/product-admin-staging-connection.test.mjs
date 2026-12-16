@@ -85,6 +85,8 @@ test("the staging plan distinguishes evidence-only, shared and unknown changes",
   for (const [changed, expected, scope="shared", base=ready] of [
     [audit, "karryam-audit"],
     [workflow, "connection-check"],
+    [["services/central-admin-api/package-lock.json",workflow].join("\n"), "connection-check"],
+    [["services/central-admin-api/package-lock.json","services/cfmeet-admin/src/server.js"].join("\n"), "deploy"],
     [[audit,credential,workflow].join("\n"), "karryam-audit"],
     [[audit,"services/karryam-admin/src/server/index.js"].join("\n"), null],
     [["services/karryam-admin/src/server/index.js","services/product-integration-core/src/server/index.js"].join("\n"), null],
