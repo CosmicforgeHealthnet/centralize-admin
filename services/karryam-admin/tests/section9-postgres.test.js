@@ -95,19 +95,26 @@ test("Section 9: Karryam Admin database governance on disposable PostgreSQL", { 
     await migrate({ connectionString: alternate.migrationUrl, compatibleOnly: true });
     const db = await alternate.owner();
     const dir = alternate.migrationsUpTo(listMigrations().length);
-    fs.writeFileSync(path.join(dir, "997_expand.sql"), "ALTER TABLE karryam_admin.metric_snapshots ADD COLUMN rollout_test_note text;\n");
+    fs.writeFileSync(path.join(dir, "997_expand.sql"), [
+      "CREATE TABLE karryam_admin.rollout_test_table (id uuid PRIMARY KEY, label text);",
+      "ALTER TABLE karryam_admin.metric_snapshots ADD COLUMN rollout_test_note text;",
+    ].join("\n"));
     const unsafe = path.join(dir, "998_contract.sql");
     fs.writeFileSync(unsafe, "ALTER TABLE karryam_admin.metric_snapshots DROP COLUMN unit;\n");
     const options = { connectionString: alternate.migrationUrl, dir };
     assert.equal((await preview(options)).automatic_compatible, false);
     await rejects(migrate({ ...options, compatibleOnly: true }), /AUTOMATIC_MIGRATION_NOT_COMPATIBLE:998_contract/);
     assert.equal((await db.query("SELECT count(*)::int AS n FROM karryam_admin.schema_migrations WHERE version LIKE '997_%'")).rows[0].n, 0);
+    fs.writeFileSync(unsafe, "ALTER TABLE metric_snapshots ADD COLUMN outside_schema text;\n");
+    assert.equal((await preview(options)).automatic_compatible, false);
     fs.unlinkSync(unsafe);
     assert.equal((await preview(options)).automatic_compatible, true);
     assert.deepEqual((await migrate({ ...options, compatibleOnly: true })).applied, ["997_expand"]);
     assert.deepEqual((await migrate({ ...options, compatibleOnly: true })).applied, []);
     const result = await db.query("SELECT unit, rollout_test_note FROM karryam_admin.metric_snapshots");
     assert.deepEqual(result.fields.map(({ name }) => name), ["unit", "rollout_test_note"]);
+    assert.equal((await db.query("SELECT to_regclass('karryam_admin.rollout_test_table') AS created")).rows[0].created,
+      "karryam_admin.rollout_test_table");
   });
 
   await t.test("9.5 concurrent runs serialize on the advisory lock; an interrupted migration leaves nothing behind", async () => {
