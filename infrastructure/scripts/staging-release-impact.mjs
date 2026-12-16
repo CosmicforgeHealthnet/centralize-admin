@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { privateStagingCompose } from "./staging-private-runtime.mjs";
 
 const releaseManifest = /^services\/([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\/staging-release\.json$/;
+const componentId = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const commit = /^[0-9a-f]{40}$/;
 const sharedInput = /^(?:(?:packages|infrastructure)\/[a-zA-Z0-9][a-zA-Z0-9._/-]*|Dockerfile|\.dockerignore)$/;
 const nonRuntime = /(?:^|\/)(?:docs|tests?|__tests__|fixtures|__fixtures__|__snapshots__)\/|\.(?:md|mdx|rst|adoc)$|\.(?:test|spec|fixture)\.[^/]+$/i;
@@ -48,6 +49,11 @@ export function readStagingImpact({ repository, base, head, lastApplied }) {
   if (lastApplied !== undefined && (!lastApplied || typeof lastApplied !== "object" || Array.isArray(lastApplied))) {
     throw new Error("Expected component release baselines");
   }
+  for (const [id, revision] of Object.entries(lastApplied ?? {})) {
+    if (!componentId.test(id) || typeof revision !== "string" || !commit.test(revision)) {
+      throw new Error("Invalid component release baseline for " + id);
+    }
+  }
   const catalog = readCatalog(repository, head);
   const before = new Set(readCatalog(repository, base).map(({ id }) => id));
   const changedByBase = new Map();
@@ -73,7 +79,7 @@ export function readStagingImpact({ repository, base, head, lastApplied }) {
   return {
     affected: affected.map(({ id }) => id),
     provision,
-    removed: [...before].filter((id) => !present.has(id)),
+    removed: [...new Set([...before, ...Object.keys(lastApplied ?? {})])].filter((id) => !present.has(id)).sort(),
   };
 }
 

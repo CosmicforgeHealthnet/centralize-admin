@@ -46,6 +46,11 @@ test("staging impact selects changed components from their last successful revis
     { affected: ["karryam", "new-product"], provision: ["new-product"], removed: [] });
   assert.deepEqual(plan(third, third), { affected: [], provision: [], removed: [] });
   git("rm", "-rq", "services/unrelated");
-  assert.deepEqual(plan(third, commit("remove a service")), { affected: [], provision: [], removed: ["unrelated"] });
-
+  const removed = commit("remove a service");
+  assert.deepEqual(plan(third, removed), { affected: [], provision: [], removed: ["unrelated"] });
+  file("docs/after-removal.md", "unrelated change");
+  const later = commit("advance past the removal");
+  assert.deepEqual(plan(removed, later, { core: removed, karryam: removed, "new-product": removed, unrelated: third }),
+    { affected: [], provision: [], removed: ["unrelated"] });
+  assert.throws(() => plan(removed, later, { unrelated: ["untrusted"] }), /Invalid component release baseline/);
 });
