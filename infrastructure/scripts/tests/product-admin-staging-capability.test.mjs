@@ -1,7 +1,7 @@
 // Regression coverage for the root capability's request and image-evidence contract.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import fs from "node:fs";
 
@@ -84,6 +84,51 @@ test("scoped Karryam deployment applies and rolls back only its app services", (
   for (const operation of ["prepare_host","deploy","auto_deploy","migrate_apply","rollback","disable"]) {
     assert.match(ops, new RegExp("^"+operation+'\\(\\) \\{\\n  require_root\\n  \\[\\[ ! -e "\\$RELEASE_DIR/karryam-pending"', "m"));
   }
+});
+
+test("the scoped verifier accepts the app and worker Compose networks separately", () => {
+  const read = (file) => fs.readFileSync(fileURLToPath(new URL("../../product-admin/" + file, import.meta.url)), "utf8").replace(/\r\n/g, "\n");
+  const ops = read("release/pa-staging-ops.sh");
+  const compose = read("staging/docker-compose.yml");
+  const policy = JSON.parse(read("staging/network-policy.json"));
+  const configuredNetworks = (service) => {
+    const body = compose.split("  " + service + ":\n")[1];
+    return [...body.split("    networks:\n")[1].split("\n    depends_on:")[0].matchAll(/^      ([a-z-]+):/gm)]
+      .map(([, name]) => policy.networks[name].name);
+  };
+  const start = ops.indexOf("verify_karryam() {");
+  const end = ops.indexOf('  enabled_in "$PA_CONFIG_ROOT/karryam-admin.env" KARRYAM_ADMIN_ENABLED', start);
+  assert.ok(start >= 0 && end > start);
+  const verify = ops.slice(start, end) + "\n}";
+  const fixture = String.raw`
+set -euo pipefail
+CTR_KA=karryam
+CTR_KW=worker
+docker() {
+  case "$1 $2" in
+    'image inspect') echo 'sha256:example' ;;
+    'exec karryam'|'exec worker') echo 10001 ;;
+    'inspect -f') case "$3" in
+      *NetworkSettings*) if [[ "$4" == karryam ]]; then printf '%s\n' "$APP_NETWORKS"; else printf '%s\n' "$WORKER_NETWORKS"; fi ;;
+      *) echo 'sha256:example true false null' ;;
+    esac ;;
+    'network inspect') if [[ "$4" == '{{.Internal}}' ]]; then echo true; fi ;;
+    *) return 1 ;;
+  esac
+}
+verify_karryam target 1
+`;
+  const app = configuredNetworks("karryam-admin");
+  const worker = configuredNetworks("karryam-admin-worker");
+  assert.equal(app.length, 3);
+  assert.equal(worker.length, 2);
+  const run = (appNetworks, workerNetworks) => spawnSync("bash", ["-s"], {
+    input: verify + "\n" + fixture, encoding: "utf8",
+    env: { ...process.env, APP_NETWORKS: appNetworks.join("\n"), WORKER_NETWORKS: workerNetworks.join("\n") },
+  });
+  assert.equal(run(app, worker).status, 0);
+  assert.equal(run(worker, worker).status, 1, "the app needs its private Admin network");
+  assert.equal(run(app, app).status, 1, "the worker must not join the private Admin network");
 });
 
 test("scoped Karryam deployment records good releases and rolls back only Karryam", () => {
