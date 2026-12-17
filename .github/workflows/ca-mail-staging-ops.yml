@@ -243,7 +243,7 @@ jobs:
           trap 'rm -f -- "$helper"' EXIT
           curl --fail --silent --show-error --proto '=https' --tlsv1.2 -o "$helper" \
             https://raw.githubusercontent.com/CosmicforgeHealthnet/KarryGo/45a09bb94b72aeeb1fda0606845bc38f1c4cc254/deploy/platform/bin/recover-karryam-read-pilot.py
-          printf '7695f5dda64756fc9a01718b7ba1078992646fe85ad853cb3e99ddd4c2237756  %s\n' "$helper" | sha256sum --check --status
+          printf '23314f7f67f7966752f962be870955926ff930b1d422f8cb33d78433ea6e1718  %s\n' "$helper" | sha256sum --check --status
           python3 -I "$helper" --bridge-feed-only "$candidate"
           REMOTE
 
