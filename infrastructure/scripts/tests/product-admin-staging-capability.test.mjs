@@ -109,7 +109,9 @@ docker() {
     'image inspect') echo 'sha256:example' ;;
     'exec karryam'|'exec worker') echo 10001 ;;
     'inspect -f') case "$3" in
-      *NetworkSettings*) if [[ "$4" == karryam ]]; then printf '%s\n' "$APP_NETWORKS"; else printf '%s\n' "$WORKER_NETWORKS"; fi ;;
+      *NetworkSettings*)
+        # Inspect appends a line ending after the newlines in the template.
+        if [[ "$4" == karryam ]]; then printf '%s\n\n' "$APP_NETWORKS"; else printf '%s\n\n' "$WORKER_NETWORKS"; fi ;;
       *) echo 'sha256:example true false null' ;;
     esac ;;
     'network inspect') if [[ "$4" == '{{.Internal}}' ]]; then echo true; fi ;;

@@ -1082,7 +1082,7 @@ compose_karryam_with() {
 }
 
 verify_karryam() { # immutable image, desired worker state
-  local image="$1" worker="$2" id container code expected=503 n meta
+  local image="$1" worker="$2" id container code expected=503 n meta actual_networks
   local admin_network=cf-staging-admin-private
   local containers=("$CTR_KA") networks=(cf-staging-karryam-bridge cf-staging-karryam-admin-db) expected_networks
   (( worker == 0 )) || containers+=("$CTR_KW")
@@ -1094,7 +1094,11 @@ verify_karryam() { # immutable image, desired worker state
     [[ "$(docker exec "$container" id -u)" == 10001 ]] || return 1
     expected_networks=("${networks[@]}")
     [[ "$container" != "$CTR_KA" ]] || expected_networks+=("$admin_network")
-    [[ "$(docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{println $n}}{{end}}' "$container" | sort)" == "$(printf '%s\n' "${expected_networks[@]}" | sort)" ]] || return 1
+    # Docker adds a line ending after the rendered template. Ignore the empty
+    # line before sorting so it cannot change the network-set comparison.
+    actual_networks="$(docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{println $n}}{{end}}' "$container" |
+      sed '/^$/d' | sort)" || return 1
+    [[ "$actual_networks" == "$(printf '%s\n' "${expected_networks[@]}" | sort)" ]] || return 1
   done
   for n in "$admin_network" "${networks[@]}"; do
     [[ "$(docker network inspect -f '{{.Internal}}' "$n")" == true ]] || return 1
