@@ -8,6 +8,8 @@ Does not restart services, change flags, enroll principals or grant staff access
 import argparse
 import datetime
 import json
+import os
+import socket
 import subprocess
 
 SERVICES = [
@@ -25,6 +27,7 @@ SERVICES = [
     ("Pricing Service", "pricing-service", ["karrygo-pricing-service"]),
     ("Vendor Service", "vendor-service", ["karrygo-vendor-api-staging"]),
     ("Referral Service", "referral-service", ["karrygo-referral-service"]),
+    ("Partner Service", "partner-web-service", ["karrygo-partner-web-service"]),
 ]
 
 def command(args, timeout=25):
@@ -104,7 +107,7 @@ def public_metadata(item):
         "configured_admin_flags": {key: value.lower() in ("true", "1") for key, value in env.items()
             if "ADMIN" in key and key.endswith("_ENABLED") and value.lower() in ("true", "false", "0", "1")},
         "credential_or_policy_files_configured": sorted(key for key, value in env.items()
-            if value and "ADMIN" in key and key.endswith(("_SECRET_FILE", "_POLICY_FILE", "_POLICY_KEYS_FILE"))),
+            if value and "ADMIN" in key and key.endswith(("_SECRET_FILE", "_POLICY_FILE", "_POLICY_KEYS_FILE", "_CONTEXT_KEYS_FILE"))),
     }
 
 def signed_policy_summary(bridge):
@@ -173,7 +176,7 @@ const safe=(value)=>typeof value==='string' && /^[A-Z][A-Z_0-9]{0,95}$/.test(val
         pass
     return {"result": "PROBE_UNAVAILABLE"}
 
-def compare_signed_catalog():
+def compare_signed_catalog(include_catalogs=False):
     # Reuse PIC's actual staging endpoint and enrolled signer. The existing
     # active catalog is read with the service's own role in a read-only transaction.
     script = r"""const { Client } = require('pg');
@@ -208,17 +211,22 @@ const C = require('../../packages/admin-contracts');
       workloadIdentity: row.workload_identity, signerKid: row.approved_signer_kid, minimumRevision: row.manifest_revision || undefined },
   });
   const { product_id, protocol, capabilities, datasets, event_families } = verified.manifest;
-  const comparison = C.compareCatalogs(row.catalog, { product_id, protocol, capabilities, datasets, event_families });
+  const liveCatalog = { product_id, protocol, capabilities, datasets, event_families };
+  const comparison = C.compareCatalogs(row.catalog, liveCatalog);
+  const catalogs = process.argv.includes('private-catalogs') ? { approved_catalog: row.catalog, live_catalog: liveCatalog } : {};
   return { result: 'VERIFIED', active_revision: row.active_revision, manifest_revision: verified.manifest.manifest_revision,
     catalog_digest_matches: row.catalog_digest === verified.catalogDigest,
-    live_manifest_expires_at: verified.expiresAt, decision: comparison.decision, changes: comparison.changes };
+    live_manifest_expires_at: verified.expiresAt, decision: comparison.decision, changes: comparison.changes, ...catalogs };
 })().then(r => console.log(JSON.stringify(r))).catch(e => {
   const reason = typeof e.reason === 'string' && /^[A-Z0-9_]{2,96}$/.test(e.reason) ? e.reason : 'COMPARISON_FAILED';
   console.log(JSON.stringify({ result: reason }));
 });"""
     try:
-        result = command(["docker", "exec", "--user", "10002:10002",
-            "cf-product-admin-staging-product-integration-core-1", "node", "-e", script], timeout=20)
+        args = ["docker", "exec", "--user", "10002:10002",
+                "cf-product-admin-staging-product-integration-core-1", "node", "-e", script]
+        if include_catalogs:
+            args.extend(["--", "private-catalogs"])
+        result = command(args, timeout=20)
         if result.returncode == 0:
             return json.loads(result.stdout)
     except (subprocess.TimeoutExpired, ValueError):
@@ -261,6 +269,8 @@ def public_summary(output):
     # GitHub Actions artifacts in this repository are public. Keep consistent
     # partition labels within this report without publishing scope identifiers.
     comparison = output.get("signed_catalog_comparison", {})
+    comparison.pop("approved_catalog", None)
+    comparison.pop("live_catalog", None)
     changes = comparison.pop("changes", [])
     if changes:
         counts = {}
@@ -281,8 +291,15 @@ def public_summary(output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--public-summary", action="store_true", help="omit policy rules, signer IDs and real partition identifiers")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--public-summary", action="store_true", help="omit policy rules, signer IDs and real partition identifiers")
+    modes.add_argument("--catalog-review", action="store_true", help="export protected catalog comparison for staging owners")
     args = parser.parse_args()
+    if args.catalog_review:
+        if os.geteuid() != 0 or socket.gethostname().split(".")[0] != "vmi3171522":
+            parser.error("catalog review requires root on the authorized staging VPS")
+        print(json.dumps(compare_signed_catalog(include_catalogs=True), indent=2))
+        return
     output = {"checked_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "read_only": True, "source_services": [], "caveat": "Running containers and static flags do not prove an authorized live source read."}
     for title, owner, names in SERVICES:
