@@ -85,12 +85,21 @@ def rollout_readiness(bridge, worker):
 def environment(item):
     return dict(value.split("=", 1) for value in item["Config"]["Env"] if "=" in value)
 
+def environment_class(item, key):
+    values = [entry.partition("=")[2] for entry in item["Config"]["Env"] if entry.startswith(key + "=")]
+    if not values:
+        return "UNSET"
+    if len(values) != 1:
+        return "AMBIGUOUS"
+    return {"staging": "STAGING", "production": "PRODUCTION"}.get(values[0], "OTHER")
+
 def public_metadata(item):
     env = environment(item)
     return {
         "container": item["Name"].lstrip("/"),
         "status": item["State"]["Status"],
         "docker_health": item["State"].get("Health", {}).get("Status"),
+        "app_environment": environment_class(item, "APP_ENV"),
         "image": item["Config"]["Image"], "image_id": item["Image"],
         "configured_admin_flags": {key: value.lower() in ("true", "1") for key, value in env.items()
             if "ADMIN" in key and key.endswith("_ENABLED") and value.lower() in ("true", "false", "0", "1")},
@@ -222,6 +231,9 @@ def main():
             "not_found_meaning": None if found else "No container matched the known names; this is not proof the service is absent elsewhere."})
     bridge = inspect("karrygo-admin-backoffice-service")
     output["bridge"] = public_metadata(bridge) if bridge else None
+    if bridge:
+        output["bridge"]["exact_container_name"] = bridge["Name"] == "/karrygo-admin-backoffice-service"
+        output["bridge"]["admin_environment"] = environment_class(bridge, "ADMIN_ENVIRONMENT")
     worker = inspect("cf-product-admin-staging-karryam-admin-worker-1")
     output["karryam_admin_worker"] = public_metadata(worker) if worker else None
     output["rollout_readiness"] = rollout_readiness(bridge, worker)
