@@ -58,6 +58,16 @@ and a source body's `approval_id` (sent by HQ as `""` or as the approval ID) is 
 
 ## Endpoint behaviour
 
+The scoped staging rollout checks the app and worker images, private network
+memberships, and the app's local socket. A successful rollout emits
+`PA_KARRYAM_DEPLOYMENT` for the exact staging revision. The signed Backoffice
+feed has a separate read-only audit that checks upstream authentication.
+
+If rollout verification fails, the staging capability restores the previous
+Karryam images. Leave the recovery journal in place if verification of the
+previous release also fails. The next scoped staging rollout reconciles that
+journal before replacing the app or worker.
+
 | Endpoint | Behaviour today |
 |---|---|
 | `GET /health/live` (also `/internal/product-admin/v1/health/live`) | 200 process liveness only |

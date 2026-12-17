@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"../../..");
 const p=fs.readFileSync(path.join(root,".github/workflows/product-admin-staging-ops.yml"),"utf8");
 const original=fs.readFileSync(path.join(root,".github/workflows/staging.yml"),"utf8");
+const operatorWorkflow=fs.readFileSync(path.join(root,".github/workflows/ca-mail-staging-ops.yml"),"utf8").replace(/\r\n/g,"\n");
 test("reuses the existing staging environment and SSH credentials",()=>{
   assert.match(p,/environment: staging\b/);
   assert.ok(p.includes("VPS_HOST: 173.249.30.55"));
@@ -59,7 +60,7 @@ test("the Karryam evidence operation cannot run a privileged release",()=>{
   assert.ok(p.includes("op=karryam-audit; auto=false"));
   assert.ok(p.includes("! grep -Ev"));
   const start=p.indexOf('if [[ "$OP" == karryam-audit ]]; then');
-  const finish=p.indexOf("probe_args=()",start);
+  const finish=p.indexOf("exit 0",start)+"exit 0".length;
   assert.ok(start>=0 && finish>start);
   const block=p.slice(start,finish);
   assert.ok(block.includes("audit-karryam-runtime.py"));
@@ -85,6 +86,9 @@ test("the staging plan distinguishes evidence-only, shared and unknown changes",
   for (const [changed, expected, scope="shared", base=ready] of [
     [audit, "karryam-audit"],
     [workflow, "connection-check"],
+    [[workflow,".github/workflows/ca-mail-staging-ops.yml","infrastructure/scripts/tests/product-admin-staging-connection.test.mjs"].join("\n"), "connection-check"],
+    [["services/central-admin-api/package-lock.json",workflow].join("\n"), "connection-check"],
+    [["services/central-admin-api/package-lock.json","services/cfmeet-admin/src/server.js"].join("\n"), "deploy"],
     [[audit,credential,workflow].join("\n"), "karryam-audit"],
     [[audit,"services/karryam-admin/src/server/index.js"].join("\n"), null],
     [["services/karryam-admin/src/server/index.js","services/product-integration-core/src/server/index.js"].join("\n"), null],
@@ -114,6 +118,27 @@ test("the staging plan distinguishes evidence-only, shared and unknown changes",
       assert.ok(state.includes("release_scope="+scope+"\n"),state);
     }
   }
+});
+
+test("the Karryam policy operator task requires the exact staging authorization",()=>{
+  const start=operatorWorkflow.indexOf("          set -euo pipefail",operatorWorkflow.indexOf("Check the typed confirmation"));
+  const end=operatorWorkflow.indexOf("\n\n      - uses: actions/checkout",start);
+  assert.ok(start>=0 && end>start);
+  const guard=operatorWorkflow.slice(start,end).replace(/^          /gm,"");
+  const env={...process.env,OP:"promote-karryam-read-policy-v4",TARGET:"staging",CONFIRM:"CF-KARRYAM-STAGING-RENEWAL-20261209-001",GITHUB_REF:"refs/heads/staging",THROUGH:""};
+  const run=(overrides)=>spawnSync("bash",["-s"],{input:guard,encoding:"utf8",env:{...env,...overrides}});
+  assert.equal(run({}).status,0);
+  for (const invalid of [{TARGET:"production"},{CONFIRM:""},{GITHUB_REF:"refs/heads/main"},{THROUGH:"40"}]) {
+    assert.equal(run(invalid).status,1);
+  }
+  const startPromotion=operatorWorkflow.indexOf("      - name: Promote the signed Karryam");
+  const endPromotion=operatorWorkflow.indexOf("      - name: Run on the VPS",startPromotion);
+  const block=operatorWorkflow.slice(startPromotion,endPromotion);
+  assert.match(block,/inputs\.target == 'staging'/);
+  assert.match(block,/sha256sum --check --status/);
+  assert.ok(block.includes("candidate=/root/karryam-policy-renewal.XjlRe7/karryam-readonly-successor.json"));
+  assert.match(block,/python3 -I "\$helper" --bridge-feed-only "\$candidate"/);
+  assert.match(operatorWorkflow.slice(endPromotion),/inputs\.operation != 'promote-karryam-read-policy-v4'/);
 });
 
 

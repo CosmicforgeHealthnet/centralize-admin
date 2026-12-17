@@ -31,6 +31,8 @@ name: CA Mail staging operations (manual)
 # The one-time install-product-admin-staging-capability operation reuses this
 # authorized root connection for STAGING ONLY; it installs no production
 # settings and does not deploy or enable services. Normal releases use staging SSH.
+# The Karryam revision 4 recovery also uses this connection for staging only.
+# It verifies the approved signed read policy and the existing workload identities.
 # A push to this file runs only the no-secrets `validate` job (GitHub needs one
 # run to register a dispatch-only workflow outside the default branch).
 
@@ -48,7 +50,7 @@ on:
       operation:
         description: Operation
         type: choice
-        options: [mail-diagnose, marketing-access-diagnose, migrate-preflight, migrate-apply, services-preflight, services-deploy, services-remove, storage-setup, storage-check, production-schema-names, containers, staging-checks, host-audit, secure-production-env, staging-env-access, pilot-storage-setup, nginx-upload-diagnose, nginx-upload-apply, nginx-upload-rollback, install-product-admin-staging-capability]
+        options: [mail-diagnose, marketing-access-diagnose, migrate-preflight, migrate-apply, services-preflight, services-deploy, services-remove, storage-setup, storage-check, production-schema-names, containers, staging-checks, host-audit, secure-production-env, staging-env-access, pilot-storage-setup, nginx-upload-diagnose, nginx-upload-apply, nginx-upload-rollback, install-product-admin-staging-capability, promote-karryam-read-policy-v4]
         default: migrate-preflight
       target:
         description: "staging or production (migration, services, storage, check and nginx-upload operations)"
@@ -60,7 +62,7 @@ on:
         required: false
         default: ''
       confirm:
-        description: "Mutating: APPLY_STAGING_MAIL_CHANGES; production services/storage: APPLY_PRODUCTION_MAIL_CHANGES; production migrate-apply: APPLY_PRODUCTION_MAIL_MIGRATIONS; secure-production-env: SECURE_PRODUCTION_ENV; production nginx-upload-apply/rollback: APPLY_PRODUCTION_NGINX_UPLOAD_LIMITS; one-time staging capability: INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY"
+        description: "Mutating: APPLY_STAGING_MAIL_CHANGES; production services/storage: APPLY_PRODUCTION_MAIL_CHANGES; production migrate-apply: APPLY_PRODUCTION_MAIL_MIGRATIONS; secure-production-env: SECURE_PRODUCTION_ENV; production nginx-upload-apply/rollback: APPLY_PRODUCTION_NGINX_UPLOAD_LIMITS; one-time staging capability: INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY; Karryam read policy: CF-KARRYAM-STAGING-RENEWAL-20261209-001"
         required: false
         default: ''
 
@@ -114,6 +116,10 @@ jobs:
             [[ "$TARGET" == staging && "$GITHUB_REF" == refs/heads/staging && "$CONFIRM" == INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY ]] || { echo "One-time capability install requires staging and confirm=INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY. Nothing changed."; exit 1; }
             exit 0
           fi
+          if [[ "$OP" == promote-karryam-read-policy-v4 ]]; then
+            [[ "$TARGET" == staging && "$GITHUB_REF" == refs/heads/staging && "$CONFIRM" == CF-KARRYAM-STAGING-RENEWAL-20261209-001 ]] || { echo 'Karryam revision 4 requires the approved staging authorization reference.'; exit 1; }
+            exit 0
+          fi
           if [[ "$TARGET" == production ]]; then
             case "$OP" in
               migrate-preflight|services-preflight|storage-check|staging-checks|mail-diagnose|marketing-access-diagnose|nginx-upload-diagnose)
@@ -141,8 +147,8 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Require green exact-commit staging CI for capability installation
-        if: inputs.operation == 'install-product-admin-staging-capability'
+      - name: Require green exact-commit staging CI for privileged staging operations
+        if: inputs.operation == 'install-product-admin-staging-capability' || inputs.operation == 'promote-karryam-read-policy-v4'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -178,7 +184,7 @@ jobs:
           EOF
           chmod 700 "$RUNNER_TEMP/ssh"
           [[ "$("$RUNNER_TEMP/ssh" 'id -u')" == 0 ]] || { echo 'BLOCKED: the VPS account is not root. Nothing changed.'; exit 1; }
-          if [[ "$OP" == install-product-admin-staging-capability ]]; then exit 0; fi
+          if [[ "$OP" == install-product-admin-staging-capability || "$OP" == promote-karryam-read-policy-v4 ]]; then exit 0; fi
           # Pinned bundle: the script and the ClamAV configuration from this commit.
           bundle="$RUNNER_TEMP/bundle.tgz"
           # Recovery PUBLIC keys (not secret) are bundled when committed.
@@ -217,8 +223,32 @@ jobs:
           bash "$tmp/infrastructure/product-admin/release/install-staging-capability.sh" "$sha"
           REMOTE
 
+      - name: Promote the signed Karryam staging policy for the Bridge feed
+        if: inputs.operation == 'promote-karryam-read-policy-v4' && inputs.target == 'staging'
+        env:
+          SSHPASS: ${{ secrets.PROD_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/staging ]]
+          "$RUNNER_TEMP/ssh" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          [[ "$(id -u)" == 0 && "$(hostname -s)" == vmi3171522 ]]
+          candidate=/root/karryam-policy-renewal.XjlRe7/karryam-readonly-successor.json
+          if [[ ! -f "$candidate" ]]; then
+            echo 'KARRYAM_RECOVERY_HELD: the authorized revision 4 candidate is unavailable.' >&2
+            exit 1
+          fi
+          helper="$(mktemp /root/karryam-read-pilot.XXXXXX)"
+          trap 'rm -f -- "$helper"' EXIT
+          curl --fail --silent --show-error --proto '=https' --tlsv1.2 -o "$helper" \
+            https://raw.githubusercontent.com/CosmicforgeHealthnet/KarryGo/45a09bb94b72aeeb1fda0606845bc38f1c4cc254/deploy/platform/bin/recover-karryam-read-pilot.py
+          printf '23314f7f67f7966752f962be870955926ff930b1d422f8cb33d78433ea6e1718  %s\n' "$helper" | sha256sum --check --status
+          python3 -I "$helper" --bridge-feed-only "$candidate"
+          REMOTE
+
       - name: Run on the VPS (detached; survives a dropped runner connection)
-        if: inputs.operation != 'install-product-admin-staging-capability'
+        if: inputs.operation != 'install-product-admin-staging-capability' && inputs.operation != 'promote-karryam-read-policy-v4'
         shell: bash
         env:
           OP: ${{ inputs.operation }}
