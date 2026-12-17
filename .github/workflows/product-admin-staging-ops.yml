@@ -158,7 +158,7 @@ jobs:
             else op=deploy; auto=true; fi
             # Central Admin API changes have a separate staging release.
             # Evidence paths use the existing unprivileged staging account.
-            if ! grep -Ev '^(services/central-admin-api/|docs/|[.]github/workflows/product-admin-staging-ops[.]yml$|infrastructure/scripts/tests/)' <<< "$files" >/dev/null; then
+            if ! grep -Ev '^(services/central-admin-api/|docs/|[.]github/workflows/(product-admin-staging-ops|ca-mail-staging-ops)[.]yml$|infrastructure/scripts/tests/)' <<< "$files" >/dev/null; then
               op=connection-check; auto=false
             elif grep -Fxq infrastructure/product-admin/staging/audit-karryam-runtime.py <<< "$files" &&
                ! grep -Ev '^(infrastructure/product-admin/staging/(audit-karryam-runtime[.]py|bridge-credentials/.*)|docs/product-admin/cfmeet-admin-go-live[.]md|[.]github/workflows/product-admin-(staging-ops|platform-ci|infrastructure-ci)[.]yml|infrastructure/scripts/tests/product-admin-staging-connection[.]test[.]mjs)$' <<< "$files" >/dev/null; then
