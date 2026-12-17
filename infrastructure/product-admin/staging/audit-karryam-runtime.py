@@ -190,7 +190,7 @@ const C = require('../../packages/admin-contracts');
     await db.query('BEGIN READ ONLY');
     const { rows } = await db.query(
       'SELECT p.product_id,p.endpoint_ref,p.environment,p.workload_identity,p.service_instance_id,p.approved_signer_kid,' +
-      'p.manifest_revision,c.revision AS active_revision,c.catalog ' +
+      'p.manifest_revision,c.revision AS active_revision,c.catalog,c.catalog_digest ' +
       'FROM hq_integration.hq_product_admins p JOIN hq_integration.hq_product_admin_contracts c ' +
       'ON c.id=p.current_contract_id AND c.product_admin_id=p.id AND c.status=\'ACTIVE\' ' +
       'WHERE p.product_id=$1 AND p.environment=$2 AND p.lifecycle_status=$3',
@@ -207,9 +207,11 @@ const C = require('../../packages/admin-contracts');
     expected: { productId: 'karryam', environment: 'staging', serviceInstanceId: row.service_instance_id,
       workloadIdentity: row.workload_identity, signerKid: row.approved_signer_kid, minimumRevision: row.manifest_revision || undefined },
   });
-  const comparison = C.compareCatalogs(row.catalog, verified.manifest);
+  const { product_id, protocol, capabilities, datasets, event_families } = verified.manifest;
+  const comparison = C.compareCatalogs(row.catalog, { product_id, protocol, capabilities, datasets, event_families });
   return { result: 'VERIFIED', active_revision: row.active_revision, manifest_revision: verified.manifest.manifest_revision,
-    decision: comparison.decision, changes: comparison.changes };
+    catalog_digest_matches: row.catalog_digest === verified.catalogDigest,
+    live_manifest_expires_at: verified.expiresAt, decision: comparison.decision, changes: comparison.changes };
 })().then(r => console.log(JSON.stringify(r))).catch(e => {
   const reason = typeof e.reason === 'string' && /^[A-Z0-9_]{2,96}$/.test(e.reason) ? e.reason : 'COMPARISON_FAILED';
   console.log(JSON.stringify({ result: reason }));
