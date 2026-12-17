@@ -34,6 +34,54 @@ def inspect(name):
     result = command(["docker", "inspect", name])
     return json.loads(result.stdout)[0] if result.returncode == 0 else None
 
+def rollout_readiness(bridge, worker):
+    project = "cf-product-admin-staging"
+    app_name = f"{project}-karryam-admin-1"
+    worker_name = f"{project}-karryam-admin-worker-1"
+    admin = "cf-staging-admin-private"
+    source = "cf-staging-karryam-bridge"
+    database = "cf-staging-karryam-admin-db"
+    allowed = {
+        admin: {app_name, f"{project}-product-integration-core-1"},
+        source: {app_name, worker_name, "karrygo-admin-backoffice-service"},
+        database: {app_name, worker_name, f"{project}-karryam-admin-db-1"},
+    }
+
+    def container_state(item, name, expected):
+        if not item:
+            return {"present": False}
+        host = item["HostConfig"]
+        networks = set(item["NetworkSettings"]["Networks"])
+        uid = command(["docker", "exec", name, "id", "-u"])
+        return {
+            "present": True, "running": item["State"]["Running"],
+            "unprivileged": host["Privileged"] is False,
+            "unpublished": not host["PortBindings"],
+            "uid_matches": uid.returncode == 0 and uid.stdout.strip() == "10001",
+            "network_set_matches": networks == expected,
+            "missing_expected_networks": sorted(expected - networks),
+            "unexpected_network_count": len(networks - expected),
+            "image_id": item["Image"],
+        }
+
+    def network_state(name):
+        result = command(["docker", "network", "inspect", name])
+        if result.returncode:
+            return {"present": False}
+        network = json.loads(result.stdout)[0]
+        members = {member["Name"] for member in (network.get("Containers") or {}).values()}
+        return {"present": True, "internal": network["Internal"],
+                "unexpected_member_count": len(members - allowed[name])}
+
+    attached = bridge["NetworkSettings"]["Networks"].get(source) if bridge else None
+    app = inspect(app_name)
+    return {
+        "app": container_state(app, app_name, {admin, source, database}),
+        "worker": container_state(worker, worker_name, {source, database}),
+        "networks": {network: network_state(network) for network in allowed},
+        "bridge_address_matches_pin": bool(attached and attached["IPAddress"] == "10.231.12.10"),
+    }
+
 def environment(item):
     return dict(value.split("=", 1) for value in item["Config"]["Env"] if "=" in value)
 
@@ -176,6 +224,7 @@ def main():
     output["bridge"] = public_metadata(bridge) if bridge else None
     worker = inspect("cf-product-admin-staging-karryam-admin-worker-1")
     output["karryam_admin_worker"] = public_metadata(worker) if worker else None
+    output["rollout_readiness"] = rollout_readiness(bridge, worker)
     output["signed_feed_probe"] = signed_feed_probe(worker) if worker else {"result": "WORKER_UNAVAILABLE"}
     output["signed_policy"] = signed_policy_summary(bridge) if bridge else {"configured": False}
     output["hq"] = database_checks("cf-product-admin-staging-product-integration-core-1", "PIC_DATABASE_URL", [
