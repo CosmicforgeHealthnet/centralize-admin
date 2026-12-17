@@ -223,7 +223,7 @@ jobs:
           bash "$tmp/infrastructure/product-admin/release/install-staging-capability.sh" "$sha"
           REMOTE
 
-      - name: Promote the signed Karryam staging read policy
+      - name: Promote the signed Karryam staging policy for the Bridge feed
         if: inputs.operation == 'promote-karryam-read-policy-v4' && inputs.target == 'staging'
         env:
           SSHPASS: ${{ secrets.PROD_PASSWORD }}
@@ -234,18 +234,17 @@ jobs:
           set -euo pipefail
           umask 077
           [[ "$(id -u)" == 0 && "$(hostname -s)" == vmi3171522 ]]
-          shopt -s nullglob
-          candidates=(/root/karryam-policy-renewal.*/karryam-readonly-successor.json)
-          if (( ${#candidates[@]} != 1 )); then
-            echo 'KARRYAM_RECOVERY_HELD: expected one protected revision 4 candidate.' >&2
+          candidate=/root/karryam-policy-renewal.XjlRe7/karryam-readonly-successor.json
+          if [[ ! -f "$candidate" ]]; then
+            echo 'KARRYAM_RECOVERY_HELD: the authorized revision 4 candidate is unavailable.' >&2
             exit 1
           fi
           helper="$(mktemp /root/karryam-read-pilot.XXXXXX)"
           trap 'rm -f -- "$helper"' EXIT
           curl --fail --silent --show-error --proto '=https' --tlsv1.2 -o "$helper" \
-            https://raw.githubusercontent.com/CosmicforgeHealthnet/KarryGo/79c3f75335ba4e892e307732de64090ca499e233/deploy/platform/bin/recover-karryam-read-pilot.py
-          printf '2925be8306243b7068c0bc9f5c3e06d89f111ba8c13d2b2e7698485442ebe270  %s\n' "$helper" | sha256sum --check --status
-          python3 -I "$helper" "${candidates[0]}"
+            https://raw.githubusercontent.com/CosmicforgeHealthnet/KarryGo/45a09bb94b72aeeb1fda0606845bc38f1c4cc254/deploy/platform/bin/recover-karryam-read-pilot.py
+          printf '7695f5dda64756fc9a01718b7ba1078992646fe85ad853cb3e99ddd4c2237756  %s\n' "$helper" | sha256sum --check --status
+          python3 -I "$helper" --bridge-feed-only "$candidate"
           REMOTE
 
       - name: Run on the VPS (detached; survives a dropped runner connection)
