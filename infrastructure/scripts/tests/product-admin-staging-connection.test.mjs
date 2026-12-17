@@ -136,7 +136,8 @@ test("the Karryam policy operator task requires the exact staging authorization"
   const block=operatorWorkflow.slice(startPromotion,endPromotion);
   assert.match(block,/inputs\.target == 'staging'/);
   assert.match(block,/sha256sum --check --status/);
-  assert.match(block,/python3 -I "\$helper" "\$\{candidates\[0\]\}"/);
+  assert.ok(block.includes("candidate=/root/karryam-policy-renewal.XjlRe7/karryam-readonly-successor.json"));
+  assert.match(block,/python3 -I "\$helper" --bridge-feed-only "\$candidate"/);
   assert.match(operatorWorkflow.slice(endPromotion),/inputs\.operation != 'promote-karryam-read-policy-v4'/);
 });
 
