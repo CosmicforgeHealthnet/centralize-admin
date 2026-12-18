@@ -205,6 +205,7 @@ function fixture({ requirement = { hq_approval_required: false, risk: "R2" }, un
       }
       if (collection === KARRYAM.providerDocuments) return { status: 200, json: { result: { data: { items: [
         { reference: "doc-1", references: [{ kind: "case", reference: "case-1" }, { kind: "media_object", reference: "media-1" }] },
+        { reference: "opaque-document-id", references: [{ kind: "case", reference: "case-1" }] },
         { reference: "doc-2", references: [{ kind: "case", reference: "case-2" }] },
       ] }, scope: SCOPE } } };
       if (collection === KARRYAM.outcomes) return { status: 200, json: { result: { data: { items: collections.outcomes } } } };
@@ -298,6 +299,7 @@ test("decide REJECT directly: EDIT required and a later case version alone never
   const body = { action: "REJECT", reason_code: "DOCUMENT_EXPIRED", note: "Licence expired in 2025" };
   const detail = await f.service.get({ actor: lead, req: req(lead), id });
   assert.deepEqual(detail.case.document_refs, [{ kind: "DOCUMENT", reference: "media-1" }]);
+  assert.equal(detail.case.documents_incomplete, true, "one of two expected media bindings is absent");
   await assert.rejects(f.service.decide({ actor: lead, req: req(lead), id, body: { ...body, expected_version: 2 } }), e => e.code === "CASE_VERSION_ADVANCED");
   await assert.rejects(() => f.service.decide({ actor: viewer, req: req(viewer), id, body }), (e) => e.code === "SECTION_EDIT_REQUIRED");
   await assert.rejects(() => f.service.decide({ actor: lead, req: req(lead), id, body: { ...body, note: "" } }), (e) => e.code === "VALIDATION_FAILED");
@@ -358,9 +360,10 @@ test("an explicitly granted officer directly decides every supported subject wit
     for (const subjectType of S.SUBJECT_TYPES) {
       const kind = subjectType === "COMPANY" ? "organization-submissions" : ["VENDOR", "VENDOR_BRANCH", "BRAND"].includes(subjectType) ? "vendor-cases" : "provider-cases";
       for (const action of ["APPROVE", "SUSPEND", "REJECT", "REQUEST_MORE_INFO", ...(kind === "vendor-cases" ? ["REOPEN_CASE"] : [])]) {
-        const f = fixture({ requirement: { hq_approval_required: false, approval_mode: "PER_ACTION", approval_actions: [] } });
+        const f = fixture({ detailItem: () => observed, requirement: { hq_approval_required: false, approval_mode: "PER_ACTION", approval_actions: [] } });
         const status = action === "SUSPEND" ? "VERIFIED" : action === "REOPEN_CASE" ? "REJECTED" : "PENDING_REVIEW";
-        await synced(f, [item({ kind, subjectType, status })]);
+        const observed = item({ kind, subjectType, status, extraRefs: [{ kind: "business", reference: "biz-1" }] });
+        await synced(f, [observed]);
         const id = (await f.service.list({ actor: officer, query: {} })).items[0].id;
         const params = action === "REOPEN_CASE" ? { appeal_ref: "appeal-1" } : action === "APPROVE" && kind === "vendor-cases" ? { expires_on: "2028-01-01" } : {};
         const body = { action, reason_code: "OTHER_REVIEWED", note: "Evidence checked", params };
@@ -522,4 +525,38 @@ test("PIC client: resource and operation readback paths are fixed, validated and
   await assert.rejects(() => gw.picClient.readResource(r, "karryam", "../x", KARRYAM.unified, {}), (e) => e.statusCode === 400);
   await assert.rejects(() => gw.picClient.readOperation(r, "karryam", "a/b"), (e) => e.statusCode === 400);
   assert.equal(seen.length, 3);
+});
+
+test("linked personal accounts and vendor parents cannot be decided through aliases or a stale binding", async () => {
+  const actor = { ...lead, mainAppUserId: "BIZ-1" };
+  const vendor = item({ kind: "vendor-cases", subjectType: "VENDOR_BRANCH" });
+  const bound = { ...vendor, references: [...vendor.references, { kind: "business", reference: "biz-1" }] };
+  for (const [detail, code] of [[bound, "SELF_VERIFICATION"], [vendor, "CASE_OWNER_UNCONFIRMED"],
+    [{ ...bound, source_version: 7 }, "CASE_OWNER_UNCONFIRMED"], [{ ...bound, reference: "other" }, "CASE_OWNER_UNCONFIRMED"]]) {
+    const f = fixture({ detailItem: () => detail });
+    await synced(f, [vendor]);
+    const id = (await f.service.list({ actor, query: {} })).items[0].id;
+    assert.equal((await f.service.get({ actor, req: req(actor), id })).case.decidable, false);
+    await assert.rejects(f.service.decide({ actor, req: req(actor), id, body: { action: "REJECT", reason_code: "OTHER_REVIEWED", note: "Evidence checked" } }), e => e.code === code);
+    assert.equal(f.submissions.length, 0);
+  }
+  const f = fixture();
+  await synced(f, [item()]);
+  const id = (await f.service.list({ actor, query: {} })).items[0].id;
+  await assert.rejects(f.service.decide({ actor: { ...actor, mainAppUserId: "RIDER-1" }, req: req(actor), id, body: {} }), e => e.code === "SELF_VERIFICATION");
+});
+
+test("rolling upgrade omits only optional check type until the display migration is present", async () => {
+  const { createInboxStore } = require("../src/modules/verification/inbox/inbox.store");
+  for (const ready of [false, true]) {
+    const calls = [];
+    const capture = async args => { calls.push(args); return null; };
+    const store = createInboxStore({ $queryRaw: async () => [{ ready }], hqVerificationCase: { findUnique: capture, findMany: capture, create: capture } });
+    await store.upsertObserved("karryam", { caseKind: "vendor-cases", caseReference: "case", checkType: "BANK" }, SCOPE, "test", new Date());
+    await store.findCase("case");
+    await store.findCaseByKey("karryam", "vendor-cases", "case");
+    await store.listCases({ products: ["karryam"] });
+    for (const args of calls) assert.deepEqual(args.omit, ready ? undefined : { checkType: true });
+    assert.equal(Object.hasOwn(calls[1].data, "checkType"), ready);
+  }
 });

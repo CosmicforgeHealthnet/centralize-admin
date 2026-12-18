@@ -5,6 +5,7 @@
 // reviewer has approved.
 
 const C = require("../../../../packages/admin-contracts");
+const { allowsDirectEnable, compareVerificationMigration } = require("../config/operations");
 const { T } = require("../db");
 const { recordAudit } = require("../audit");
 const { clientFor } = require("./endpoints");
@@ -37,7 +38,8 @@ function createHealthChecker({ pool, endpoints, trustStore, now = Date.now, clie
         if (verified && row.current_contract_id) {
           const { rows: [active] } = await pool.query(`SELECT catalog, catalog_digest FROM ${T}hq_product_admin_contracts WHERE id = $1`, [row.current_contract_id]);
           if (active && active.catalog_digest !== verified.catalogDigest) {
-            const comparison = C.compareCatalogs(active.catalog, { product_id: verified.manifest.product_id, protocol: verified.manifest.protocol, capabilities: verified.manifest.capabilities, datasets: verified.manifest.datasets, event_families: verified.manifest.event_families });
+            const compare = allowsDirectEnable(row.environment, row.product_id) ? compareVerificationMigration.bind(null, C.compareCatalogs) : C.compareCatalogs;
+            const comparison = compare(active.catalog, { product_id: verified.manifest.product_id, protocol: verified.manifest.protocol, capabilities: verified.manifest.capabilities, datasets: verified.manifest.datasets, event_families: verified.manifest.event_families });
             drift = comparison.decision === "BREAKING" ? "BREAKING_DETECTED" : "ADDITIVE_PENDING_REVIEW";
             reason = comparison.decision;
           }

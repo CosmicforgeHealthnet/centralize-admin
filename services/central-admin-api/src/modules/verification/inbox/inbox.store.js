@@ -7,6 +7,21 @@
 const OPEN_DECISION_STATUSES = Object.freeze(["AWAITING_APPROVAL", "SUBMITTING", "SUBMITTED"]);
 
 function createInboxStore(client) {
+  // check_type is optional display metadata added after the base inbox.
+  // During rolling upgrades omit it on reads AND writes until it exists.
+  // Never suppress errors for any of the decision or authorization columns.
+  let ready = false, retryAt = 0;
+  async function projection() {
+    if (!ready && Date.now() >= retryAt) {
+      const [result] = await client.$queryRaw`SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema()
+        AND table_name = 'hq_verification_cases' AND column_name = 'check_type'
+      ) AS ready`;
+      ready = result.ready === true;
+      retryAt = Date.now() + 30000;
+    }
+    return ready ? {} : { omit: { checkType: true } };
+  }
   const cases = () => client.hqVerificationCase;
   const decisions = () => client.hqVerificationDecision;
 
@@ -19,7 +34,8 @@ function createInboxStore(client) {
     async upsertObserved(productId, fields, scope, observedVia, at, attempt = 0) {
       if (attempt > 3) throw new Error("INBOX_CASE_CONTENDED");
       const key = { productId_caseKind_caseReference: { productId, caseKind: fields.caseKind, caseReference: fields.caseReference } };
-      const existing = await cases().findUnique({ where: key });
+      const options = await projection();
+      const existing = await cases().findUnique({ ...options, where: key });
       const data = {
         sourceService: fields.sourceService, subjectType: fields.subjectType, checkType: fields.checkType ?? null, subjectId: fields.subjectId, organizationId: fields.organizationId,
         status: fields.status, sourceVersion: fields.sourceVersion, reasonCode: fields.reasonCode, documentRefs: fields.documentRefs,
@@ -27,9 +43,10 @@ function createInboxStore(client) {
         scopeMarket: scope.market, scopeOrganization: scope.organization, scopeZone: scope.zone || null, scopeTenant: scope.tenant || null,
         observedVia,
       };
+      if (options.omit) delete data.checkType;
       if (!existing) {
         try {
-          await cases().create({ data: { productId, caseKind: fields.caseKind, caseReference: fields.caseReference, ...data, firstObservedAt: at, lastObservedAt: at } });
+          await cases().create({ ...options, data: { productId, caseKind: fields.caseKind, caseReference: fields.caseReference, ...data, firstObservedAt: at, lastObservedAt: at } });
           return "INSERTED";
         } catch (err) {
           if (err && err.code === "P2002") return this.upsertObserved(productId, fields, scope, observedVia, at, attempt + 1);
@@ -38,24 +55,28 @@ function createInboxStore(client) {
       }
       const stale = Number.isInteger(existing.sourceVersion) && (!Number.isInteger(fields.sourceVersion) || fields.sourceVersion < existing.sourceVersion);
       if (stale) {
-        await cases().updateMany({ where: { id: existing.id }, data: { lastObservedAt: at } });
+        await cases().updateMany({ where: { id: existing.id, lastObservedAt: { lt: at } }, data: { lastObservedAt: at } });
         return "STALE";
       }
       const changed = ["status", "sourceVersion", "reasonCode", "subjectType", "checkType", "sourceService", "subjectId", "organizationId", "snapshotEtag"].some((k) => (existing[k] ?? null) !== (data[k] ?? null)) ||
         JSON.stringify(existing.documentRefs) !== JSON.stringify(data.documentRefs);
       // Compare-and-set on row_version so two concurrent syncs cannot both win.
+      // Concurrent observations can finish out of order. An older start
+      // time must never undo a later observation, even at the same version.
+      const lastObservedAt = existing.lastObservedAt > at ? existing.lastObservedAt : at;
       const res = await cases().updateMany({
-        where: { id: existing.id, rowVersion: existing.rowVersion },
-        data: changed ? { ...data, lastObservedAt: at, rowVersion: { increment: 1 } } : { lastObservedAt: at },
+        where: { id: existing.id, rowVersion: existing.rowVersion, lastObservedAt: { lte: lastObservedAt } },
+        data: changed ? { ...data, lastObservedAt, rowVersion: { increment: 1 } } : { lastObservedAt },
       });
       if (res.count === 0) return this.upsertObserved(productId, fields, scope, observedVia, at, attempt + 1);
       return changed ? "UPDATED" : "UNCHANGED";
     },
 
-    findCase: (id) => cases().findUnique({ where: { id } }),
-    findCaseByKey: (productId, caseKind, caseReference) => cases().findUnique({ where: { productId_caseKind_caseReference: { productId, caseKind, caseReference } } }),
+    findCase: async (id) => cases().findUnique({ ...await projection(), where: { id } }),
+    findCaseByKey: async (productId, caseKind, caseReference) => cases().findUnique({ ...await projection(), where: { productId_caseKind_caseReference: { productId, caseKind, caseReference } } }),
 
-    listCases: ({ products, sourceService, subjectType, status, caseKind, limit = 50, cursor }) => cases().findMany({
+    listCases: async ({ products, sourceService, subjectType, status, caseKind, limit = 50, cursor }) => cases().findMany({
+      ...await projection(),
       where: {
         productId: { in: products },
         ...(sourceService ? { sourceService } : {}),

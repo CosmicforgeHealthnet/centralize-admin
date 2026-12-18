@@ -36,6 +36,10 @@ test("inbox store, open-decision index and constraints on PostgreSQL", { skip, t
   assert.equal(first.filter((r) => r === "INSERTED").length, 1);
   const row = await store.findCaseByKey("karryam", "provider-cases", ref);
   assert.equal(row.rowVersion, 1);
+  assert.equal(row.lastObservedAt.toISOString(), at(4).toISOString());
+  await store.upsertObserved("karryam", fields(), scope, "resource:test", at(0));
+  await store.upsertObserved("karryam", fields({ sourceVersion: 1 }), scope, "resource:test", at(1));
+  assert.equal((await store.findCase(row.id)).lastObservedAt.toISOString(), at(4).toISOString());
   assert.deepEqual(row.documentRefs, [{ kind: "media_object", reference: "m-1" }]);
   assert.equal(await store.upsertObserved("karryam", fields(), scope, "resource:test", at(10)), "UNCHANGED");
   assert.equal(await store.upsertObserved("karryam", fields({ sourceVersion: 1, status: "SUBMITTED" }), scope, "resource:test", at(11)), "STALE");

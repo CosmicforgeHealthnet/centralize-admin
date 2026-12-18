@@ -102,8 +102,30 @@ function outcomeOf(res) {
  *   env, now
  */
 function createInboxService({ store, pic, actionRequests, governance, access, audit, env = process.env, now = Date.now }) {
-  function ownAccount(actor, row) {
-    return [row.subjectId, row.organizationId].some((id) => id && id.toLowerCase() === String(actor.id).toLowerCase());
+  function ownAccount(actor, row, ...additional) {
+    // Deny-only identifiers from the authenticated staff record. Never take
+    // account links from command parameters, headers or client assertions.
+    const ids = new Set([actor.id, actor.mainAppUserId].filter(Boolean).map(id => String(id).toLowerCase()));
+    return [row.subjectId, row.organizationId, ...additional].some(id => id && ids.has(id.toLowerCase()));
+  }
+
+  async function vendorOwner(req, row, source) {
+    // The unified index can identify a branch or representative instead
+    // of the parent business. Resolve that binding at the reviewed version.
+    const scope = caseView(row).scope;
+    if (!req || !Object.values(scope).every(Boolean)) return null;
+    const at = now();
+    const query = { ...scope, purpose: PURPOSE, start: new Date(at - 90 * DAY_MS).toISOString(), end: new Date(at).toISOString() };
+    const res = outcomeOf(await pic.readResource(req, row.productId, source.readCapability,
+      source.details[row.caseKind], query, row.caseReference).catch(() => null));
+    if (!res.ok || !Object.entries(scope).every(([k, v]) => res.result?.scope?.[k] === v)) return null;
+    const data = res.result.data;
+    const item = Array.isArray(data?.items) ? (data.items.length === 1 && data.items[0]) : data;
+    const fields = S.normalizeItem(row.productId, source, item, row.caseKind);
+    if (!fields || fields.caseReference !== row.caseReference || fields.sourceVersion !== row.sourceVersion ||
+        fields.status !== row.status || !Array.isArray(item.references) || item.references.filter(r => r?.kind === "business").length !== 1) return null;
+    const business = S.reference(item, "business");
+    return business ? { business, subject: fields.subjectId } : null;
   }
 
   function sourced(productId) {
@@ -284,12 +306,19 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
         const exact = docs?.ok && Object.entries(item.scope).every(([k, v]) => docs.scope[k] === v);
         item.documents_incomplete = !exact || docs.truncated;
         if (exact) {
-          item.document_refs = docs.items.filter((doc) => doc && S.reference(doc, "case") === row.caseReference)
-            .map((doc) => ({ kind: S.dimension(doc, "document_kind") || "DOCUMENT", reference: S.reference(doc, "media_object") || doc.reference }))
+          const matches = docs.items.filter((doc) => doc && S.reference(doc, "case") === row.caseReference);
+          const expected = row.documentRefs?.find(d => d.kind === "count:document_count")?.count;
+          item.document_refs = matches
+            .map((doc) => ({ kind: S.dimension(doc, "document_kind") || "DOCUMENT", reference: S.reference(doc, "media_object") }))
             .filter((d) => typeof d.reference === "string" && S.PATH_PARAM.test(d.reference));
+          if (matches.length !== item.document_refs.length || expected > matches.length) item.documents_incomplete = true;
         }
       }
       item.decidable = item.decidable && !ownAccount(actor, row) && await allows(actor, row.productId, "EDIT");
+      if (item.decidable && row.caseKind === "vendor-cases") {
+        const owner = await vendorOwner(req, row, source);
+        item.decidable = !!owner && !ownAccount(actor, row, owner.business, owner.subject);
+      }
       return { case: item, decisions: decisions.map(decisionView) };
     },
 
@@ -377,6 +406,11 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       let command;
       try { command = buildDecisionCommand({ row, source, action, reasonCode, params: body.params || {}, now: now() }); }
       catch (err) { if (err instanceof CommandError) throw fail(400, err.code, err.message); throw err; }
+      if (row.caseKind === "vendor-cases") {
+        const owner = await vendorOwner(req, row, source);
+        if (!owner) throw fail(409, "CASE_OWNER_UNCONFIRMED", "Refresh the case to confirm its business owner");
+        if (ownAccount(actor, row, owner.business, owner.subject)) throw fail(403, "SELF_VERIFICATION", "You cannot decide your own verification");
+      }
       const requirement = outcomeOf(await pic.commandRequirement(req, row.productId, command.capability_id));
       if (!requirement.ok || !requirement.result) throw fail(requirement.status >= 400 ? requirement.status : 502, requirement.reason || "REQUIREMENT_UNAVAILABLE", "The product did not confirm the verification command");
       const productRequires = approvalRequiredFor(requirement.result, command);

@@ -24,18 +24,35 @@ test("staging staff can review, certify, activate and switch their own registrat
   const actor = randomUUID(), id = randomUUID(), now = Date.now();
   const subject = { staffId: actor, sessionId: randomUUID(), authTime: Math.floor(now / 1000) - 5, mfaAt: Math.floor(now / 1000) - 1 };
   const ctx = { correlationId: randomUUID() };
-  const workflow = createOnboarding({ pool: db.pool, endpoints: new Map(), trustStore: {}, environment: "staging", now: () => now });
+  const C = require("../../../packages/admin-contracts");
+  const T = require("../../../packages/admin-contracts/src/testing");
+  const policy = require("../src/config/direct-staff.json");
+  const signer = T.generateSigner("test-key");
+  const target = { productId: "karryam", environment: "staging" };
+  const manifest = T.sampleManifest({ ...target, serviceInstanceId: "operator-test-1", revision: 2,
+    datasets: [T.sampleDataset({ dataset_id: "karryam.support_operations" })] });
+  Object.assign(manifest.capabilities[1], { id: policy.capability, requires_recent_mfa: true, requires_independent_approval: false, approval_actions: [] });
+  const signed = C.signManifest(manifest, { privateKey: signer.privateKey, kid: signer.kid });
+  const { product_id, protocol, capabilities, datasets, event_families } = structuredClone(manifest);
+  capabilities[1].approval_actions = [...policy.legacy];
+  const previous = { product_id, protocol, capabilities, datasets, event_families };
+  t.mock.method(require("../../../packages/service-clients"), "createProductAdminClient", () => ({
+    getManifest: async () => ({ status: 200, json: { result: signed } }),
+    getHealthReady: async () => ({ status: 200 }),
+  }));
+  const config = { pool: db.pool, endpoints: new Map([["test", target]]), trustStore: T.trustEntry(signer, target), environment: "staging", now: () => now };
+  const workflow = createOnboarding(config);
   const scope = { market: ["NG-LAG"], organization: ["karryam-staging"], zone: ["NG-LAG-MAIN"], tenant: ["karryam-staging-operations"] };
   await db.migClient.query(`INSERT INTO hq_integration.hq_product_admins(id,product_id,display_name,service_instance_id,environment,endpoint_ref,workload_identity,approved_signer_kid,allowed_scope,lifecycle_status,requested_by) VALUES($1,'karryam','Test Karryam','operator-test-1','staging','test','cf://staging/product-admin/karryam','test-key',$2,'CONTRACT_VALIDATED',$3)`, [id, JSON.stringify(scope), actor]);
-  await db.migClient.query(`INSERT INTO hq_integration.hq_product_admin_grants(id,grant_kind,staff_id,effect,actions,granted_by) VALUES($1,'PLATFORM',$2,'ALLOW',ARRAY['integration.review','integration.certify','integration.approve','integration.suspend'],'test-fixture')`, [randomUUID(), actor]);
+  await db.migClient.query(`INSERT INTO hq_integration.hq_product_admin_grants(id,grant_kind,staff_id,effect,actions,granted_by) VALUES($1,'PLATFORM',$2,'ALLOW',ARRAY['integration.verify','integration.review','integration.certify','integration.approve','integration.suspend'],'test-fixture')`, [randomUUID(), actor]);
   await workflow.reviewPolicy(subject, id, { expected_revision: 1 }, ctx);
   const contractId = randomUUID(), datasetId = randomUUID(), digest = "sha256:" + "a".repeat(64);
   await db.migClient.query(`INSERT INTO hq_integration.hq_product_admin_contracts
     (id,product_admin_id,revision,protocol_major,protocol_minor,manifest_revision,manifest_digest,catalog_digest,build_sha,catalog,status,validated_by)
-    VALUES($1,$2,1,1,0,1,$3,$3,'abcdef1',$5,'VALIDATED',$4)`, [contractId,id,digest,actor,JSON.stringify({datasets:[{dataset_id:'karryam.support_operations',version:'1.0.0',schema_digest:digest}]})]);
+    VALUES($1,$2,1,1,0,1,$3,$3,'abcdef1',$5,'VALIDATED',$4)`, [contractId,id,digest,actor,JSON.stringify(previous)]);
   await db.migClient.query(`INSERT INTO hq_integration.hq_product_admin_datasets
     (id,product_admin_id,contract_id,dataset_id,version,schema_id,schema_digest,privacy_class,scope_dimensions,authorized_departments,semantic_grain,units,freshness_target_seconds,lineage,allowed_fields,metrics,retention_days,approval_status,approved_by,approved_at)
-    VALUES($1,$2,$3,'karryam.support_operations','1.0.0','support',$4,'INTERNAL',ARRAY['market','organization','zone','tenant'],ARRAY['support','operations'],'DAY',ARRAY['count'],3600,'{}','[]','[]',90,'APPROVED',$5,now())`, [datasetId,id,contractId,digest,actor]);
+    VALUES($1,$2,$3,'karryam.support_operations','1.0.0','support',$4,'INTERNAL',ARRAY['market','organization','zone','tenant'],ARRAY['support','operations'],'DAY',ARRAY['count'],3600,'{}','[]','[]',90,'APPROVED',$5,now())`, [datasetId,id,contractId,datasets[0].schema_digest,actor]);
   await db.migClient.query(`INSERT INTO hq_integration.hq_product_admin_onboarding_approvals(product_admin_id,decision,actor_id,contract_id) VALUES($1,'CONTRACT_VALIDATED',$2,$3)`,[id,actor,contractId]);
   await db.migClient.query(`UPDATE hq_integration.hq_product_admins SET identity_verified_at=now(),manifest_expires_at=now()+interval '10 minutes' WHERE id=$1`,[id]);
   await workflow.certifyStaging(subject, id, { expected_revision: 2, evidence_ref: "test:cert" }, ctx);
@@ -48,6 +65,14 @@ test("staging staff can review, certify, activate and switch their own registrat
   await assert.rejects(workflow.setOperations(subject, id, enable, ctx), /STALE_REVISION/);
   const off = await workflow.setOperations(subject, id, { expected_revision: on.revision, enabled: false, reason_code: "TEST_STOP" }, ctx);
   assert.equal(off.operations_enabled, false);
+  const health = require("../src/registry/health").createHealthChecker(config);
+  assert.equal((await health.checkAll())[0].drift_status, "ADDITIVE_PENDING_REVIEW");
+  const proposal = await workflow.proposeContractRevision(subject, id, ctx);
+  assert.equal(proposal.activation.allowed, false);
+  await assert.rejects(workflow.activateContract(subject, id, proposal.contract_id, { expected_revision: off.revision }, ctx), /CONTRACT_NOT_CERTIFIED/);
+  await workflow.certifyContract(subject, id, proposal.contract_id, { evidence_ref: "test:direct-review" }, ctx);
+  await workflow.activateContract(subject, id, proposal.contract_id, { expected_revision: off.revision }, ctx);
+  assert.equal((await health.checkAll())[0].drift_status, "NONE");
   const audit = await db.pool.query("SELECT actor_id FROM hq_integration.hq_product_admin_security_audit WHERE action IN ('integration.operations.enable','integration.operations.disable')");
   assert.deepEqual(audit.rows.map(r => r.actor_id), [actor, actor]);
 });
