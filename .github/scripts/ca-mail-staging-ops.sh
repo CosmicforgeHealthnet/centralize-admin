@@ -376,7 +376,9 @@ verify_applied() { # database -> every window ledger row (manifest checksum) and
   expected="$(created_objects | wc -l)"
   found="$(collisions "$db" | wc -l)"
   rows="$(ledger_rows "$db")"
-  [[ "$rows" == "$MIGRATION_COUNT" && "$(recorded_mismatches "$db")" == "" && "$found" == "$expected" ]] || { echo "  $db: ledger $rows/$MIGRATION_COUNT, objects $found/$expected" >&2; return 1; }
+  local mismatches
+  mismatches="$(recorded_mismatches "$db")" || return 1
+  [[ "$rows" == "$MIGRATION_COUNT" && -z "$mismatches" && "$found" == "$expected" ]] || { echo "  $db: ledger $rows/$MIGRATION_COUNT, objects $found/$expected" >&2; return 1; }
   echo "  $db: ledger $MIGRATION_COUNT/$MIGRATION_COUNT with manifest checksums, $found/$expected created tables and types present"
 }
 
@@ -385,9 +387,9 @@ recorded_mismatches() { # database -> window files whose ledger checksum differs
   for entry in "${MIGRATIONS[@]}"; do
     read -r _ file sha <<<"$entry"
     got="$(psql_db "$db" -v "f=$file" <<SQL
-SELECT coalesce(max(sha256), '') FROM $(history_source "$db") WHERE file = :'f';
+SELECT CASE WHEN count(*) > 1 THEN 'duplicate' WHEN count(*) = 1 THEN coalesce(max(sha256), 'missing') ELSE '' END FROM $(history_source "$db") WHERE file = :'f';
 SQL
-)"
+)" || return 1
     [[ -z "$got" || "$got" == "$sha" ]] || printf '%s ' "$file"
   done
 }
@@ -460,13 +462,14 @@ migrate_preflight() {
   local rows; rows="$(ledger_rows "$DEST")"
   info "ledger rows for $RANGE in $DEST: $rows"
   if [[ "$rows" == "$MIGRATION_COUNT" ]]; then
-    verify_applied "$DEST" && pass "$RANGE already applied and verified in $DEST" || fail "$RANGE recorded but checksums or objects differ in $DEST"
+    verify_applied "$DEST" || { fail "$RANGE recorded but checksums or objects differ in $DEST"; return 1; }
+    pass "$RANGE already applied and verified in $DEST"
     PENDING_FROM=''
     return 0
   fi
   local from=27
   if [[ "$rows" != 0 && "$rows" != no-ledger ]]; then
-    local bad; bad="$(recorded_mismatches "$DEST")"
+    local bad; bad="$(recorded_mismatches "$DEST")" || return 1
     [[ -z "$bad" ]] || { fail "ledger checksums differ from the manifest: $bad(manual review)"; return 1; }
     from="$(first_pending "$DEST")" || { fail 'recorded migrations are not a prefix of the window; partial state needs manual review'; return 1; }
   fi

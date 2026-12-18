@@ -18,7 +18,9 @@ const DB = require("./helpers/db");
 const { randomUUID } = require("node:crypto");
 const { createOnboarding } = require("../src/onboarding/service");
 
-for (const automated of [true,false]) test((automated ? "service recovery" : "staff") + " staging staff can review, certify, activate and switch their own registration with exact grants", { skip: !DB.available() }, async (t) => {
+for (const automated of [true, false]) test(automated
+  ? "signed maintenance serializes competing workers and respects disabled operations"
+  : "staging staff can review, certify, activate and switch their own registration with exact grants", { skip: !DB.available() }, async (t) => {
   const db = await DB.createDisposableDatabase();
   t.after(() => db.drop());
   const actor = randomUUID(), id = randomUUID(), now = Date.now();
@@ -32,7 +34,7 @@ for (const automated of [true,false]) test((automated ? "service recovery" : "st
   const manifest = T.sampleManifest({ ...target, serviceInstanceId: "operator-test-1", revision: 2,
     datasets: [T.sampleDataset({ dataset_id: "karryam.support_operations" })] });
   Object.assign(manifest.capabilities[1], { id: policy.capability, requires_recent_mfa: true, requires_independent_approval: false, approval_actions: [] });
-  const signed = C.signManifest(manifest, { privateKey: signer.privateKey, kid: signer.kid });
+  let signed = C.signManifest(manifest, { privateKey: signer.privateKey, kid: signer.kid });
   const { product_id, protocol, capabilities, datasets, event_families } = structuredClone(manifest);
   capabilities[1].approval_actions = [...policy.legacy];
   const previous = { product_id, protocol, capabilities, datasets, event_families };
@@ -67,6 +69,10 @@ for (const automated of [true,false]) test((automated ? "service recovery" : "st
   assert.equal(off.operations_enabled, false);
   const health = require("../src/registry/health").createHealthChecker(config);
   assert.equal((await health.checkAll())[0].drift_status, "ADDITIVE_PENDING_REVIEW");
+  const { integrationStatus } = require("../src/monitoring");
+  const observation = (await integrationStatus(db.pool, id)).signed_build;
+  assert.equal(observation.build_sha, manifest.build_sha);
+  assert.deepEqual(observation.changes, ["STAGING_DIRECT_VERIFICATION"]);
   if (automated) {
     const { createMaintenance } = require("../src/onboarding/service");
     const maintain = createMaintenance(config);
@@ -80,14 +86,22 @@ for (const automated of [true,false]) test((automated ? "service recovery" : "st
     assert.equal(rows[0].actor_type, "SERVICE");
     assert.match(rows[0].metadata.evidence_ref, /^direct-verification-v1:/);
     assert.equal((await db.pool.query("SELECT operations_enabled FROM hq_integration.hq_product_admins")).rows[0].operations_enabled, false);
+    const revised = structuredClone(manifest);
+    revised.manifest_revision++;
+    revised.capabilities[0].description = "Inspect already approved metrics";
+    signed = C.signManifest(revised, { privateKey: signer.privateKey, kid: signer.kid });
+    assert.equal((await health.checkAll())[0].drift_status, "ADDITIVE_PENDING_REVIEW");
+    assert.equal(await maintain("karryam"), true);
+    assert.equal((await db.pool.query("SELECT revision FROM hq_integration.hq_product_admin_contracts WHERE status='ACTIVE'")).rows[0].revision,5);
   } else {
-  const proposal = await workflow.proposeContractRevision(subject, id, ctx);
-  assert.equal(proposal.activation.allowed, false);
-  await assert.rejects(workflow.activateContract(subject, id, proposal.contract_id, { expected_revision: off.revision }, ctx), /CONTRACT_NOT_CERTIFIED/);
-  await workflow.certifyContract(subject, id, proposal.contract_id, { evidence_ref: "test:direct-review" }, ctx);
-  await workflow.activateContract(subject, id, proposal.contract_id, { expected_revision: off.revision }, ctx);
+    const proposal = await workflow.proposeContractRevision(subject, id, ctx);
+    assert.equal(proposal.activation.allowed, false);
+    await assert.rejects(workflow.activateContract(subject, id, proposal.contract_id, { expected_revision: off.revision }, ctx), /CONTRACT_NOT_CERTIFIED/);
+    await workflow.certifyContract(subject, id, proposal.contract_id, { evidence_ref: "test:direct-review" }, ctx);
+    await workflow.activateContract(subject, id, proposal.contract_id, { expected_revision: off.revision }, ctx);
   }
   assert.equal((await health.checkAll())[0].drift_status, "NONE");
+  assert.deepEqual((await integrationStatus(db.pool, id)).signed_build.changes, []);
   const audit = await db.pool.query("SELECT actor_id FROM hq_integration.hq_product_admin_security_audit WHERE action IN ('integration.operations.enable','integration.operations.disable')");
   assert.deepEqual(audit.rows.map(r => r.actor_id), [actor, actor]);
 });
@@ -136,4 +150,17 @@ test("deployment policy denies scope, MFA, permission, product and parent revisi
   assert.equal(proof({ ...next, datasets: ["extra"] }), null);
   for (const change of [{ requires_recent_mfa: false }, { scope: "*" }, { permission: "extra" }])
     assert.equal(proof({ ...next, capabilities: [{ ...next.capabilities[0], ...change }] }), null);
+});
+
+test("every staging product may refresh read descriptions only", () => {
+  const { evidenceFor } = require("../src/config/maintenance");
+  const catalog = { product_id:"demo", capabilities:[{kind:"READ",description:"before"},{kind:"COMMAND",description:"before"}] };
+  const proof = next => evidenceFor("staging","demo",{id:"parent",catalog},next,"digest");
+  const next=structuredClone(catalog);
+  assert.equal(proof(next),null);
+  next.capabilities[0].description="after";
+  assert.equal(proof(next),"read-description-v1:parent:digest");
+  next.capabilities[1].description="after";
+  assert.equal(proof(next),null);
+  assert.equal(proof({...catalog,capabilities:[]}),null);
 });

@@ -62,3 +62,8 @@ verify_applied restore_test
 [[ "$(psql_db restore_test -c 'SELECT count(*) FROM public.social_manual_migrations')" == 4 ]]
 [[ "$(psql_db restore_test -c 'SELECT count(*) FROM live_records')" == 1 ]]
 echo 'PASS original checksums, separate receipts, repeatable 38-43'
+# A duplicate reconciliation receipt plus a missing original can have the
+# correct total count. It must still be rejected. Disposable restore only.
+psql_db restore_test -c "UPDATE public.social_manual_migrations SET (file,sha256)=(SELECT file,sha256 FROM public.ca_verified_baselines ORDER BY file LIMIT 1) WHERE file=(SELECT min(file) FROM public.social_manual_migrations)"
+if verify_applied restore_test; then echo 'ambiguous history was accepted'; exit 1; fi
+echo 'PASS duplicate history cannot mask a missing migration'

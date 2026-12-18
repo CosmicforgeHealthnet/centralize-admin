@@ -65,7 +65,7 @@ function Registry({ onOpen }: { onOpen: (id: string) => void }) {
                 setRegistering(true);
               }}
             />
-            <RefreshButton onClick={() => void list.refetch()} busy={list.isFetching} label="Reload integrations" />
+            <RefreshButton onClick={() => { void list.refetch(); monitorings.forEach((item) => void item.refetch()); }} busy={list.isFetching || monitorings.some((item) => item.isFetching)} label="Reload integrations" />
           </div>
         )}
       </div>
@@ -90,6 +90,8 @@ function Registry({ onOpen }: { onOpen: (id: string) => void }) {
                 <th className={th}>Health</th>
                 <th className={th}>Sync</th>
                 <th className={th}>Drift</th>
+                <th className={th}>Recovery &amp; alerts · 24 h</th>
+                <th className={th}>Trust expiry</th>
                 <th className={th}>Operations</th>
                 <th className={th}><span className="sr-only">Open</span></th>
               </tr>
@@ -136,10 +138,35 @@ function RegistryRow({ row, monitoring, onOpen }: { row: IntegrationRegistration
       </td>
       <td className={td}>{row.environment}</td>
       <td className={td}><StatusPill value={row.lifecycle_status} /><span className="block text-[10px] text-muted-foreground">rev {row.revision}</span></td>
-      <td className={td}>{contract}{row.manifest_revision ? <span className="block text-[10px] text-muted-foreground">manifest rev {row.manifest_revision}</span> : null}</td>
+      <td className={td}>{contract}
+        {m?.signed_build && <span className="block font-mono text-[10px]" title={`Signed build observed ${when(m.signed_build.occurred_at)}`}>{m.signed_build.build_sha.slice(0, 10)}</span>}
+        {row.manifest_revision ? <span className="block text-[10px] text-muted-foreground">manifest rev {row.manifest_revision}</span> : null}</td>
       <td className={td}><StatusPill value={row.health_status} /><span className="block text-[10px] text-muted-foreground">{when(row.health_checked_at)}</span></td>
-      <td className={td}><StatusPill value={m?.sync.status ?? row.sync_status} /></td>
-      <td className={td}><StatusPill value={row.drift_status} /></td>
+      <td className={td}><StatusPill value={m?.sync.status ?? row.sync_status} />
+        {m && <span className="block text-[11px]">Last success · {when(m.sync.last_successful_run)}</span>}
+      </td>
+      <td className={td}><StatusPill value={m?.drift.status ?? row.drift_status} />
+        {m && m.drift.status !== "NONE" && m.signed_build?.changes.map(change => <div key={change} className="text-[11px]">{change.replaceAll("_", " ")}</div>)}
+      </td>
+      <td className={td}>
+        {!m ? "Unavailable" : (
+          <div className="min-w-40">
+            <div>{m.sync.attempts ?? "—"} runs · {m.sync.retries ?? "—"} retries · {m.sync.failed_runs ?? "—"} failed</div>
+            <div>{m.sync.failed_acks ?? "—"} failed acknowledgements</div>
+            <div>{m.quarantine?.open ?? "—"} open in quarantine</div>
+            {m.alerts_24h.map((alert) => <div key={alert.reason_code} className="break-all text-xs text-destructive">{alert.reason_code} × {alert.n}</div>)}
+          </div>
+        )}
+      </td>
+      <td className={td}>
+        {m ? <div className="min-w-32">
+          <div className={m.identity.manifest_expired ? "text-destructive" : ""}>Manifest · {when(m.identity.manifest_expires_at)}</div>
+          <div>Renewal · {m.maintenance?.renewal ?? "Not reported"}</div>
+          {m.maintenance && <div title={when(m.maintenance.observed_at)}>Worker check · {m.maintenance.worker}</div>}
+          {m.maintenance?.certificate_expires_at && <div>Workload certificate · {when(m.maintenance.certificate_expires_at)}</div>}
+          <div>Client certificate · {m.identity.client_certificate_expires_at ? when(m.identity.client_certificate_expires_at) : "Not reported"}</div>
+        </div> : "Unavailable"}
+      </td>
       <td className={td}>{row.operations_enabled ? "On" : "Off"}</td>
       <td className={td}>
         <button type="button" onClick={onOpen} aria-label={`Open ${row.display_name}`} className="rounded-lg border border-border px-3 py-1 font-poppins text-[12px] font-semibold text-foreground hover:bg-muted">

@@ -369,6 +369,9 @@ jobs:
       contents: read
       packages: read
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Require staging-only deployment credentials
         shell: bash
         env:
@@ -414,6 +417,7 @@ jobs:
             printf 'IMAGE_TAG=%q\n' "$IMAGE_TAG"
             printf 'GHCR_USER=%q\n' "$GHCR_USER"
             printf 'GHCR_TOKEN=%q\n' "$GHCR_TOKEN"
+            printf 'MIGRATION_CLIENT=%q\n' "$(base64 -w0 .github/scripts/staging-migration-client.py)"
             printf 'DEPLOY_RUN_ID=%q\n' "$DEPLOY_RUN_ID"
             cat <<'STAGING_REMOTE_SCRIPT'
           set -eu
@@ -477,7 +481,7 @@ jobs:
             echo "Staging release failed verification: restoring previous image."
             write_override "$rollback_image"
             deploy_app || true
-            echo "Rollback initiated. Production and staging database untouched."
+            echo "Rollback initiated. Database rollback is never attempted."
           }
           write_override "$IMAGE_TAG"
           
@@ -500,6 +504,13 @@ jobs:
             exit 1
           fi
           
+          # The root-owned runner accepts no SQL, paths or environment from
+          # this account. The installed policy must match the candidate image.
+          if ! printf '%s' "$MIGRATION_CLIENT" | base64 -d | python3 -I -; then
+            echo "Staging schema check failed. Keeping migration evidence and restoring the previous image."
+            rollback
+            exit 1
+          fi
           # Verify login's database, not merely the /health liveness route.
           if ! docker exec "$container" node -e '
             const { prisma } = require("./src/shared/config/database");

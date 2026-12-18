@@ -88,13 +88,17 @@ async function applyRuntimeGrants(client, role) {
   }
 }
 
-// Only the audited 005 -> 006 transition is compatible with both app
-// versions. It preserves all existing rows and grants. Recheck the exact
-// bytes and ledger under the lock, even after a successful host preview.
+// Reviewed, backwards compatible staging upgrades. Require a contiguous
+// prefix and byte-exact SQL. The existing preview validates recorded hashes.
 function compatibleUpgrade(recorded, pending) {
-  return pending.length === 0 || (recorded.length === 5 && pending.length === 1 &&
-    pending[0].version.startsWith("006_") &&
-    pending[0].checksum === "444d52938d5798581c98a6e08d44b164a99c8b8a1384d07bb19be6b716c3384c");
+  const pins = [
+    ["006_karryam_staging_staff_certification", "444d52938d5798581c98a6e08d44b164a99c8b8a1384d07bb19be6b716c3384c"],
+    ["007_read_descriptions", "463883f051ffe195ea573ddb6782b5b1d4ea53b8c64825a1abea32ac3a08c4e0"],
+  ];
+  return pending.every(({ version, checksum }, i) => {
+    const expected = pins[recorded.length + i - 5];
+    return expected && expected[0] === version && expected[1] === checksum;
+  });
 }
 
 async function migrate(client, { compatibleOnly = false, runtimeRole = null, dir = MIGRATIONS_DIR, log = () => {} } = {}) {

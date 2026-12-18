@@ -142,6 +142,9 @@ test.describe("product integration admin", () => {
     await expect(row.getByText("None in force")).toBeVisible();
     await expect(row.getByText("manifest rev 3")).toBeVisible();
     await expect(row.getByText("REACHABLE")).toBeVisible();
+    await expect(row.getByText("0 open in quarantine")).toBeVisible();
+    await expect(row.getByText("Renewal · Not reported")).toBeVisible();
+    await expect(row.getByText("Client certificate · Not reported")).toBeVisible();
     await expect(page.getByRole("button", { name: "Register product" })).toBeEnabled();
     // The list read was refused once, then repeated after the step-up.
     expect(api.callsTo("GET", BASE).length).toBeGreaterThanOrEqual(2);

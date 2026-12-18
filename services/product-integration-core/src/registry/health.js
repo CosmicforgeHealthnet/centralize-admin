@@ -16,6 +16,8 @@ function createHealthChecker({ pool, endpoints, trustStore, now = Date.now, clie
     let drift = "NONE";
     let reason = null;
     let refreshed = null;
+    let build = null;
+    let changes = [];
     try {
       // A trust store whose source files changed since load is stale: never
       // verify (or refresh) anything with it until the process restarts.
@@ -35,12 +37,14 @@ function createHealthChecker({ pool, endpoints, trustStore, now = Date.now, clie
           drift = ["MANIFEST_EXPIRED"].includes(err.reason) ? "MANIFEST_EXPIRED" : ["SIGNER_NOT_APPROVED", "SIGNER_UNKNOWN", "SIGNER_REVOKED", "SIGNER_EXPIRED", "SIGNER_SCOPE_MISMATCH", "PRODUCT_MISMATCH", "INSTANCE_MISMATCH", "ENVIRONMENT_MISMATCH", "WORKLOAD_IDENTITY_MISMATCH"].includes(err.reason) ? "IDENTITY_MISMATCH" : "MANIFEST_INVALID";
           reason = err.reason;
         }
+        if (verified) build = verified.manifest.build_sha;
         if (verified && row.current_contract_id) {
           const { rows: [active] } = await pool.query(`SELECT catalog, catalog_digest FROM ${T}hq_product_admin_contracts WHERE id = $1`, [row.current_contract_id]);
           if (active && active.catalog_digest !== verified.catalogDigest) {
             const compare = allowsDirectEnable(row.environment, row.product_id) ? compareVerificationMigration.bind(null, C.compareCatalogs) : C.compareCatalogs;
             const comparison = compare(active.catalog, { product_id: verified.manifest.product_id, protocol: verified.manifest.protocol, capabilities: verified.manifest.capabilities, datasets: verified.manifest.datasets, event_families: verified.manifest.event_families });
             drift = comparison.decision === "BREAKING" ? "BREAKING_DETECTED" : "ADDITIVE_PENDING_REVIEW";
+            changes = [...new Set(comparison.changes.map(c => c.kind))].slice(0, 16);
             reason = comparison.decision;
           }
         }
@@ -76,6 +80,15 @@ function createHealthChecker({ pool, endpoints, trustStore, now = Date.now, clie
     if (rowCount === 0) {
       const { rows: [current] } = await pool.query(`SELECT lifecycle_status FROM ${T}hq_product_admins WHERE id = $1`, [row.id]);
       if (current && !["REVOKED", "REJECTED"].includes(current.lifecycle_status)) return { health_status: health, drift_status: drift, reason: "STALE_CHECK_DISCARDED", stale: true };
+    }
+    if (build && rowCount === 1) {
+      const { rows: [last] } = await pool.query(
+        `SELECT metadata FROM ${T}hq_product_admin_security_audit
+         WHERE product_admin_id=$1 AND actor_type='SYSTEM' AND action='integration.signed_build'
+         ORDER BY occurred_at DESC, id DESC LIMIT 1`, [row.id]);
+      if (last?.metadata.build_sha !== build || JSON.stringify(last.metadata.changes) !== JSON.stringify(changes))
+        await recordAudit(pool, { actorType: "SYSTEM", actorId: "pic-health", productId: row.product_id, productAdminId: row.id,
+          action: "integration.signed_build", outcome: "RECORDED", metadata: { build_sha: build, changes } });
     }
     if (drift !== "NONE" || health !== "REACHABLE") {
       await recordAudit(pool, { actorType: "SYSTEM", actorId: "pic-health", productId: row.product_id, productAdminId: row.id, action: "integration.alert", outcome: "ERROR", reasonCode: /^[A-Z][A-Z0-9_]{2,63}$/.test(String(reason)) ? reason : drift, metadata: { health_status: health, drift_status: drift } }).catch(() => {});

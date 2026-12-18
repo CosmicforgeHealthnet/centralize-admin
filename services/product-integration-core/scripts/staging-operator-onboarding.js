@@ -48,13 +48,13 @@ function options(argv) {
     if (k === "--apply") out[k] = true;
     else { if (!argv[i + 1] || argv[i + 1].startsWith("--")) throw new Error("INVALID_ARGUMENTS"); out[k] = argv[++i]; }
   }
-  const steps = ["inspect", "request", "verify-identity", "validate-contract", "review-policy", "approve-dataset", "certify-staging", "approve", "subscribe", "propose-contract", "certify-contract", "activate-contract"];
+  const steps = ["reconcile", "inspect", "request", "verify-identity", "validate-contract", "review-policy", "approve-dataset", "certify-staging", "approve", "subscribe", "propose-contract", "certify-contract", "activate-contract"];
   if (!out["--decision"] || !steps.includes(out["--step"])) throw new Error("DECISION_AND_STEP_REQUIRED");
   const product = Object.hasOwn(PRODUCTS, out["--product"] || "karryam") ? PRODUCTS[out["--product"] || "karryam"] : null;
   if (!product) throw new Error("PRODUCT_NOT_SUPPORTED");
   if (!product.scopeInput && (Object.hasOwn(out, "--zone") || Object.hasOwn(out, "--tenant"))) throw new Error("INVALID_ARGUMENTS");
   if (product.scopeInput && (!product.zones.includes(out["--zone"]) || !SCOPE_VALUE.test(out["--tenant"] || "") || (product.tenant && !product.tenant.test(out["--tenant"])))) throw new Error("PRODUCT_SCOPE_REQUIRED");
-  if (!["request"].includes(out["--step"]) && !/^[0-9a-f-]{36}$/.test(out["--id"] || "")) throw new Error("REGISTRATION_ID_REQUIRED");
+  if (!["request","reconcile"].includes(out["--step"]) && !/^[0-9a-f-]{36}$/.test(out["--id"] || "")) throw new Error("REGISTRATION_ID_REQUIRED");
   if (["verify-identity", "validate-contract", "review-policy", "certify-staging", "approve", "activate-contract"].includes(out["--step"]) && (!/^[1-9][0-9]{0,8}$/.test(out["--expected-revision"] || ""))) throw new Error("EXPECTED_REVISION_REQUIRED");
   if (["review-policy", "certify-staging", "certify-contract"].includes(out["--step"]) && !/^[A-Za-z0-9][A-Za-z0-9._:/#-]{2,255}$/.test(out["--evidence-ref"] || "")) throw new Error("EVIDENCE_REF_REQUIRED");
   if (["approve-dataset", "subscribe"].includes(out["--step"]) && (!product.dataset.test(out["--dataset"] || "") || out["--version"] !== "1.0.0")) throw new Error("DATASET_NOT_ALLOWED");
@@ -71,6 +71,9 @@ function planFor(args, permit) {
   if (permit.decision.product_id !== product.registration.product_id || !equalScope(permit.decision.allowed_scope, product.approvedScope(args))) throw new Error("OPERATOR_SCOPE_DENIED");
   if (["propose-contract", "certify-contract", "activate-contract"].includes(args["--step"]) && !permit.decision.readonly_catalog_activation) throw new Error("OPERATOR_CATALOG_NOT_DELEGATED");
   if (["approve-dataset", "subscribe"].includes(args["--step"]) && !product.defaultDatasets.includes(args["--dataset"]) && !(permit.decision.readonly_catalog_activation?.dataset_ids || permit.decision.readonly_subscription_datasets || []).includes(args["--dataset"])) throw new Error("OPERATOR_DATASET_SCOPE_DENIED");
+  if (args["--step"] === "reconcile" && (!permit.decision.allow_scoped_readonly_subscriptions ||
+      permit.decision.readonly_catalog_activation || permit.decision.readonly_subscription_datasets.some(id => !product.dataset.test(id))))
+    throw new Error("INSTALLATION_NOT_DELEGATED");
   const registration = { ...product.registration, allowed_scope: permit.decision.allowed_scope };
   const plan = { event: "staging_operator_onboarding", step: args["--step"], product_id: product.registration.product_id, actor_type: "OPERATOR", actor_id: "operator:" + permit.decision.operator, decision_ref: permit.decision.decision_id, apply: args["--apply"] === true };
   return { registration, plan };
@@ -93,7 +96,26 @@ async function run(argv = process.argv.slice(2), env = process.env) {
     const payload = { expected_revision: Number(args["--expected-revision"]), evidence_ref: args["--evidence-ref"] };
     const methods = { "verify-identity": "verifyIdentity", "validate-contract": "validateContract", "review-policy": "reviewPolicy", "certify-staging": "certifyStaging", approve: "approve" };
     let result;
-    if (args["--step"] === "request") result = await workflow.request(subject, registration, ctx);
+    if (args["--step"] === "reconcile") {
+      const { rows } = await pool.query("SELECT id FROM hq_integration.hq_product_admins WHERE environment=$1 AND product_id=$2", [registration.environment, registration.product_id]);
+      if (rows.length > 1) throw new Error("AMBIGUOUS_REGISTRATION");
+      result = await require("./reconcile-installation").reconcileInstallation({
+        workflow, registration, permit, subject, ctx, existingId: rows[0]?.id,
+        inspect: async row => {
+          const client = require("../src/registry/endpoints").clientFor(config.endpoints, row);
+          const ready = await client.getHealthReady();
+          if (ready.status !== 200 || !config.trustStore.isCurrent()) throw new Error("INSTALLATION_NOT_READY");
+          const response = await client.getManifest();
+          if (response.status !== 200) throw new Error("MANIFEST_UNAVAILABLE");
+          return require("../../../packages/admin-contracts").verifyManifest(response.json.result, {
+            trustStore: config.trustStore, now: Date.now(),
+            expected: { productId: row.product_id, serviceInstanceId: row.service_instance_id, environment: row.environment,
+              workloadIdentity: row.workload_identity, signerKid: row.approved_signer_kid, minimumRevision: row.manifest_revision },
+          });
+        },
+      });
+    }
+    else if (args["--step"] === "request") result = await workflow.request(subject, registration, ctx);
     else if (args["--step"] === "inspect") { const detail = await workflow.get(subject, args["--id"], ctx); result = detail.registration; }
     else if (args["--step"] === "subscribe") {
       if (!workflow.createSubscription) throw new Error("OPERATOR_SUBSCRIPTION_NOT_DELEGATED");

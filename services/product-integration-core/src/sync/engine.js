@@ -70,9 +70,23 @@ function createSyncEngine({ pool, endpoints, environment, trustStore, workerId =
        JOIN ${T}hq_product_admin_contracts c ON c.id = p.current_contract_id AND c.status = 'ACTIVE'
        WHERE p.lifecycle_status = 'ENABLED' AND p.environment = $1 AND s.enabled AND s.status = 'ACTIVE' AND d.approval_status = 'APPROVED'
          AND ($2::uuid IS NULL OR p.id = $2::uuid)
-         -- Scheduled runs honour each subscription's poll interval; operator-triggered runs do not.
-         AND (NOT $3::boolean OR NOT EXISTS (SELECT 1 FROM ${T}hq_product_admin_sync_runs r WHERE r.subscription_id = s.id AND r.run_kind = 'EVENTS'
-               AND r.started_at > to_timestamp($4::double precision / 1000) - make_interval(secs => s.poll_interval_seconds)))
+         -- Persist retry timing across restarts without changing cursors.
+         -- Inspect at most four recent runs. A success resets backoff, and
+         -- an explicit operator recovery still goes through every policy gate.
+         AND (NOT $3::boolean OR NOT EXISTS (
+           SELECT 1 FROM (
+             SELECT started_at, row_number() OVER (ORDER BY started_at DESC, id) AS n,
+                    (status IN ('FAILED','LEASE_LOST') OR ack_status IS NOT DISTINCT FROM 'ACK_FAILED') AS failed
+               FROM ${T}hq_product_admin_sync_runs
+              WHERE product_admin_id = p.id AND subscription_id = s.id AND run_kind = 'EVENTS'
+                AND started_at > to_timestamp($4::double precision / 1000)
+                                 - make_interval(secs => greatest(300, s.poll_interval_seconds))
+              ORDER BY started_at DESC, id LIMIT 4
+           ) recent
+           HAVING max(started_at) > to_timestamp($4::double precision / 1000)
+             - make_interval(secs => greatest(s.poll_interval_seconds, least(300,
+                 s.poll_interval_seconds * power(2, coalesce(min(n) FILTER (WHERE NOT failed) - 1, count(*))::int))))
+         ))
        ORDER BY p.product_id, s.id`, [environment, productAdminId || null, scheduled, now()]);
     return rows;
   }

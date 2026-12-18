@@ -140,7 +140,7 @@ export interface IntegrationMonitoring {
   product_id: string;
   environment: string;
   registry: { status: LifecycleStatus; revision: number; revoked: boolean; suspended: boolean; revocation_reason: string | null; suspension_reason: string | null };
-  identity: { verified_at: string | null; manifest_revision: number | null; manifest_expires_at: string | null; manifest_expired: boolean; manifest_expires_in_seconds: number | null };
+  identity: { client_certificate_expires_at?: string | null; verified_at: string | null; manifest_revision: number | null; manifest_expires_at: string | null; manifest_expired: boolean; manifest_expires_in_seconds: number | null };
   connection: { health_status: HealthStatus; checked_at: string | null };
   contract: { revision: number; status: ContractStatus; protocol_major: number; protocol_minor: number; build_sha: string | null; activated_at: string | null } | null;
   drift: { status: DriftStatus; detected_at: string | null };
@@ -177,7 +177,9 @@ export interface IntegrationMonitoring {
     sequence_lag: number | null;
     unacked: number;
   }[];
-  sync: { status: SyncStatus; failed_acks?: number | null; lease_failures?: number | null; failed_runs?: number | null; last_successful_run?: string | null };
+  maintenance?: { renewal: string; worker: string; observed_at: string; certificate_expires_at: string | null } | null;
+  signed_build?: { build_sha: string; changes: string[]; occurred_at: string } | null;
+  sync: { attempts?: number; retries?: number; status: SyncStatus; failed_acks?: number | null; lease_failures?: number | null; failed_runs?: number | null; last_successful_run?: string | null };
   quarantine: { open: number; total: number } | null;
   alerts_24h: { reason_code: string; n: number; last_at: string }[];
 }

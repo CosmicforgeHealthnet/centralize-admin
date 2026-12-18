@@ -41,6 +41,13 @@ on:
     branches: [staging]
     paths:
       - .github/workflows/ca-mail-staging-ops.yml
+      - .github/scripts/install-karryam-worker-watch.sh
+      - .github/scripts/karryam-worker-watch.py
+      - .github/scripts/tests/worker-watch-test.py
+      - .github/scripts/install-staging-migration-gate.sh
+      - .github/scripts/staging-migration-client.py
+      - .github/scripts/tests/staging-lifecycle-test.sh
+      - .github/scripts/install-karryam-staging-lifecycle.sh
       - .github/scripts/ca-mail-staging-ops.sh
       - .github/scripts/ca-manual-migration-window.py
       - .github/scripts/ca-verification-reconcile.py
@@ -53,7 +60,7 @@ on:
       operation:
         description: Operation
         type: choice
-        options: [mail-diagnose, marketing-access-diagnose, migrate-preflight, migrate-apply, services-preflight, services-deploy, services-remove, storage-setup, storage-check, production-schema-names, containers, staging-checks, host-audit, secure-production-env, staging-env-access, pilot-storage-setup, nginx-upload-diagnose, nginx-upload-apply, nginx-upload-rollback, install-product-admin-staging-capability, promote-karryam-read-policy-v4]
+        options: [mail-diagnose, marketing-access-diagnose, migrate-preflight, migrate-apply, services-preflight, services-deploy, services-remove, storage-setup, storage-check, production-schema-names, containers, staging-checks, host-audit, secure-production-env, staging-env-access, pilot-storage-setup, nginx-upload-diagnose, nginx-upload-apply, nginx-upload-rollback, install-product-admin-staging-capability, promote-karryam-read-policy-v4, install-karryam-staging-lifecycle, install-staging-migration-gate]
         default: migrate-preflight
       target:
         description: "staging or production (migration, services, storage, check and nginx-upload operations)"
@@ -100,6 +107,9 @@ jobs:
         with:
           persist-credentials: false
       - run: |
+          bash -n .github/scripts/install-staging-migration-gate.sh
+          bash .github/scripts/tests/staging-lifecycle-test.sh
+          bash -n .github/scripts/install-karryam-staging-lifecycle.sh
           bash -n .github/scripts/ca-mail-staging-ops.sh
           python3 -I .github/scripts/ca-manual-migration-window.py services/central-admin-api/prisma/manual-migrations/manifest.json staging
           bash .github/scripts/tests/ca-manual-migration-window-test.sh
@@ -146,6 +156,14 @@ jobs:
             [[ "$TARGET" == staging && "$GITHUB_REF" == refs/heads/staging && "$CONFIRM" == INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY ]] || { echo "One-time capability install requires staging and confirm=INSTALL_STAGING_PRODUCT_ADMIN_CAPABILITY. Nothing changed."; exit 1; }
             exit 0
           fi
+          if [[ "$OP" == install-staging-migration-gate ]]; then
+            [[ "$TARGET" == staging && "$GITHUB_REF" == refs/heads/staging && "$CONFIRM" == INSTALL_STAGING_MIGRATION_GATE ]] || exit 1
+            exit 0
+          fi
+          if [[ "$OP" == install-karryam-staging-lifecycle ]]; then
+            [[ "$TARGET" == staging && "$GITHUB_REF" == refs/heads/staging && "$CONFIRM" == INSTALL_KARRYAM_STAGING_LIFECYCLE ]] || exit 1
+            exit 0
+          fi
           if [[ "$OP" == promote-karryam-read-policy-v4 ]]; then
             [[ "$TARGET" == staging && "$GITHUB_REF" == refs/heads/staging && "$CONFIRM" == CF-KARRYAM-STAGING-RENEWAL-20261209-001 ]] || { echo 'Karryam revision 4 requires the approved staging authorization reference.'; exit 1; }
             exit 0
@@ -178,15 +196,18 @@ jobs:
           persist-credentials: false
 
       - name: Require green exact-commit staging CI for privileged staging operations
-        if: inputs.operation == 'install-product-admin-staging-capability' || inputs.operation == 'promote-karryam-read-policy-v4'
+        if: inputs.operation == 'install-staging-migration-gate' || inputs.operation == 'install-karryam-staging-lifecycle' || inputs.operation == 'install-product-admin-staging-capability' || inputs.operation == 'promote-karryam-read-policy-v4'
         env:
           GH_TOKEN: ${{ github.token }}
+          OP: ${{ inputs.operation }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/staging && "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/staging" --jq .object.sha)" == "$GITHUB_SHA" ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&per_page=100" > ci-runs.json
-          for p in .github/workflows/product-admin-platform-ci.yml .github/workflows/product-admin-infrastructure-ci.yml .github/workflows/monorepo-layout-ci.yml .github/workflows/staging.yml; do
+          validation=""
+          if [[ "$OP" == install-staging-migration-gate || "$OP" == install-karryam-staging-lifecycle ]]; then validation=.github/workflows/ca-mail-staging-ops.yml; fi
+          for p in $validation .github/workflows/product-admin-platform-ci.yml .github/workflows/product-admin-infrastructure-ci.yml .github/workflows/monorepo-layout-ci.yml .github/workflows/staging.yml; do
             jq -e --arg p "$p" '.workflow_runs | map(select(.path == $p and .event == "push" and .head_branch == "staging")) | sort_by(.id) | last | .conclusion == "success"' ci-runs.json >/dev/null || { echo "Required CI not green: $p"; exit 1; }
           done
 
@@ -214,6 +235,12 @@ jobs:
           EOF
           chmod 700 "$RUNNER_TEMP/ssh"
           [[ "$("$RUNNER_TEMP/ssh" 'id -u')" == 0 ]] || { echo 'BLOCKED: the VPS account is not root. Nothing changed.'; exit 1; }
+          if [[ "$OP" == install-karryam-staging-lifecycle ]]; then
+            "$RUNNER_TEMP/ssh" 'bash -s -- staging' < .github/scripts/install-karryam-staging-lifecycle.sh
+            tar -C .github/scripts -cf - karryam-worker-watch.py install-karryam-worker-watch.sh |
+              "$RUNNER_TEMP/ssh" 'set -eu; umask 077; temp=$(mktemp -d /run/staging-worker.XXXXXXXX); cd "$temp"; tar -xf -; bash install-karryam-worker-watch.sh staging; unlink karryam-worker-watch.py; unlink install-karryam-worker-watch.sh; rmdir "$temp"'
+            exit 0
+          fi
           if [[ "$OP" == install-product-admin-staging-capability || "$OP" == promote-karryam-read-policy-v4 ]]; then exit 0; fi
           # Pinned bundle: the script and the ClamAV configuration from this commit.
           bundle="$RUNNER_TEMP/bundle.tgz"
@@ -230,6 +257,11 @@ jobs:
           "$RUNNER_TEMP/ssh" "umask 077; mkdir -p $d && cat > $d/bundle.tgz && tar -xzf $d/bundle.tgz -C $d && sha256sum $d/bundle.tgz" < "$bundle" | grep -q "^$sha " \
             || { echo 'Bundle upload checksum mismatch.'; exit 1; }
           echo "Bundle $sha uploaded and verified (script sha256 $(sha256sum .github/scripts/ca-mail-staging-ops.sh | cut -d' ' -f1))."
+
+          if [[ "$OP" == install-staging-migration-gate ]]; then
+            "$RUNNER_TEMP/ssh" "cd $d && bash -s -- staging" < .github/scripts/install-staging-migration-gate.sh
+            "$RUNNER_TEMP/ssh" 'runuser -u cf-staging-deploy -- python3 -I -' < .github/scripts/staging-migration-client.py
+          fi
 
       - name: Install reviewed staging capability using the existing root connection
         if: inputs.operation == 'install-product-admin-staging-capability'
@@ -278,7 +310,7 @@ jobs:
           REMOTE
 
       - name: Run on the VPS (detached; survives a dropped runner connection)
-        if: inputs.operation != 'install-product-admin-staging-capability' && inputs.operation != 'promote-karryam-read-policy-v4'
+        if: inputs.operation != 'install-staging-migration-gate' && inputs.operation != 'install-karryam-staging-lifecycle' && inputs.operation != 'install-product-admin-staging-capability' && inputs.operation != 'promote-karryam-read-policy-v4'
         shell: bash
         env:
           OP: ${{ inputs.operation }}

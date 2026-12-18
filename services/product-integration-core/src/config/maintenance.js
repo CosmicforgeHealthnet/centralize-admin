@@ -17,8 +17,16 @@ function policyFor(environment, product) {
 }
 
 function evidenceFor(environment, product, active, next, digest) {
+  if (environment !== "staging" || !active || active.catalog.product_id !== product) return null;
+  const display = structuredClone(active.catalog);
+  for (const [i, cap] of display.capabilities.entries()) {
+    const description = next.capabilities[i]?.description;
+    if (cap.kind === "READ" && typeof description === "string") cap.description = description;
+  }
+  if (isDeepStrictEqual(display, next) && !isDeepStrictEqual(display, active.catalog))
+    return "read-description-v1:" + active.id + ":" + digest;
   const policy = policyFor(environment, product);
-  if (!policy || active?.revision !== policy.revision || active.catalog.product_id !== product) return null;
+  if (!policy || active.revision !== policy.revision) return null;
   const expected = structuredClone(active.catalog);
   const matches = expected.capabilities.filter(c => c.id === policy.capability);
   const cap = matches[0];
@@ -29,4 +37,4 @@ function evidenceFor(environment, product, active, next, digest) {
   return policy.id + ":" + createHash("sha256").update(JSON.stringify(policy)).digest("hex") + ":" + digest;
 }
 
-module.exports = { policyFor, evidenceFor };
+module.exports = { evidenceFor };

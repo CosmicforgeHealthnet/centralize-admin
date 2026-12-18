@@ -172,6 +172,25 @@ test("unapproved and restricted datasets never synchronize", { skip }, async () 
   } finally { await h.close(); }
 });
 
+test("scheduled ACK retry backs off and resets after recovery without duplicate projection", { skip }, async () => {
+  const h = await startHarness();
+  try {
+    await h.registerAndEnable();
+    h.product.emitMetric({ value: 5 });
+    h.product.state.ackFailuresRemaining = 1;
+    const poll = () => h.engine.tick({ scheduled: true });
+    assert.equal((await poll())[0].results[0].ackStatus, "ACK_FAILED");
+    h.clock.offsetMs = 31000;
+    assert.equal((await poll()).length, 0);
+    h.clock.offsetMs = 61000;
+    assert.equal((await poll()).length, 1);
+    // DB timestamps use real time. Only the scheduler clock was advanced.
+    h.clock.offsetMs = 31000;
+    assert.equal((await poll()).length, 1);
+    assert.equal((await metricValue(h)).version, 1);
+  } finally { await h.close(); }
+});
+
 test("scheduled runs honour the subscription poll interval; operator runs do not", { skip }, async () => {
   const h = await startHarness();
   try {

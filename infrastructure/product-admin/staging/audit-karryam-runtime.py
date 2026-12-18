@@ -322,6 +322,13 @@ def main():
         ("products", """SELECT product_id,lifecycle_status,health_status,health_checked_at,sync_status,drift_status,
             operations_enabled,approved_signer_kid,manifest_revision,manifest_expires_at
             FROM hq_integration.hq_product_admins WHERE product_id='karryam' AND environment='staging'"""),
+        ("maintenance", """SELECT a.actor_type,a.action,a.outcome,a.occurred_at,
+                   a.metadata->>'contract_revision' AS revision
+            FROM hq_integration.hq_product_admin_security_audit a
+            JOIN hq_integration.hq_product_admins p ON p.id=a.product_admin_id
+            WHERE p.product_id='karryam' AND p.environment='staging' AND a.actor_type='SERVICE'
+              AND a.actor_id='service:pic-contract-maintenance' AND a.action='integration.contract.activate'
+            ORDER BY a.occurred_at DESC LIMIT 5"""),
         ("subscriptions", """SELECT d.dataset_id,s.consumer_department,s.status,s.enabled,s.coverage,s.gap_status,
             s.quarantined_count,s.freshness_target_seconds,s.last_success_at,s.last_source_observation_at,s.last_reconciliation_at
             FROM hq_integration.hq_product_admin_subscriptions s

@@ -544,7 +544,7 @@ function buildWorkflow({ pool, endpoints, trustStore, environment, now = Date.no
           Operator.assertReadonlyCatalogChange(operatorPermit.decision, active.catalog, rows[0].catalog);
           await client.query(`UPDATE ${T}hq_product_admin_contracts SET status = 'CERTIFIED', certified_by = $2, certified_at = $3, certification_evidence_ref = $4, operator_certification_decision_ref = $5 WHERE id = $1`, [contractId, subject.staffId, new Date(now()), evidence_ref, operatorPermit.decision.decision_id]);
         } else {
-          if (!directStaff(row) && rows[0].validated_by === subject.staffId) throw new SM.TransitionError("INDEPENDENT_REVIEWER_REQUIRED", 403);
+          if (!machine && !directStaff(row) && rows[0].validated_by === subject.staffId) throw new SM.TransitionError("INDEPENDENT_REVIEWER_REQUIRED", 403);
           await client.query(`UPDATE ${T}hq_product_admin_contracts SET status = 'CERTIFIED', certified_by = $2, certified_at = $3, certification_evidence_ref = $4 WHERE id = $1`, [contractId, subject.staffId, new Date(now()), evidence_ref]);
         }
         await approval(client, row, { decision: "CONTRACT_CERTIFIED", actorId: subject.staffId, contractId, evidenceRef: evidence_ref }, ctx);
@@ -562,7 +562,7 @@ function buildWorkflow({ pool, endpoints, trustStore, environment, now = Date.no
         const contract = rows[0];
         if (!contract) throw new OnboardingError("UNKNOWN_CONTRACT", 404);
         if (contract.status !== "CERTIFIED") throw new OnboardingError("CONTRACT_NOT_CERTIFIED", 409);
-        if (!operatorMode() && !directStaff(row) && contract.certified_by === subject.staffId) throw new SM.TransitionError("INDEPENDENT_APPROVER_REQUIRED", 403);
+        if (!machine && !operatorMode() && !directStaff(row) && contract.certified_by === subject.staffId) throw new SM.TransitionError("INDEPENDENT_APPROVER_REQUIRED", 403);
         const decision = C.activationDecision(contract.compatibility, { reviewed: true });
         if (!decision.allowed) throw new OnboardingError(decision.reason, 409);
         // The stored comparison was made when the revision was proposed, by
@@ -752,8 +752,7 @@ function buildWorkflow({ pool, endpoints, trustStore, environment, now = Date.no
   // lifecycle steps under a single registry lock. A lost worker rolls back
   // the candidate and evidence together. Never resume somebody else's work.
   if (maintenance) return async (product) => {
-    const { policyFor } = require("../config/maintenance");
-    if (operatorPermit || !policyFor(environment, product)) return false;
+    if (operatorPermit || environment !== "staging") return false;
     const { rows: [row] } = await pool.query(`SELECT * FROM ${T}hq_product_admins
       WHERE environment=$1 AND product_id=$2 AND lifecycle_status='ENABLED'
         AND health_status='REACHABLE' AND drift_status='ADDITIVE_PENDING_REVIEW'`, [environment, product]);
