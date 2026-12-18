@@ -78,6 +78,8 @@ test("the staging plan distinguishes evidence-only, shared and unknown changes",
   const audit="infrastructure/product-admin/staging/audit-karryam-runtime.py";
   const workflow=".github/workflows/product-admin-staging-ops.yml";
   const credential="infrastructure/product-admin/staging/bridge-credentials/install.sh";
+  const karryamPage="apps/central-admin-web/src/app/dashboard/karryam/page.tsx";
+  const karryamApp="services/karryam-admin/src/server/index.js";
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"pa-staging-plan-"));
   const output=path.join(dir,"output");
   fs.writeFileSync(output,"");
@@ -88,6 +90,10 @@ test("the staging plan distinguishes evidence-only, shared and unknown changes",
     [workflow, "connection-check"],
     [[workflow,".github/workflows/ca-mail-staging-ops.yml","infrastructure/scripts/tests/product-admin-staging-connection.test.mjs"].join("\n"), "connection-check"],
     [["services/central-admin-api/package-lock.json",workflow].join("\n"), "connection-check"],
+    [karryamPage, "connection-check"],
+    [[karryamPage,workflow,"infrastructure/scripts/tests/product-admin-staging-connection.test.mjs"].join("\n"), "connection-check"],
+    [[karryamPage,"services/central-admin-api/src/app.js"].join("\n"), "connection-check"],
+    [[karryamPage,karryamApp].join("\n"), null],
     [["services/central-admin-api/package-lock.json","services/cfmeet-admin/src/server.js"].join("\n"), "deploy"],
     [[audit,credential,workflow].join("\n"), "karryam-audit"],
     [[audit,"services/karryam-admin/src/server/index.js"].join("\n"), null],
