@@ -393,11 +393,37 @@ SQL
   printf '%s' "$pending"
 }
 
-table_counts() { psql_db "$1" <<'SQL'
+table_counts() { psql_db "$1" -v "snapshot=${2:-}" <<'SQL'
+SELECT length(:'snapshot') > 0 AS pinned \gset
+\if :pinned
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET TRANSACTION SNAPSHOT :'snapshot';
+\endif
 SELECT format('SELECT %L || ''|'' || count(*)::text FROM %I.%I', schemaname || '.' || tablename, schemaname, tablename)
-  FROM pg_catalog.pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1 \gexec
+  FROM pg_catalog.pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') AND schemaname !~ '^pg_temp_[0-9]+$' ORDER BY 1 \gexec
+\if :pinned
+COMMIT;
+\endif
 SQL
 }
+
+# The application stays live. Pin source counts and the custom-format dump
+# to one MVCC snapshot so writes after export cannot invalidate the check.
+# The subshell owns the export connection. Closing it releases the snapshot.
+staging_snapshot_backup() (
+  set -euo pipefail
+  [[ "$target" == staging ]] || exit 1
+  coproc EXPORTER { psql_db "$DEST"; }
+  local pid=$EXPORTER_PID input=${EXPORTER[1]} output=${EXPORTER[0]} snapshot
+  printf '%s\n' "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SELECT pg_export_snapshot();" >&"$input"
+  read -r -t 30 snapshot <&"$output" || exit 1
+  [[ "$snapshot" =~ ^[0-9A-Fa-f]+-[0-9A-Fa-f]+-[0-9]+$ ]] || exit 1
+  docker exec "$DB" sh -c 'exec pg_dump -U "${POSTGRES_USER:-postgres}" --snapshot="$2" -Fc -d "$1"' sh "$DEST" "$snapshot" > "$run_dir/$DEST.dump" || exit 1
+  table_counts "$DEST" "$snapshot" | sort > "$run_dir/source-counts.txt" || exit 1
+  [[ -s "$run_dir/source-counts.txt" ]] || exit 1
+  printf 'ROLLBACK;\n\\q\n' >&"$input"
+  wait "$pid"
+)
 
 db_comment() { psql_db postgres -v "n=$1" <<'SQL'
 SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = :'n';
@@ -457,7 +483,11 @@ migrate_apply() {
   [[ -n "$PENDING_FROM" ]] || { info 'nothing to apply'; return 0; }
   local flags_before; flags_before="$(mail_flags)"
   # Fresh backup + restore check into a marked scratch database.
-  docker exec "$DB" sh -c 'exec pg_dump -U "${POSTGRES_USER:-postgres}" -Fc -d "$1"' sh "$DEST" > "$run_dir/$DEST.dump"
+  if [[ "$target" == staging ]]; then
+    staging_snapshot_backup || { fail 'staging snapshot export or dump failed'; return 1; }
+  else
+    docker exec "$DB" sh -c 'exec pg_dump -U "${POSTGRES_USER:-postgres}" -Fc -d "$1"' sh "$DEST" > "$run_dir/$DEST.dump"
+  fi
   [[ -s "$run_dir/$DEST.dump" ]] && docker exec -i "$DB" pg_restore --list < "$run_dir/$DEST.dump" >/dev/null
   sha256sum "$run_dir/$DEST.dump" > "$run_dir/$DEST.dump.sha256"
   scratch="ca_mail_rehearsal_${RUN_ID//[^0-9]/}"; scratch="${scratch:0:60}"
@@ -466,7 +496,7 @@ SELECT format('CREATE DATABASE %I TEMPLATE template0', :'n') \gexec
 SELECT format('COMMENT ON DATABASE %I IS %L', :'n', :'c') \gexec
 SQL
   docker exec -i "$DB" sh -c 'exec pg_restore -U "${POSTGRES_USER:-postgres}" --exit-on-error --single-transaction -d "$1"' sh "$scratch" < "$run_dir/$DEST.dump" >/dev/null
-  table_counts "$DEST" | sort > "$run_dir/source-counts.txt"
+  if [[ "$target" != staging ]]; then table_counts "$DEST" | sort > "$run_dir/source-counts.txt"; fi
   table_counts "$scratch" | sort > "$run_dir/restored-counts.txt"
   cmp -s "$run_dir/source-counts.txt" "$run_dir/restored-counts.txt" || { fail 'backup restore check: row counts differ'; return 1; }
   pass "fresh backup $(du -h "$run_dir/$DEST.dump" | cut -f1) written, checksummed, restored and row counts matched ($(wc -l < "$run_dir/source-counts.txt") tables)"

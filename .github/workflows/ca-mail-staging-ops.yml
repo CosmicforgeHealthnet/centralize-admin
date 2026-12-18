@@ -45,6 +45,7 @@ on:
       - .github/scripts/ca-manual-migration-window.py
       - .github/scripts/ca-verification-reconcile.py
       - .github/scripts/tests/ca-verification-reconcile.test.js
+      - .github/scripts/tests/ca-staging-snapshot-test.sh
       - .github/scripts/tests/ca-manual-migration-window-test.sh
       - services/central-admin-api/prisma/manual-migrations/manifest.json
   workflow_dispatch:
@@ -104,6 +105,9 @@ jobs:
           bash .github/scripts/tests/ca-manual-migration-window-test.sh
           bash -n infrastructure/product-admin/release/install-staging-capability.sh
           sha256sum .github/scripts/ca-mail-staging-ops.sh infrastructure/product-admin/release/install-staging-capability.sh
+
+      - name: Verify the backup under concurrent writes on disposable PostgreSQL
+        run: bash .github/scripts/tests/ca-staging-snapshot-test.sh
 
       - name: Exercise exact verification baseline and reject drift on disposable PostgreSQL
         env:
