@@ -25,6 +25,11 @@ async function start({ auditFails = false, badEnvelope = false } = {}) {
       healthLive: async () => ({ body: { status: "live" } }),
       manifest: async (ctx) => ({ body: badEnvelope ? { product_id: "x" } : C.okEnvelope({ productId: "synthetic-third", correlationId: ctx.correlationId, result: { seen: ctx.service.serviceId } }) }),
       operationSubmit: async (ctx) => ({ body: C.errorEnvelope({ productId: "synthetic-third", correlationId: ctx.correlationId, code: "DISABLED", reason: "CAPABILITY_DISABLED" }) }),
+      resourceContent: async (ctx) => {
+        if (ctx.params.resourceId === "doc-pdf") return { file: { body: Buffer.from("%PDF-1.7"), contentType: "application/pdf" } };
+        if (ctx.params.resourceId === "doc-html") return { file: { body: Buffer.from("<html>"), contentType: "text/html" } };
+        return { body: C.errorEnvelope({ productId: "synthetic-third", correlationId: ctx.correlationId, code: "NOT_FOUND", reason: "RESOURCE_NOT_FOUND" }) };
+      },
     },
   });
   const server = http.createServer(handler);
@@ -101,4 +106,29 @@ test("audit failure fails closed and invalid envelopes are suppressed", async ()
     assert.equal(res.status, 500);
     assert.equal(res.json.error.reason, "INVALID_RESPONSE_SUPPRESSED");
   } finally { b.server.close(); }
+});
+
+test("resourceContent returns an allowed file once delegated; other answers stay envelopes", async () => {
+  const { server, target } = await start();
+  try {
+    const client = S.createProductAdminClient({ productId: "synthetic-third", target, auth });
+    const query = { market: "NG", organization: "org", purpose: "review" };
+    const missing = await client.getResourceContent("synthetic-third.docs.read", "docs", "doc-pdf", query);
+    assert.equal(missing.status, 403);
+    assert.equal(missing.json.error.reason, "DELEGATION_REQUIRED");
+    const now = Date.now();
+    const delegate = (resourceId) => {
+      const uri = C.endpointPath("resourceContent", { capabilityId: "synthetic-third.docs.read", collectionId: "docs", resourceId }) + "?market=NG&organization=org&purpose=review";
+      return I.signDelegation({ iss: "product-integration-core", aud: "synthetic-third:synthetic-third-test-1", sub: "staff-1", sid: "s1", auth_time: Math.floor(now / 1000) - 5, product_id: "synthetic-third", action: "resource.read", bnd: I.requestBinding("GET", uri, Buffer.alloc(0)) }, { key: dkey, kid: "d1", typ: I.TYPES.PRODUCT, now });
+    };
+    const file = await client.getResourceContent("synthetic-third.docs.read", "docs", "doc-pdf", query, { delegation: delegate("doc-pdf") });
+    assert.equal(file.status, 200);
+    assert.equal(file.contentType, "application/pdf");
+    assert.equal(file.body.toString(), "%PDF-1.7");
+    const refused = await client.getResourceContent("synthetic-third.docs.read", "docs", "doc-html", query, { delegation: delegate("doc-html") });
+    assert.equal(refused.status, 500);
+    assert.equal(refused.json.error.reason, "INVALID_RESPONSE_SUPPRESSED");
+    const absent = await client.getResourceContent("synthetic-third.docs.read", "docs", "doc-none", query, { delegation: delegate("doc-none") });
+    assert.equal(absent.status, 404);
+  } finally { server.close(); }
 });

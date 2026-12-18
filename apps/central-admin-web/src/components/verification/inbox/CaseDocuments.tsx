@@ -4,7 +4,7 @@
 // inside the admin. The file is fetched through the product (same scope,
 // purpose and audit as reading the case), shown from memory and never saved.
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Eye, FileText, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMfaStepUp } from "@/lib/mfa-step-up";
@@ -144,13 +144,9 @@ function DocumentViewer({ productId, item, documentId, collection, label, onClos
     gcTime: 0,
     retry: false,
   });
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!file.data) return;
-    const next = URL.createObjectURL(file.data);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [file.data]);
+  // In-memory link to the file, released when the viewer closes.
+  const url = useMemo(() => (file.data ? URL.createObjectURL(file.data) : null), [file.data]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
