@@ -77,6 +77,7 @@ const productSuites: NavItem[] = [
 // exists for it here.
 const PRODUCT_PAGES: Record<string, { href: string; icon: LucideIcon }> = {
   cfmeet: { href: "/dashboard/cfmeet", icon: Video },
+  karryam: { href: "/dashboard/karryam", icon: Settings },
 };
 
 /** Sidebar entries for available products (from /api/products). */
