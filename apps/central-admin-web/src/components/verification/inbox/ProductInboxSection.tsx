@@ -172,7 +172,7 @@ function DecisionRow({ decision, staffId, onChanged }: { decision: InboxDecision
   });
   const [note, setNote] = useState("");
   const run = useMutation({
-    mutationFn: (step: "approve" | "reject" | "execute" | "readback") => withStepUp(() => {
+    mutationFn: (step: "approve" | "reject" | "execute" | "readback") => withStepUp<unknown>(() => {
       if (step === "approve") return verificationInbox.approveRequest(decision.action_request_id as string, note || "Checked the documents");
       if (step === "reject") return verificationInbox.rejectRequest(decision.action_request_id as string, note || "Not agreed");
       if (step === "execute") return verificationInbox.execute(decision.id);
