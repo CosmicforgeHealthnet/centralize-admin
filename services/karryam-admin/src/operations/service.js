@@ -53,6 +53,17 @@ const REQUESTED_AT_SKEW_MS = 5 * 60 * 1000;
 // and the approval's own expires_at (at most 24 h) caps the lifetime.
 const APPROVAL_REQUEST_MAX_AGE_MS = 24 * 3600 * 1000;
 const APPROVAL_CLOCK_SKEW_MS = 60 * 1000;
+const PRICING_DRAFT_UPDATE = "pricing.policy.draft.update";
+const PRICING_VERSION_READ = "pricing.policy.version.read";
+const BODY_HASH = /^[0-9a-f]{64}$/;
+
+function pricingDraftEvidence(result, targetId) {
+  const record = result?.success === true && result.data;
+  if (!record || record.id !== targetId || record.status !== "DRAFT" ||
+      typeof record.body_hash !== "string" || !BODY_HASH.test(record.body_hash) ||
+      !Number.isSafeInteger(record.version_no) || record.version_no < 1) return null;
+  return { id: record.id, body_hash: record.body_hash, version_no: record.version_no };
+}
 
 // Readback: GET <command path>/{x} where body[x] names the original operation.
 const READBACK = (() => {
@@ -123,6 +134,21 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
   // signal(kind, value): bounded command signals for metrics (dispatch outcome, readback state).
   const emit = (kind, value) => { try { signal(kind, value); } catch { /* metrics never break a command */ } };
   const findCapability = (id) => catalog.capabilities.find((c) => c.id === id) || null;
+
+  async function checkPricingDraft(staff, scope, expected) {
+    try {
+      const read = await bridgeClient.call(PRICING_VERSION_READ, {
+        staff, query: { ...scope, purpose: "operation_readback", start: new Date(now() - 3600000).toISOString(),
+          end: new Date(now()).toISOString(), limit: 1 }, pathParams: { id: expected.id },
+      });
+      const observed = pricingDraftEvidence(read.result, expected.id);
+      if (observed?.body_hash !== expected.body_hash || observed.version_no !== expected.version_no) return null;
+      return { ...evidenceOf(read, "DRAFT"), source_version: observed.version_no, pricing_draft: observed };
+    } catch {
+      // The write may have persisted. An unavailable verification never causes another write.
+      return null;
+    }
+  }
   function auditBase(ctx, cap, outcome, reasonCode, extra = {}) {
     return { correlation_id: ctx.correlationId, request_id: ctx.requestId, endpoint: "operationSubmit", method: "POST", service_id: ctx.service.serviceId,
       staff_ref: ctx.delegation.sub, action: "operation.submit", outcome, reason_code: reasonCode, metadata: { capability_id: cap.id, risk: cap.risk, ...extra } };
@@ -274,8 +300,17 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
     let next;
     try {
       const res = await bridgeClient.call(source.id, { staff, query: { market: scope.market, organization: scope.organization, purpose: command.reason_code.toLowerCase(), ...(R.needsZoneTenant(source) ? { zone: scope.zone, tenant: scope.tenant } : {}), ...(R.SHAPE_PARAMS[source.query_shape].includes("start") ? { start: new Date(now() - 3600000).toISOString(), end: new Date(now()).toISOString(), limit: 1 } : {}) }, pathParams, body });
-      const s = settle(res.result);
-      next = { status: s.status, fields: { sourceStatus: s.sourceStatus, sourceVersion: evidenceOf(res, s.sourceStatus).source_version, evidence: evidenceOf(res, s.sourceStatus), reasonCode: s.status === "SUCCEEDED" ? "SOURCE_CONFIRMED" : s.status === "FAILED" ? "SOURCE_REJECTED" : "AWAITING_OWNER_EVIDENCE" } };
+      if (source.id === PRICING_DRAFT_UPDATE) {
+        const draft = pricingDraftEvidence(res.result, command.target.id);
+        const evidence = draft && await checkPricingDraft(staff, scope, draft);
+        next = evidence
+          ? { status: "SUCCEEDED", fields: { sourceStatus: "DRAFT", sourceVersion: evidence.source_version, evidence, reasonCode: "SOURCE_CONFIRMED_BY_READBACK" } }
+          : { status: "UNKNOWN_OUTCOME", fields: { evidence: draft ? { pending_pricing_draft: draft } : {}, reasonCode: "AWAITING_OWNER_EVIDENCE" } };
+      } else {
+        const s = settle(res.result);
+        const evidence = evidenceOf(res, s.sourceStatus);
+        next = { status: s.status, fields: { sourceStatus: s.sourceStatus, sourceVersion: evidence.source_version, evidence, reasonCode: s.status === "SUCCEEDED" ? "SOURCE_CONFIRMED" : s.status === "FAILED" ? "SOURCE_REJECTED" : "AWAITING_OWNER_EVIDENCE" } };
+      }
     } catch (err) {
       const mapped = protocolMapping(err);
       next = err.unknownOutcome
@@ -301,12 +336,23 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
       current = (await operations.transition(op.operation_id, "DISPATCHING", "UNKNOWN_OUTCOME", { reasonCode: "DISPATCH_INTERRUPTED" }, null)) || await operations.get(op.operation_id);
     }
     if (current.status !== "UNKNOWN_OUTCOME") return { operation: current, readback: null };
-    const rb = READBACK.get(current.bridge_capability_id);
+    const pricingDraft = current.bridge_capability_id === PRICING_DRAFT_UPDATE && current.outcome_evidence?.pending_pricing_draft;
+    const rb = pricingDraft ? { capability: R.capability(PRICING_VERSION_READ) } : READBACK.get(current.bridge_capability_id);
     if (!rb || !bridgeClient) return { operation: current, readback: { state: "NO_READBACK_CONTRACT" } };
     const scope = current.scope || {};
     let staff;
     try { staff = bridgeStaffContext(ctx.delegation, config.bridge, Math.floor(now() / 1000), R.needsZoneTenant(rb.capability) ? { zone: scope.zone, tenant: scope.tenant } : {}); }
     catch (err) { return { operation: current, readback: { state: "READBACK_REQUIRES_STAFF_CONTEXT", reason: err.reason || "STAFF_CONTEXT_INVALID" } }; }
+    if (pricingDraft) {
+      const evidence = await checkPricingDraft(staff, scope, pricingDraft);
+      if (!evidence) return { operation: current, readback: { state: "STILL_UNKNOWN" } };
+      const settled = await operations.transition(current.operation_id, "UNKNOWN_OUTCOME", "SUCCEEDED", {
+        sourceStatus: "DRAFT", sourceVersion: evidence.source_version, evidence, reasonCode: "SOURCE_CONFIRMED_BY_READBACK",
+      }, { correlation_id: ctx.correlationId, request_id: ctx.requestId, endpoint: "operationGet", method: "GET",
+        service_id: ctx.service.serviceId, staff_ref: ctx.delegation.sub, action: "operation.read", outcome: "OPERATION_SUCCEEDED",
+        reason_code: "READBACK", metadata: { capability_id: current.capability_id } });
+      return { operation: settled || await operations.get(current.operation_id), readback: { state: "SETTLED_BY_READBACK", source_status: "DRAFT" } };
+    }
     const query = { market: scope.market, organization: scope.organization, purpose: "operation_readback", ...(R.needsZoneTenant(rb.capability) ? { zone: scope.zone, tenant: scope.tenant } : {}), ...(R.SHAPE_PARAMS[rb.capability.query_shape].includes("start") ? { start: new Date(now() - 30 * 86400000).toISOString(), end: new Date(now()).toISOString(), limit: 1 } : {}) };
     let res;
     try { res = await bridgeClient.call(rb.capability.id, { staff, query, pathParams: { [rb.field]: current.operation_id } }); }

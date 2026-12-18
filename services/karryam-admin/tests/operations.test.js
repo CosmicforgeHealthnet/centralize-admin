@@ -42,6 +42,42 @@ async function harness(t) {
 const submit = (h, cmd, claims = {}) => h.client.submitOperation(cmd, { delegation: h.delegate(F.contracts.BASE_PATH + "/operations", { method: "POST", body: cmd, action: "operation.submit", scope: scopeArrays, ...claims }) });
 const read = (h, id, claims = {}) => h.client.getOperation(id, { delegation: h.delegate(F.contracts.BASE_PATH + "/operations/" + id, { action: "operation.read", ...claims }) });
 
+test("a pricing draft edit settles only after Pricing reads back its matching saved draft", { skip }, async (t) => {
+  const capability = "karryam.pricing.policy.draft.update";
+  const h = await startBridgeHarness(t, { configOverrides: { enabledCommands: Object.freeze([capability]) } });
+  const command = {
+    command_id: randomUUID(), idempotency_key: "idem-" + randomUUID(), capability_id: capability,
+    target: { type: "pricing.policy.version", id: "draft-1", expected_version: null },
+    reason_code: "PRICING_REVIEW", case_reference: null, scope: scopeArrays,
+  };
+  command.params = { body: { idempotency_key: command.idempotency_key, expected_body_hash: "a".repeat(64), body: { fixture: true } } };
+  const sections = [{ s: "pricing", m: "EDIT" }];
+  const approvedAt = Math.floor(Date.now() / 1000) - 5;
+  const approval = { id: randomUUID(), requester: "staff-17", approver: "staff-99", approved_at: approvedAt,
+    expires_at: approvedAt + 3600, command_digest: F.contracts.digestOf(command), section: "pricing" };
+  assert.equal((await submit(h, command, { sections })).json.error.reason, "HQ_APPROVAL_REQUIRED");
+  assert.equal((await submit(h, command, { sections: [{ s: "pricing", m: "VIEW" }], approval })).json.error.reason, "SECTION_NOT_GRANTED");
+  assert.equal(h.fake.state.requests.length, 0);
+
+  const saved = { id: "draft-1", version_no: 2, status: "DRAFT", body_hash: "b".repeat(64) };
+  h.fake.state.handlers["pricing.policy.draft.update"] = () => ({ result: { success: true, data: saved } });
+  let observed = { ...saved, body_hash: "c".repeat(64) };
+  h.fake.state.handlers["pricing.policy.version.read"] = () => ({ result: { success: true, data: observed } });
+  const pending = await submit(h, command, { sections, approval });
+  assert.equal(pending.json.result?.status, "UNKNOWN_OUTCOME", JSON.stringify(pending.json));
+  assert.equal(pending.json.result.executed, false);
+  assert.equal((await submit(h, command, { sections, approval })).json.result.replay, true);
+  assert.equal((await read(h, command.command_id, { sections })).json.result.readback.state, "STILL_UNKNOWN");
+  observed = saved;
+  const confirmed = await read(h, command.command_id, { sections });
+  assert.equal(confirmed.json.result.status, "SUCCEEDED");
+  assert.equal(confirmed.json.result.reason_code, "SOURCE_CONFIRMED_BY_READBACK");
+  assert.equal(confirmed.json.result.evidence.pricing_draft.body_hash, saved.body_hash);
+  assert.equal(confirmed.json.result.source_version, 2);
+  assert.equal(h.fake.state.requests.filter((r) => r.capability === "pricing.policy.draft.update").length, 1);
+  assert.ok(h.audit.rows.some((row) => row.outcome === "OPERATION_SUCCEEDED"));
+});
+
 test("an operator-enabled R2 command executes once, confirmed by the owner, with intent and audit recorded first", { skip }, async (t) => {
   const h = await harness(t);
   const caps = (await h.client.getCapabilities()).json.result.capabilities;
