@@ -23,6 +23,13 @@ for (const canEdit of [true, false]) {
       scope, decidable: canEdit, document_refs: [{ kind: "LICENSE", reference: "ref-1" }],
     };
     api.on("GET", base + "/cases/" + id, ok({ case: item, decisions: [] }));
+    // The case's documents come from the product's document list (scoped read).
+    api.on("GET", "/api/products/karryam/resources/karryam.verification.read/verification.resources.provider-case-documents.list", envelope({
+      data: { items: [
+        { reference: "doc-1", status: "DRIVER_LICENSE", references: [{ kind: "case", reference: "case-1" }] },
+        { reference: "doc-other", status: "GOVT_ID", references: [{ kind: "case", reference: "another-case" }] },
+      ] },
+    }, { product_id: "karryam" }));
     api.on("POST", decisions, ok({ decision: { id: "d1", status: "SUBMITTED" } }));
     const readback = base + "/decisions/d1/readback";
     api.on("POST", readback, ok({ decision: { id: "d1", status: "CONFIRMED" } }));
@@ -34,7 +41,8 @@ for (const canEdit of [true, false]) {
     expect(api.callsTo("POST", base + "/sync")[0].body).toMatchObject({ product_id: "karryam", scope });
     expect(api.callsTo("POST", decisions)).toHaveLength(0);
     await gotoWithEntitlements(page, "/dashboard/verification?product=karryam&case=" + id);
-    await expect(page.getByText("ref-1")).toBeVisible();
+    await expect(page.getByText("Driver's licence")).toBeVisible();
+    await expect(page.getByRole("button", { name: "View" })).toHaveCount(1);
     expect(api.callsTo("POST", base + "/sync")).toHaveLength(1);
     const button = page.getByRole("button", { name: "Approve", exact: true });
     await expect(button).toHaveCount(canEdit ? 1 : 0);
