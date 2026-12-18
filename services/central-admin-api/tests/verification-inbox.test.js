@@ -165,7 +165,7 @@ function memoryRequestStore(audits) {
   };
 }
 
-function fixture({ requirement = { hq_approval_required: false, risk: "R2" }, unified = "ok", families = {}, submit, opStatus = "SUCCEEDED", operationOverride, detailItem } = {}) {
+function fixture({ requirement = { hq_approval_required: false, risk: "R2" }, unified = "ok", families = {}, submit, opStatus = "SUCCEEDED", operationOverride, detailItem, detailScope = () => SCOPE } = {}) {
   let clock = Date.UTC(2026, 11, 5, 9, 0, 0);
   const audits = [];
   const reads = [];
@@ -190,7 +190,7 @@ function fixture({ requirement = { hq_approval_required: false, risk: "R2" }, un
     },
     readResource: async (_req, productId, capability, collection, query, resourceId = null) => {
       reads.push({ productId, capability, collection, query, resourceId });
-      if (resourceId) return detailItem ? { status: 200, json: { result: { data: { items: [detailItem()] }, scope: SCOPE } } } : { status: 404, json: { error: { reason: "NOT_FOUND" } } };
+      if (resourceId) return detailItem ? { status: 200, json: { result: { data: { items: [detailItem()] }, scope: detailScope() } } } : { status: 404, json: { error: { reason: "NOT_FOUND" } } };
       if (collection === KARRYAM.unified) {
         if (unified !== "ok") return { status: unified === "missing" ? 404 : 403, json: { error: { code: unified === "missing" ? "NOT_FOUND" : "FORBIDDEN", reason: unified === "missing" ? "UNKNOWN_COLLECTION" : "SCOPE_DENIED" } } };
         return { status: 200, json: { result: { data: { items: collections.unified }, scope: SCOPE, continuation: null } } };
@@ -393,7 +393,9 @@ test("an approval decision is superseded when the case moves on, and closed when
 test("readback: product operation status and a fresh case observation; FAILED from the product is recorded", async () => {
   let version = 3;
   let override;
-  const f = fixture({ operationOverride: () => override, detailItem: () => item({ reference: "case-6", unified: false, version, status: "APPROVED" }) });
+  let scope = SCOPE;
+  const f = fixture({ operationOverride: () => override, detailScope: () => scope,
+    detailItem: () => item({ reference: "case-6", unified: false, version, status: "APPROVED" }) });
   await synced(f, [item({ reference: "case-6", version: 3 })]);
   const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
   const r = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "REQUEST_MORE_INFO", reason_code: "PHOTO_UNCLEAR", note: "Need a clearer photo" } });
@@ -406,6 +408,11 @@ test("readback: product operation status and a fresh case observation; FAILED fr
   assert.equal(unbound.operation.reason, "OPERATION_BINDING_MISMATCH");
   assert.equal(unbound.decision.status, "SUBMITTED");
   override = undefined;
+  scope = { ...SCOPE, tenant: "another-tenant" };
+  const wrongTenant = await f.service.readback({ actor: viewer, req: req(viewer), id: r.decision.id });
+  assert.equal(wrongTenant.case_observation.reason, "CASE_SCOPE_MISMATCH");
+  assert.equal(wrongTenant.decision.status, "SUBMITTED");
+  scope = SCOPE;
   const rb2 = await f.service.readback({ actor: viewer, req: req(viewer), id: r.decision.id });
   assert.equal(rb2.case_observation.read, true);
   assert.equal(rb2.decision.status, "CONFIRMED");

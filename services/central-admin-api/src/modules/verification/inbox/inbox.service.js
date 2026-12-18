@@ -449,21 +449,22 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       const detail = source.details && source.details[row.caseKind];
       if (detail) {
         const at = now();
-        const query = { market: row.scopeMarket, organization: row.scopeOrganization, ...(row.scopeZone ? { zone: row.scopeZone } : {}), ...(row.scopeTenant ? { tenant: row.scopeTenant } : {}),
-          purpose: PURPOSE, start: new Date(at - 90 * DAY_MS).toISOString(), end: new Date(at).toISOString() };
+        const scope = { market: row.scopeMarket, organization: row.scopeOrganization, ...(row.scopeZone ? { zone: row.scopeZone } : {}), ...(row.scopeTenant ? { tenant: row.scopeTenant } : {}) };
+        const query = { ...scope, purpose: PURPOSE, start: new Date(at - 90 * DAY_MS).toISOString(), end: new Date(at).toISOString() };
         const res = outcomeOf(await pic.readResource(req, d.productId, source.readCapability, detail, query, row.caseReference).catch((err) => ({ status: err.statusCode || 503, json: { error: { reason: "PRODUCT_INTEGRATION_UNAVAILABLE" } } })));
-        const data = res.ok && res.result && res.result.data ? res.result.data : null;
+        const scopeMatches = res.ok && Object.entries(scope).every(([dimension, value]) => res.result?.scope?.[dimension] === value);
+        const data = scopeMatches ? res.result.data : null;
         const item = data && Array.isArray(data.items) ? data.items[0] : data;
         const fields = item ? S.normalizeItem(d.productId, source, item, row.caseKind) : null;
         if (fields && fields.caseReference === row.caseReference && fields.caseKind === row.caseKind) {
-          const outcome = await store.upsertObserved(d.productId, fields, { market: row.scopeMarket, organization: row.scopeOrganization, zone: row.scopeZone, tenant: row.scopeTenant }, `resource:${detail}`.slice(0, 160), new Date(at));
+          const outcome = await store.upsertObserved(d.productId, fields, scope, `resource:${detail}`.slice(0, 160), new Date(at));
           if (outcome !== "STALE" && fields.sourceVersion === confirmedVersion && confirmedVersion !== null) {
             await store.transitionDecision(d.id, "SUBMITTED", { status: "CONFIRMED", confirmedStatus: fields.status, confirmedVersion, confirmedAt: new Date(at) });
           }
           await supersedeStaleApprovals(await store.findCase(row.id));
           result.case_observation = { read: true, outcome, status: fields.status, source_version: fields.sourceVersion };
         } else {
-          result.case_observation = { read: false, reason: res.reason || "CASE_NOT_RETURNED" };
+          result.case_observation = { read: false, reason: res.reason || (res.ok && !scopeMatches ? "CASE_SCOPE_MISMATCH" : "CASE_NOT_RETURNED") };
         }
       }
       const updated = await store.findDecision(d.id);
