@@ -15,10 +15,14 @@ import { useSearchParam } from "@/lib/use-search-param";
 import ProductDataState from "@/components/products/ProductDataState";
 import VerificationPage from "./VerificationPage";
 import ProductVerificationSection from "./products/ProductVerificationSection";
+import ProductInboxSection from "./inbox/ProductInboxSection";
 
 const HEALTHNET = "healthnet";
 // HealthNet verification is HQ's own page; it is never duplicated as a product tab.
 const EXCLUDE = [HEALTHNET];
+// Products whose cases HQ decides through the verification inbox
+// (services/central-admin-api/src/modules/verification/inbox/sources.js).
+const INBOX_PRODUCTS = ["karryam"];
 
 export default function VerificationProductTabs() {
   const router = useRouter();
@@ -76,6 +80,13 @@ export default function VerificationProductTabs() {
       )}
       {active !== HEALTHNET && !entry && discovery.loading ? (
         <ProductDataState title="Product verification" loading />
+      ) : entry && INBOX_PRODUCTS.includes(entry.product.product_id) ? (
+        <ProductInboxSection
+          key={entry.product.product_id}
+          entry={entry}
+          caseId={caseId}
+          onCaseChange={(id) => { setChosenCase(id); setUrl(entry.product.product_id, id); }}
+        />
       ) : entry ? (
         <ProductVerificationSection
           key={entry.product.product_id}
