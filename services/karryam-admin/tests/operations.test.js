@@ -64,6 +64,12 @@ test("a pricing draft edit settles only after Pricing reads back its matching sa
   let observed = { ...saved, body_hash: "c".repeat(64) };
   h.fake.state.handlers["pricing.policy.version.read"] = () => ({ result: { success: true, data: observed } });
   const pending = await submit(h, command, { sections, approval });
+  const [dispatched, initialRead] = h.fake.state.requests;
+  assert.equal(dispatched.capability, "pricing.policy.draft.update");
+  assert.equal(dispatched.claims.hq_approval.approval_id, approval.id);
+  assert.equal(initialRead.capability, "pricing.policy.version.read");
+  assert.equal(initialRead.claims.sub, dispatched.claims.sub);
+  assert.equal(initialRead.claims.hq_approval, undefined);
   assert.equal(pending.json.result?.status, "UNKNOWN_OUTCOME", JSON.stringify(pending.json));
   assert.equal(pending.json.result.executed, false);
   assert.equal((await submit(h, command, { sections, approval })).json.result.replay, true);
@@ -76,6 +82,16 @@ test("a pricing draft edit settles only after Pricing reads back its matching sa
   assert.equal(confirmed.json.result.source_version, 2);
   assert.equal(h.fake.state.requests.filter((r) => r.capability === "pricing.policy.draft.update").length, 1);
   assert.ok(h.audit.rows.some((row) => row.outcome === "OPERATION_SUCCEEDED"));
+
+  const nextIdempotencyKey = "idem-" + randomUUID();
+  const nextCommand = {
+    ...command, command_id: randomUUID(), idempotency_key: nextIdempotencyKey,
+    params: { body: { ...command.params.body, expected_body_hash: saved.body_hash, idempotency_key: nextIdempotencyKey } },
+  };
+  const nextApproval = { ...approval, id: randomUUID(), command_digest: F.contracts.digestOf(nextCommand) };
+  const immediate = await submit(h, nextCommand, { sections, approval: nextApproval });
+  assert.equal(immediate.json.result.status, "SUCCEEDED", JSON.stringify(immediate.json));
+  assert.equal(h.fake.state.requests.at(-1).capability, "pricing.policy.version.read");
 });
 
 test("an operator-enabled R2 command executes once, confirmed by the owner, with intent and audit recorded first", { skip }, async (t) => {

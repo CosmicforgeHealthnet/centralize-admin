@@ -292,14 +292,14 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
       // A retried submission never dispatches again; it reports the original.
       return { body: contracts.okEnvelope({ productId: config.productId, correlationId: ctx.correlationId, result: view(intent.operation, { replay: true }) }, now()) };
     }
-    if (approval) staff = { ...staff, hqApproval: approval.claim };
+    const dispatchStaff = approval ? { ...staff, hqApproval: approval.claim } : staff;
     const dispatching = await operations.transition(command.command_id, "RECORDED", "DISPATCHING", {}, auditBase(ctx, cap, "OPERATION_DISPATCHED", null));
     if (!dispatching) throw new P("CONFLICT", "OPERATION_ALREADY_DISPATCHED", { operationId: command.command_id });
 
     // Exactly one dispatch.
     let next;
     try {
-      const res = await bridgeClient.call(source.id, { staff, query: { market: scope.market, organization: scope.organization, purpose: command.reason_code.toLowerCase(), ...(R.needsZoneTenant(source) ? { zone: scope.zone, tenant: scope.tenant } : {}), ...(R.SHAPE_PARAMS[source.query_shape].includes("start") ? { start: new Date(now() - 3600000).toISOString(), end: new Date(now()).toISOString(), limit: 1 } : {}) }, pathParams, body });
+      const res = await bridgeClient.call(source.id, { staff: dispatchStaff, query: { market: scope.market, organization: scope.organization, purpose: command.reason_code.toLowerCase(), ...(R.needsZoneTenant(source) ? { zone: scope.zone, tenant: scope.tenant } : {}), ...(R.SHAPE_PARAMS[source.query_shape].includes("start") ? { start: new Date(now() - 3600000).toISOString(), end: new Date(now()).toISOString(), limit: 1 } : {}) }, pathParams, body });
       if (source.id === PRICING_DRAFT_UPDATE) {
         const draft = pricingDraftEvidence(res.result, command.target.id);
         const evidence = draft && await checkPricingDraft(staff, scope, draft);
