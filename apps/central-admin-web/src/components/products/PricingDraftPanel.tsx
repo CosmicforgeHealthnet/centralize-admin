@@ -121,7 +121,7 @@ export default function PricingDraftPanel() {
   });
 
   const loadRequest = async (id: string) => {
-    const response = await withStepUp(() => api.get<{ data: ActionRequest }>(`${actionRequestsPath}/${id}`));
+    const response = await withStepUp(() => api.get<{ data: ActionRequest }>(`${actionRequestsPath}/${id}`, { params: { refresh: 1 } }));
     const row = response.data.data;
     if (row.product_id !== productId || row.capability_id !== capabilityId) {
       setRequest(null);
