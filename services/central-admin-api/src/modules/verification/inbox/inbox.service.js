@@ -19,12 +19,12 @@
 //   readback the product's record of the submitted operation, plus a fresh
 //            observation of the case.
 //
-// A decision never writes a case. It is CONFIRMED only when a later
-// observation (sync, outcome feed or readback re-read) shows the case at a
-// newer source version than the one the command targeted.
+// A decision never writes a case. Confirmation needs the receipt for the
+// exact command and an observation of the case at that receipt's version.
 
 const ApiError = require("../../../shared/utils/ApiError");
 const { digestOf } = require("../../product-gateway/command-digest");
+const { approvalRequiredFor } = require("../../product-action-requests/action-requests.service");
 const S = require("./sources");
 const { buildDecisionCommand, CommandError } = require("./command");
 
@@ -172,22 +172,18 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
     return { ok: true, items, pages, scope, truncated: Boolean(continuation) };
   }
 
-  // Confirms or supersedes the decisions of a case against its observed state.
-  async function reconcile(row, observed = { status: row.status, sourceVersion: row.sourceVersion }) {
-    let confirmed = 0;
-    if (!Number.isInteger(observed.sourceVersion)) return 0;
+  // A fresh case version can invalidate an unexecuted approval. It cannot
+  // establish which operation changed the case.
+  async function supersedeStaleApprovals(row, sourceVersion = row.sourceVersion) {
+    if (!Number.isInteger(sourceVersion)) return;
     for (const d of await store.openDecisions(row.id)) {
-      if (observed.sourceVersion <= d.expectedVersion) continue;
-      const at = new Date(now());
-      if (d.status === "SUBMITTED") {
-        confirmed += await store.transitionDecision(d.id, "SUBMITTED", { status: "CONFIRMED", confirmedStatus: observed.status, confirmedVersion: observed.sourceVersion, confirmedAt: at });
-      } else if (d.status === "AWAITING_APPROVAL") {
-        // The case moved on; the drafted command targets an old version.
+      if (sourceVersion > d.expectedVersion && d.status === "AWAITING_APPROVAL") {
+        const fresh = await refreshFromRequest({ id: d.requesterId }, d);
+        if (fresh.status !== "AWAITING_APPROVAL") continue;
         await store.transitionDecision(d.id, "AWAITING_APPROVAL", { status: "SUPERSEDED", failureReason: "CASE_VERSION_ADVANCED" });
         await actionRequests.cancel({ actor: { id: d.requesterId }, req: null, id: d.actionRequestId }).catch(() => {});
       }
     }
-    return confirmed;
   }
 
   // Brings an approval-mode decision in line with its action request (the
@@ -198,7 +194,10 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
     try { request = await actionRequests.get({ actor, id: d.actionRequestId }); } catch { return d; }
     let data = null;
     if (["REJECTED", "CANCELLED", "EXPIRED"].includes(request.status)) data = { status: "CANCELLED", failureReason: "APPROVAL_" + request.status };
-    else if (request.status === "EXECUTED") data = { status: "SUBMITTED", operationId: request.operation_id, productHttpStatus: request.execution_http_status, submittedAt: request.executed_at ? new Date(request.executed_at) : new Date(now()) };
+    else if (["EXECUTING", "EXECUTED"].includes(request.status)) data = {
+      status: "SUBMITTED", operationId: d.commandId, productHttpStatus: request.execution_http_status,
+      submittedAt: request.executed_at ? new Date(request.executed_at) : new Date(now()),
+    };
     else if (request.status === "EXECUTION_FAILED") data = { status: "FAILED", productHttpStatus: request.execution_http_status, failureReason: request.execution_reason || "EXECUTION_FAILED" };
     if (!data) return d;
     await store.transitionDecision(d.id, "AWAITING_APPROVAL", data);
@@ -222,13 +221,14 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
   // Records the product's answer to a submission; never touches the case.
   async function recordSubmission(req, actor, d, res, fromStatus) {
     const out = outcomeOf(res);
-    const productStatus = out.result && typeof out.result.status === "string" ? out.result.status.slice(0, 64) : null;
-    const failed = !out.ok || FAILED_PRODUCT_STATUSES.has(productStatus);
-    const operation = out.result && (out.result.operation_id || out.result.operationId);
+    const operation = out.ok && out.result?.operation_id === d.commandId && out.result.capability_id === d.capabilityId ? out.result : null;
+    const productStatus = typeof operation?.status === "string" ? operation.status.slice(0, 64) : null;
+    const failed = (operation?.outcome_known === true && FAILED_PRODUCT_STATUSES.has(productStatus)) ||
+      (!out.ok && out.status >= 400 && out.status < 500 && ![408, 429].includes(out.status));
     const data = {
       status: failed ? "FAILED" : "SUBMITTED", productHttpStatus: out.status || null, productStatus,
       failureReason: failed ? (out.reason || (out.result && out.result.reason_code) || productStatus || "REFUSED").slice(0, 128) : null,
-      operationId: operation ? String(operation).slice(0, 128) : d.commandId, submittedAt: new Date(now()),
+      operationId: d.commandId, submittedAt: new Date(now()),
     };
     await store.transitionDecision(d.id, fromStatus, data);
     const updated = { ...d, ...data };
@@ -313,7 +313,7 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
           counts[outcome.toLowerCase()] += 1;
           if (outcome !== "STALE") {
             const row = await store.findCaseByKey(productId, fields.caseKind, fields.caseReference);
-            if (row) counts.decisions_confirmed += await reconcile(row);
+            if (row) await supersedeStaleApprovals(row);
           }
         }
       }
@@ -329,7 +329,7 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
             const o = S.normalizeOutcome(productId, item);
             if (!o) continue;
             const row = await store.findCaseByKey(productId, o.caseKind, o.caseReference);
-            if (row) counts.decisions_confirmed += await reconcile(row, o);
+            if (row) await supersedeStaleApprovals(row, o.sourceVersion);
           }
         }
       }
@@ -359,7 +359,7 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       catch (err) { if (err instanceof CommandError) throw fail(400, err.code, err.message); throw err; }
       const requirement = outcomeOf(await pic.commandRequirement(req, row.productId, command.capability_id));
       if (!requirement.ok || !requirement.result) throw fail(requirement.status >= 400 ? requirement.status : 502, requirement.reason || "REQUIREMENT_UNAVAILABLE", "The product did not confirm the verification command");
-      const productRequires = requirement.result.hq_approval_required === true;
+      const productRequires = approvalRequiredFor(requirement.result, command);
       const needsSecond = S.HQ_SECOND_REVIEWER_ACTIONS.includes(action) || productRequires;
       const base = {
         caseId: row.id, productId: row.productId, action, reasonCode, note, expectedVersion: row.sourceVersion, capabilityId: command.capability_id,
@@ -428,14 +428,20 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       const row = await store.findCase(d.caseId);
       const { source } = sourced(d.productId);
       const result = { operation: null, case_observation: null };
+      let confirmedVersion = null;
       if (d.operationId && ["SUBMITTED", "CONFIRMED", "FAILED"].includes(d.status)) {
         const op = outcomeOf(await pic.readOperation(req, d.productId, d.operationId).catch((err) => ({ status: err.statusCode || 503, json: { error: { reason: "PRODUCT_INTEGRATION_UNAVAILABLE" } } })));
-        result.operation = { read: op.ok, status: op.ok && op.result ? op.result.status || null : null, reason: op.reason };
-        if (op.ok && op.result && typeof op.result.status === "string") {
+        const matches = op.ok && op.result?.operation_id === d.commandId && op.result.capability_id === d.capabilityId;
+        result.operation = { read: matches, status: matches ? op.result.status || null : null, reason: op.reason || (op.ok && !matches ? "OPERATION_BINDING_MISMATCH" : null) };
+        if (matches && typeof op.result.status === "string") {
           const productStatus = op.result.status.slice(0, 64);
           if (d.status === "SUBMITTED") {
-            const data = FAILED_PRODUCT_STATUSES.has(productStatus) ? { status: "FAILED", productStatus, failureReason: String(op.result.reason_code || productStatus).slice(0, 128) } : { productStatus };
+            const terminalFailure = op.result.outcome_known === true && FAILED_PRODUCT_STATUSES.has(productStatus);
+            const data = terminalFailure ? { status: "FAILED", productStatus, failureReason: String(op.result.reason_code || productStatus).slice(0, 128) } : { productStatus };
             await store.transitionDecision(d.id, "SUBMITTED", data);
+            if (productStatus === "SUCCEEDED" && op.result.outcome_known === true && op.result.executed === true && op.result.source_version === d.expectedVersion + 1) {
+              confirmedVersion = op.result.source_version;
+            }
           }
         }
       }
@@ -449,9 +455,12 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
         const data = res.ok && res.result && res.result.data ? res.result.data : null;
         const item = data && Array.isArray(data.items) ? data.items[0] : data;
         const fields = item ? S.normalizeItem(d.productId, source, item, row.caseKind) : null;
-        if (fields && fields.caseReference === row.caseReference) {
+        if (fields && fields.caseReference === row.caseReference && fields.caseKind === row.caseKind) {
           const outcome = await store.upsertObserved(d.productId, fields, { market: row.scopeMarket, organization: row.scopeOrganization, zone: row.scopeZone, tenant: row.scopeTenant }, `resource:${detail}`.slice(0, 160), new Date(at));
-          await reconcile(await store.findCase(row.id));
+          if (outcome !== "STALE" && fields.sourceVersion === confirmedVersion && confirmedVersion !== null) {
+            await store.transitionDecision(d.id, "SUBMITTED", { status: "CONFIRMED", confirmedStatus: fields.status, confirmedVersion, confirmedAt: new Date(at) });
+          }
+          await supersedeStaleApprovals(await store.findCase(row.id));
           result.case_observation = { read: true, outcome, status: fields.status, source_version: fields.sourceVersion };
         } else {
           result.case_observation = { read: false, reason: res.reason || "CASE_NOT_RETURNED" };
