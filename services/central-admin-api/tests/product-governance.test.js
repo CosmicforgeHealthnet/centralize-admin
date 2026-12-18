@@ -429,7 +429,10 @@ test("list, get and cancel respect section visibility and the requester", async 
 
 test("routes: decisions and execution need a recent MFA step-up; the feature answers 503 before its migration", async (t) => {
   const calls = [];
-  const service = new Proxy({}, { get: (_t, name) => async (args) => { calls.push(name); return { name, id: args.id || null }; } });
+  const service = new Proxy({}, { get: (_t, name) => async (args) => {
+    calls.push(name === "get" && args.req ? "refresh" : name);
+    return { name, id: args.id || null };
+  } });
   let ready = true;
   const router = createActionRequestRouter({
     service, readiness: { isReady: async () => ready },
@@ -449,11 +452,15 @@ test("routes: decisions and execution need a recent MFA step-up; the feature ans
   assert.equal(await hit("POST", `/${id}/approve`, false), 403);
   assert.equal(await hit("POST", `/${id}/reject`, false), 403);
   assert.equal(await hit("POST", `/${id}/execute`, false), 403);
+  assert.equal(await hit("GET", `/${id}?refresh=1`, false), 403);
   assert.deepEqual(calls, [], "nothing reaches the service without MFA");
   assert.equal(await hit("POST", `/${id}/approve`, true), 200);
   assert.equal(await hit("POST", `/${id}/execute`, true), 200);
   assert.equal(await hit("POST", "/", false), 200);
   assert.equal(await hit("GET", `/${id}`, false), 200);
+  assert.equal(calls.at(-1), "get");
+  assert.equal(await hit("GET", `/${id}?refresh=1`, true), 200);
+  assert.equal(calls.at(-1), "refresh");
   ready = false;
   assert.equal(await hit("GET", "/", false), 503);
 });
