@@ -1,0 +1,4 @@
+{
+  "schema": 1,
+  "sharedInputs": ["packages/admin-contracts", "packages/event-contracts", "packages/identity-and-permissions", "packages/service-clients"]
+}
