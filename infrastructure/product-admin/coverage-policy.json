@@ -634,6 +634,13 @@
       "branches": 93
     },
     {
+      "path": "services/product-integration-core/src/config/maintenance.js",
+      "category": "owner_delegation",
+      "purpose": "Exact deployment policy and signed catalog boundaries for scheduled PIC recovery",
+      "lines": 100,
+      "branches": 95
+    },
+    {
       "path": "services/product-integration-core/src/config/operations.js",
       "category": "owner_delegation",
       "purpose": "Staging staff lifecycle boundary and exact verification approval policy migration",

@@ -124,6 +124,12 @@ test("deployment policy denies scope, MFA, permission, product and parent revisi
   next.capabilities[0].approval_actions = [];
   const proof = (candidate, revision = 3, env = "staging", id = product) => evidenceFor(env, id, { revision, catalog }, candidate, "digest");
   assert.ok(proof(next));
+  assert.equal(evidenceFor("staging", product, null, next, "digest"), null);
+  for (const change of [{ product_id: "alien" }, { capabilities: [] }, ...[
+    { requires_recent_mfa: false }, { requires_independent_approval: true }, { approval_actions: [] },
+  ].map(change => ({ capabilities: [{ ...catalog.capabilities[0], ...change }] }))]) {
+    assert.equal(evidenceFor("staging", product, { revision: 3, catalog: { ...catalog, ...change } }, next, "digest"), null);
+  }
   assert.equal(proof(next, 4), null);
   assert.equal(proof(next, 3, "production"), null);
   assert.equal(proof(next, 3, "staging", "other"), null);
