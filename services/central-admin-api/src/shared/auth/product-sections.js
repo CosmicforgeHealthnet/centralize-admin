@@ -41,4 +41,9 @@ function sectionsForUser(user, productId) {
   return sectionsFor(require("../config/database").prisma, user, productId);
 }
 
-module.exports = { PRODUCT_MODULES, governance, compactSections, sectionsFor, sectionsForUser };
+// Only the inbox can bind a decision to an observed subject and source version.
+function inboxOnly(productId, capability) {
+  return productId === "karryam" && capability === "karryam.verification.command.submit";
+}
+
+module.exports = { inboxOnly, PRODUCT_MODULES, governance, compactSections, sectionsFor, sectionsForUser };

@@ -71,17 +71,6 @@
     "RESUME_PRODUCTION",
     "SUSPEND_VENDOR_STAFF_ACCESS"
   ],
-  "verification.command.submit": [
-    "APPROVE",
-    "APPROVE_CASE",
-    "APPROVE_ORGANIZATION",
-    "REJECT_CASE",
-    "REJECT_ORGANIZATION",
-    "REOPEN_CASE",
-    "SUSPEND",
-    "SUSPEND_CASE",
-    "SUSPEND_ORGANIZATION"
-  ],
   "wallet.command.submit": [
     "ACTIVATE_ACCOUNT",
     "ADJUST_WALLET",

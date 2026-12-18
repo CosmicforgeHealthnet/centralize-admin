@@ -9,13 +9,7 @@
 //            an older version.
 //   list/get one queue across products, filtered by product, source service,
 //            subject type, family and status; visible per product section.
-//   decide   APPROVE / REJECT / REQUEST_MORE_INFO / SUSPEND with a reason. The
-//            typed command is built here from the case. APPROVE and SUSPEND
-//            always need a second reviewer (HQ product action requests); any
-//            other action needs one too when the product contract says so.
-//            Otherwise it is submitted directly through PIC.
-//   execute  the requester runs an approved decision once (through the
-//            product action request, which carries the approval claim).
+//   decide   submit a validated case decision directly through PIC.
 //   readback the product's record of the submitted operation, plus a fresh
 //            observation of the case.
 //
@@ -108,6 +102,10 @@ function outcomeOf(res) {
  *   env, now
  */
 function createInboxService({ store, pic, actionRequests, governance, access, audit, env = process.env, now = Date.now }) {
+  function ownAccount(actor, row) {
+    return [row.subjectId, row.organizationId].some((id) => id && id.toLowerCase() === String(actor.id).toLowerCase());
+  }
+
   function sourced(productId) {
     const source = typeof productId === "string" ? S.sourceFor(productId) : null;
     const g = source ? governance(productId) : null;
@@ -193,7 +191,8 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
     let request;
     try { request = await actionRequests.get({ actor, id: d.actionRequestId }); } catch { return d; }
     let data = null;
-    if (["REJECTED", "CANCELLED", "EXPIRED"].includes(request.status)) data = { status: "CANCELLED", failureReason: "APPROVAL_" + request.status };
+    if (["PENDING", "APPROVED"].includes(request.status)) data = { status: "SUPERSEDED", failureReason: "FRESH_DECISION_REQUIRED" };
+    else if (["REJECTED", "CANCELLED", "EXPIRED"].includes(request.status)) data = { status: "CANCELLED", failureReason: "APPROVAL_" + request.status };
     else if (["EXECUTING", "EXECUTED"].includes(request.status)) data = {
       status: "SUBMITTED", operationId: d.commandId, productHttpStatus: request.execution_http_status,
       submittedAt: request.executed_at ? new Date(request.executed_at) : new Date(now()),
@@ -267,12 +266,31 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       return { items: page.map(caseView), next_cursor: rows.length > limit ? page[page.length - 1].id : null };
     },
 
-    async get({ actor, id }) {
+    async get({ actor, req, id }) {
       const row = await loadCase(id);
       if (!(await allows(actor, row.productId, "VIEW"))) throw fail(404, "NOT_FOUND", "Verification case not found");
       const decisions = [];
       for (const d of await store.listDecisions(row.id)) decisions.push(await refreshFromRequest(actor, d));
-      return { case: caseView(row), decisions: decisions.map(decisionView) };
+      const item = caseView(row);
+      // Document metadata is authorized live for this viewer, never cached
+      // in the shared mirror. The owner exposes opaque references only.
+      const source = S.sourceFor(row.productId);
+      if (req && row.caseKind === "provider-cases" && source.providerDocuments && item.scope.zone && item.scope.tenant) {
+        const at = now();
+        const docs = await readAll(req, row.productId, source, source.providerDocuments, {
+          ...item.scope, purpose: PURPOSE, start: new Date(at - 90 * DAY_MS).toISOString(),
+          end: new Date(at).toISOString(), limit: PAGE_LIMIT,
+        }).catch(() => null);
+        const exact = docs?.ok && Object.entries(item.scope).every(([k, v]) => docs.scope[k] === v);
+        item.documents_incomplete = !exact || docs.truncated;
+        if (exact) {
+          item.document_refs = docs.items.filter((doc) => doc && S.reference(doc, "case") === row.caseReference)
+            .map((doc) => ({ kind: S.dimension(doc, "document_kind") || "DOCUMENT", reference: S.reference(doc, "media_object") || doc.reference }))
+            .filter((d) => typeof d.reference === "string" && S.PATH_PARAM.test(d.reference));
+        }
+      }
+      item.decidable = item.decidable && !ownAccount(actor, row) && await allows(actor, row.productId, "EDIT");
+      return { case: item, decisions: decisions.map(decisionView) };
     },
 
     async sync({ actor, req, body = {} }) {
@@ -347,6 +365,8 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       const { source } = sourced(row.productId);
       if (!(await allows(actor, row.productId, "VIEW"))) throw fail(404, "NOT_FOUND", "Verification case not found");
       await requireMode(actor, row.productId, "EDIT");
+      if (ownAccount(actor, row)) throw fail(403, "SELF_VERIFICATION", "You cannot decide your own verification");
+      if (body.expected_version !== undefined && body.expected_version !== row.sourceVersion) throw fail(409, "CASE_VERSION_ADVANCED", "Refresh and review the updated case");
       const action = typeof body.action === "string" ? body.action.toUpperCase() : "";
       const reasonCode = typeof body.reason_code === "string" ? body.reason_code.trim().toUpperCase() : "";
       const note = cleanText(body.note, { field: "note" });
@@ -360,31 +380,16 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       const requirement = outcomeOf(await pic.commandRequirement(req, row.productId, command.capability_id));
       if (!requirement.ok || !requirement.result) throw fail(requirement.status >= 400 ? requirement.status : 502, requirement.reason || "REQUIREMENT_UNAVAILABLE", "The product did not confirm the verification command");
       const productRequires = approvalRequiredFor(requirement.result, command);
-      const needsSecond = S.HQ_SECOND_REVIEWER_ACTIONS.includes(action) || productRequires;
+      if (productRequires || requirement.result.capability_id !== command.capability_id ||
+          requirement.result.hq_approval_required !== false) {
+        throw fail(409, "VERIFICATION_CONTRACT_OUTDATED", "The active verification contract does not allow direct decisions yet");
+      }
       const base = {
         caseId: row.id, productId: row.productId, action, reasonCode, note, expectedVersion: row.sourceVersion, capabilityId: command.capability_id,
         commandId: command.command_id, commandDigest: digestOf(command), requesterId: String(actor.id),
       };
       const metadata = { case_id: row.id, product_id: row.productId, case_kind: row.caseKind, case_reference: row.caseReference, source_service: row.sourceService, subject_type: row.subjectType,
         action, reason_code: reasonCode, expected_version: row.sourceVersion, command_digest: base.commandDigest };
-
-      if (needsSecond) {
-        const request = await actionRequests.create({ actor, req, body: { product_id: row.productId, section: source.section, capability_id: command.capability_id, command, reason: `${action} ${row.caseKind}/${row.caseReference}: ${note}`.slice(0, 1000) } });
-        let decision;
-        try {
-          decision = await store.createDecision({ ...base, mode: "APPROVAL", status: "AWAITING_APPROVAL", actionRequestId: request.id });
-        } catch (err) {
-          await actionRequests.cancel({ actor, req, id: request.id }).catch(() => {});
-          if (err && err.code === "P2002") throw fail(409, "DECISION_ALREADY_OPEN", "This case already has an open decision");
-          throw err;
-        }
-        await record(req, actor, "VERIFICATION_CASE_DECISION_REQUESTED", "hq_verification_decision", decision.id, { ...metadata, mode: "APPROVAL", action_request_id: request.id, product_requires_approval: productRequires });
-        return {
-          decision: decisionView(decision), action_request: request,
-          next: { approve: `/api/product-action-requests/${request.id}/approve`, execute: `/api/verification/inbox/decisions/${decision.id}/execute`,
-            rule: "A different leader of an owning department (or a Super/Executive account) with EDIT on the verification section approves with a recent MFA step-up; then the requester executes." },
-        };
-      }
 
       let decision;
       try { decision = await store.createDecision({ ...base, mode: "DIRECT", status: "SUBMITTING" }); }
@@ -401,24 +406,10 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       return { decision: decisionView(await recordSubmission(req, actor, decision, res, "SUBMITTING")), action_request: null };
     },
 
-    async execute({ actor, req, id }) {
+    async execute({ actor, id }) {
       const d = await loadDecision(id);
-      if (!(await allows(actor, d.productId, "VIEW"))) throw fail(404, "NOT_FOUND", "Decision not found");
-      if (d.mode !== "APPROVAL") throw fail(409, "NOT_AN_APPROVAL_DECISION", "Direct decisions are submitted when they are made");
-      if (d.requesterId !== String(actor.id)) throw fail(403, "REQUESTER_ONLY", "Only the requester can execute this decision");
-      const fresh = await refreshFromRequest(actor, d);
-      if (fresh.status !== "AWAITING_APPROVAL") throw fail(409, "DECISION_NOT_EXECUTABLE", `This decision is ${fresh.status}`);
-      if ((await store.transitionDecision(d.id, "AWAITING_APPROVAL", { status: "SUBMITTING" })) !== 1) throw fail(409, "DECISION_NOT_EXECUTABLE", "This decision is already being executed");
-      let result;
-      try {
-        result = await actionRequests.execute({ actor, req, id: d.actionRequestId });
-      } catch (err) {
-        // Refused before anything was sent (not approved yet, expired, ...).
-        await store.transitionDecision(d.id, "SUBMITTING", { status: "AWAITING_APPROVAL" });
-        throw err;
-      }
-      const updated = await recordSubmission(req, actor, { ...d, status: "SUBMITTING" }, { status: result.product_status, json: result.product_response || {} }, "SUBMITTING");
-      return { decision: decisionView(updated), action_request: result.request };
+      await requireMode(actor, d.productId, "EDIT");
+      throw fail(409, "DECISION_NOT_EXECUTABLE", "Review the current case and confirm a fresh decision");
     },
 
     async readback({ actor, req, id }) {

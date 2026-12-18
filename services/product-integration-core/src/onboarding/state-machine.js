@@ -60,9 +60,10 @@ function assertTransition({ from, to, actorId, requestedBy, certifiedBy = null, 
   if (TERMINAL.includes(from)) throw new TransitionError("TERMINAL_STATE");
   if (!TRANSITIONS[from].includes(to)) throw new TransitionError("TRANSITION_NOT_ALLOWED");
   if (from === "SUSPENDED" && to === "REQUESTED" && !reviewedFromSuspension) throw new TransitionError("EXPLICIT_REREVIEW_REQUIRED");
+  const direct = !String(actorId).startsWith("operator:") && !operatorPermit && require("../config/operations").allowsDirectEnable(environment, productId);
   const operatorException = Boolean(productId && scope) && validPermit(operatorPermit, { environment, productId, scope, now }) && actorId === "operator:" + operatorPermit.decision.operator;
-  if (!operatorException && INDEPENDENT_FROM_REQUESTER.includes(to) && actorId === requestedBy) throw new TransitionError("INDEPENDENT_REVIEWER_REQUIRED", 403);
-  if (!operatorException && to === "ENABLED" && certifiedBy && actorId === certifiedBy) throw new TransitionError("INDEPENDENT_APPROVER_REQUIRED", 403);
+  if (!direct && !operatorException && INDEPENDENT_FROM_REQUESTER.includes(to) && actorId === requestedBy) throw new TransitionError("INDEPENDENT_REVIEWER_REQUIRED", 403);
+  if (!direct && !operatorException && to === "ENABLED" && certifiedBy && actorId === certifiedBy) throw new TransitionError("INDEPENDENT_APPROVER_REQUIRED", 403);
   return { action: TRANSITION_ACTION[to] };
 }
 

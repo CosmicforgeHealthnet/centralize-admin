@@ -4,11 +4,10 @@
 // inbox (Karryam: dispatch riders, taxi drivers, truck providers, vendors,
 // fleet companies). Cases are a mirror of the product's records: "Sync" reads
 // them again through Product Integration Core. A decision is sent to the
-// owning service; APPROVE and SUSPEND first need a second reviewer (a
-// different leader or a Super/Executive account), then the requester runs it.
+// owning service after confirmation.
 // Every outcome is confirmed by reading the case back, never assumed.
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ArrowLeft, FileCheck2, RefreshCw } from "lucide-react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Meta, TimeText } from "@/components/approvals/ApprovalCard";
@@ -52,14 +51,14 @@ function errorText(err: unknown): string {
   return e.message || humanize(e.reason || e.code);
 }
 
-const QUEUES = ["", "DISPATCH_RIDER", "TAXI_DRIVER", "TRUCK_PROVIDER", "VENDOR", "COMPANY", "VEHICLE"] as const;
-const STATUS_FILTERS = ["", "PENDING_REVIEW", "MORE_INFO_REQUIRED", "VERIFIED", "REJECTED", "SUSPENDED"] as const;
+const QUEUES = ["", "DISPATCH_RIDER", "TAXI_DRIVER", "TRUCK_PROVIDER", "VENDOR", "VENDOR_BRANCH", "BRAND", "COMPANY", "VEHICLE", "OTHER"] as const;
+const STATUS_FILTERS = ["", "PENDING", "IN_PROGRESS", "PENDING_REVIEW", "MORE_INFO_REQUIRED", "CHANGES_REQUIRED", "VERIFIED", "REJECTED", "SUSPENDED", "EXPIRED"] as const;
 
 // ── Queue ─────────────────────────────────────────────────────────
 
 function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: string) => void }) {
   const [subject, setSubject] = useState("");
-  const [status, setStatus] = useState("PENDING_REVIEW");
+  const [status, setStatus] = useState("");
   const cases = useInfiniteQuery({
     queryKey: ["verification-inbox", productId, "cases", subject, status],
     queryFn: ({ pageParam }) => verificationInbox.list({ product_id: productId, subject_type: subject || undefined, status: status || undefined, cursor: pageParam }),
@@ -153,35 +152,22 @@ function documentCount(c: InboxCase): string {
 // ── Decisions ─────────────────────────────────────────────────────
 
 const DECISION_STATUS: Record<string, string> = {
-  AWAITING_APPROVAL: "Waiting for a second reviewer",
+  AWAITING_APPROVAL: "Legacy decision awaiting reconciliation",
   SUBMITTING: "Sending",
   SUBMITTED: "Sent, waiting for confirmation",
   CONFIRMED: "Confirmed by the product",
   FAILED: "Refused by the product",
   CANCELLED: "Cancelled",
-  SUPERSEDED: "Out of date (the case changed)",
+  SUPERSEDED: "Superseded",
 };
 
 function DecisionRow({ decision, staffId, onChanged }: { decision: InboxDecision; staffId: string | null; onChanged: () => void }) {
   const { withStepUp } = useMfaStepUp();
   const mine = staffId !== null && decision.requester_id === staffId;
-  const request = useQuery({
-    queryKey: ["product-action-request", decision.action_request_id],
-    queryFn: () => verificationInbox.request(decision.action_request_id as string),
-    enabled: decision.mode === "APPROVAL" && decision.status === "AWAITING_APPROVAL" && !!decision.action_request_id,
-  });
-  const [note, setNote] = useState("");
   const run = useMutation({
-    mutationFn: (step: "approve" | "reject" | "execute" | "readback") => withStepUp<unknown>(() => {
-      if (step === "approve") return verificationInbox.approveRequest(decision.action_request_id as string, note || "Checked the documents");
-      if (step === "reject") return verificationInbox.rejectRequest(decision.action_request_id as string, note || "Not agreed");
-      if (step === "execute") return verificationInbox.execute(decision.id);
-      return verificationInbox.readback(decision.id);
-    }),
+    mutationFn: () => withStepUp(() => verificationInbox.readback(decision.id)),
     onSuccess: onChanged,
   });
-  const approved = request.data?.status === "APPROVED";
-  const pending = request.data?.status === "PENDING";
 
   return (
     <li className="flex flex-col gap-2 rounded-md border border-border p-3 font-poppins text-[12px]">
@@ -192,28 +178,12 @@ function DecisionRow({ decision, staffId, onChanged }: { decision: InboxDecision
       {decision.note && <p className="text-foreground">{decision.note}</p>}
       <p className={cn("text-[11px]", decision.status === "FAILED" ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>
         {DECISION_STATUS[decision.status] ?? humanize(decision.status)}
-        {decision.status === "AWAITING_APPROVAL" && approved && " · approved, ready to run"}
         {decision.failure_reason && ` · ${humanize(decision.failure_reason)}`}
         {decision.confirmed_status && ` · case is now ${humanize(decision.confirmed_status)}`}
       </p>
 
-      {decision.status === "AWAITING_APPROVAL" && !mine && pending && (
-        <div className="flex flex-col gap-2">
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Note for the record (optional)" className="h-8 rounded-md border border-border bg-background px-2 text-[12px]" />
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={run.isPending} onClick={() => run.mutate("approve")} className={cn(buttonClass, "bg-primary text-white hover:bg-primary/90")}>Agree and approve</button>
-            <button type="button" disabled={run.isPending} onClick={() => run.mutate("reject")} className={cn(buttonClass, "border border-border text-foreground hover:bg-muted")}>Do not agree</button>
-          </div>
-        </div>
-      )}
-      {decision.status === "AWAITING_APPROVAL" && mine && pending && (
-        <p className="text-[11px] text-muted-foreground">Another leader (or a Super/Executive account) must agree before this is sent.</p>
-      )}
-      {decision.status === "AWAITING_APPROVAL" && mine && approved && (
-        <button type="button" disabled={run.isPending} onClick={() => run.mutate("execute")} className={cn(buttonClass, "self-start bg-primary text-white hover:bg-primary/90")}>Send to the product</button>
-      )}
       {decision.status === "SUBMITTED" && (
-        <button type="button" disabled={run.isPending} onClick={() => run.mutate("readback")} className={cn(buttonClass, "self-start border border-border text-foreground hover:bg-muted")}>
+        <button type="button" disabled={run.isPending} onClick={() => run.mutate()} className={cn(buttonClass, "self-start border border-border text-foreground hover:bg-muted")}>
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Check the result
         </button>
       )}
@@ -222,27 +192,38 @@ function DecisionRow({ decision, staffId, onChanged }: { decision: InboxDecision
   );
 }
 
-function DecideForm({ item, secondReviewer, onDone }: { item: InboxCase; secondReviewer: InboxAction[]; onDone: () => void }) {
+function DecideForm({ item, onDone }: { item: InboxCase; onDone: () => void }) {
   const { withStepUp } = useMfaStepUp();
-  const actions = actionsForStatus(item.status);
+  const actions = actionsForStatus(item.status, item.case_kind);
   const [action, setAction] = useState<InboxAction | null>(null);
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [expiresOn, setExpiresOn] = useState("");
+  const [appeal, setAppeal] = useState("");
   const needsExpiry = action === "APPROVE" && item.case_kind === "vendor-cases";
   const decide = useMutation({
     mutationFn: () => withStepUp(() => verificationInbox.decide(item.id, {
-      action: action as InboxAction, reason_code: reason, note: note.trim(),
+      expected_version: item.source_version, action: action as InboxAction, reason_code: reason, note: note.trim(),
+      ...(action === "REOPEN_CASE" ? { params: { appeal_ref: appeal.trim() } } : {}),
       ...(needsExpiry ? { params: { expires_on: expiresOn } } : {}),
     })),
-    onSuccess: () => { setAction(null); setReason(""); setNote(""); onDone(); },
+    onSuccess: async ({ decision }) => {
+      setAction(null);
+      setReason("");
+      setNote("");
+      if (decision.status === "SUBMITTED") {
+        // A failed observation can be retried without resubmitting the decision.
+        await verificationInbox.readback(decision.id).catch(() => undefined);
+      }
+      onDone();
+    },
   });
 
-  if (!item.decidable) return <p className="font-poppins text-[12px] text-muted-foreground">This record is shown for information; decisions are made on its case.</p>;
+  if (!item.decidable) return <p className="font-poppins text-[12px] text-muted-foreground">This case is read-only for your account.</p>;
   if (!actions.length) return <p className="font-poppins text-[12px] text-muted-foreground">No decision applies while the case is {humanize(item.status).toLowerCase()}.</p>;
 
-  const pick = (a: InboxAction) => { setAction(a); setReason(ACTION_REASONS[a][0]); };
-  const valid = action && reason && note.trim().length >= 3 && (!needsExpiry || /^\d{4}-\d{2}-\d{2}$/.test(expiresOn));
+  const pick = (a: InboxAction) => { setAppeal(""); setAction(a); setReason(ACTION_REASONS[a][0]); };
+  const valid = action && reason && (action !== "REOPEN_CASE" || appeal.trim()) && note.trim().length >= 3 && (!needsExpiry || /^\d{4}-\d{2}-\d{2}$/.test(expiresOn));
 
   return (
     <div className="flex flex-col gap-3">
@@ -261,13 +242,18 @@ function DecideForm({ item, secondReviewer, onDone }: { item: InboxCase; secondR
         ))}
       </div>
       {action && (
-        <form className="flex flex-col gap-2 rounded-md border border-border p-3" onSubmit={(e) => { e.preventDefault(); if (valid) decide.mutate(); }}>
+        <form className="flex flex-col gap-2 rounded-md border border-border p-3" onSubmit={(e) => { e.preventDefault(); if (valid && window.confirm(`${ACTION_LABEL[action]} for ${item.subject_id ?? item.case_reference}?\n${humanize(reason)}\n${note.trim()}`)) decide.mutate(); }}>
           <label className="flex flex-col gap-1">
             <span className="font-poppins text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Reason</span>
             <select className={selectClass} value={reason} onChange={(e) => setReason(e.target.value)}>
               {ACTION_REASONS[action].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}
             </select>
           </label>
+          {action === "REOPEN_CASE" && (
+            <label>Appeal reference
+              <input required maxLength={128} value={appeal} onChange={(e) => setAppeal(e.target.value)} className={selectClass} />
+            </label>
+          )}
           {needsExpiry && (
             <label className="flex flex-col gap-1">
               <span className="font-poppins text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Approval valid until</span>
@@ -280,11 +266,10 @@ function DecideForm({ item, secondReviewer, onDone }: { item: InboxCase; secondR
             </span>
             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} className="rounded-md border border-border bg-background p-2 font-poppins text-[12px]" />
           </label>
-          {secondReviewer.includes(action) && <p className="font-poppins text-[11px] text-muted-foreground">A second reviewer must agree before this is sent.</p>}
           {decide.error && <p role="alert" className="font-poppins text-[11px] text-red-600 dark:text-red-400">{errorText(decide.error)}</p>}
           <div className="flex gap-2">
             <button type="submit" disabled={!valid || decide.isPending} className={cn(buttonClass, "bg-primary text-white hover:bg-primary/90")}>
-              {decide.isPending ? "Sending…" : secondReviewer.includes(action) ? "Request approval" : ACTION_LABEL[action]}
+              {decide.isPending ? "Sending…" : ACTION_LABEL[action]}
             </button>
             <button type="button" onClick={() => setAction(null)} className={cn(buttonClass, "border border-border text-foreground hover:bg-muted")}>Cancel</button>
           </div>
@@ -296,7 +281,7 @@ function DecideForm({ item, secondReviewer, onDone }: { item: InboxCase; secondR
 
 // ── Case ──────────────────────────────────────────────────────────
 
-function CaseView({ productId, id, secondReviewer, onBack }: { productId: string; id: string; secondReviewer: InboxAction[]; onBack: () => void }) {
+function CaseView({ productId, id, onBack }: { productId: string; id: string; onBack: () => void }) {
   const queryClient = useQueryClient();
   const staffId = useAuthStore((s) => (s.user?.id ? String(s.user.id) : null));
   const detail = useQuery({ queryKey: ["verification-inbox", productId, "case", id], queryFn: () => verificationInbox.get(id) });
@@ -337,11 +322,13 @@ function CaseView({ productId, id, secondReviewer, onBack }: { productId: string
 
             <section aria-label="Documents" className="flex flex-col gap-2">
               <h3 className="font-poppins text-[13px] font-semibold text-foreground">Documents</h3>
+              {c.documents_incomplete && <p role="alert">Some document references could not be loaded. Refresh before deciding.</p>}
               {(c.document_refs ?? []).length === 0 ? (
                 <p className="font-poppins text-[12px] text-muted-foreground">No documents were listed for this case.</p>
               ) : (
                 <ul className="flex flex-col gap-2">
-                  {(c.document_refs ?? []).map((d, i) => (
+                  {c.documents_incomplete && <p role="alert">Some document references could not be loaded. Refresh before deciding.</p>}
+              {(c.document_refs ?? []).map((d, i) => (
                     <li key={`${d.kind}-${d.reference ?? i}`} className="flex items-center gap-2 rounded-md border border-border p-2 font-poppins text-[12px]">
                       <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <span className="text-foreground">{humanize(d.kind.replace(/^count:/, ""))}</span>
@@ -354,7 +341,7 @@ function CaseView({ productId, id, secondReviewer, onBack }: { productId: string
 
             <section aria-label="Decision" className="flex flex-col gap-2">
               <h3 className="font-poppins text-[13px] font-semibold text-foreground">Decision</h3>
-              {open ? <p className="font-poppins text-[12px] text-muted-foreground">A decision is in progress below.</p> : <DecideForm item={c} secondReviewer={secondReviewer} onDone={refresh} />}
+              {open ? <p className="font-poppins text-[12px] text-muted-foreground">A decision is in progress below.</p> : <DecideForm key={c.id + ":" + c.source_version} item={c} onDone={refresh} />}
             </section>
 
             {decisions.length > 0 && (
@@ -374,7 +361,7 @@ function CaseView({ productId, id, secondReviewer, onBack }: { productId: string
 
 // ── Section ───────────────────────────────────────────────────────
 
-function Section({ entry, caseId, onCaseChange, secondReviewer }: ProductInboxSectionProps & { secondReviewer: InboxAction[] }) {
+function Section({ entry, caseId, onCaseChange }: ProductInboxSectionProps) {
   const productId = entry.product.product_id;
   const queryClient = useQueryClient();
   const scope = useScopeSelection(entry.product.effective_scope, true);
@@ -397,7 +384,7 @@ function Section({ entry, caseId, onCaseChange, secondReviewer }: ProductInboxSe
       {sync.data && <p role="status" className="font-poppins text-[11px] text-muted-foreground">Read {sync.data.observed} records: {sync.data.inserted} new, {sync.data.updated} changed.</p>}
       {sync.error && <p role="alert" className="font-poppins text-[11px] text-red-600 dark:text-red-400">{errorText(sync.error)}</p>}
       {caseId ? (
-        <CaseView productId={productId} id={caseId} secondReviewer={secondReviewer} onBack={() => onCaseChange(null)} />
+        <CaseView productId={productId} id={caseId} onBack={() => onCaseChange(null)} />
       ) : (
         <CaseQueue productId={productId} onOpen={(id) => onCaseChange(id)} />
       )}
@@ -414,18 +401,16 @@ export interface ProductInboxSectionProps {
 
 export default function ProductInboxSection(props: ProductInboxSectionProps) {
   const name = props.entry.product.display_name ?? props.entry.product.product_id;
-  const meta = useQuery({ queryKey: ["verification-inbox", "meta"], queryFn: verificationInbox.meta, staleTime: 60_000 });
-  const secondReviewer = useMemo(() => meta.data?.second_reviewer_actions ?? ["APPROVE", "SUSPEND"], [meta.data]) as InboxAction[];
   return (
     <MfaStepUpProvider description="Verification decisions need a recent confirmation. Enter the 6-digit code from your authenticator app.">
       <div className="flex flex-col gap-4 rounded-[12px] border border-border bg-card p-4 sm:p-5">
         <div>
           <h1 className="font-poppins text-[15px] font-semibold text-foreground">{name} verification</h1>
           <p className="mt-0.5 font-poppins text-[12px] text-muted-foreground">
-            Check riders, drivers, truck providers, vendors and fleet companies. Approvals and suspensions need a second reviewer.
+            Check riders, drivers, truck providers, vendors and fleet companies.
           </p>
         </div>
-        <Section {...props} secondReviewer={secondReviewer} />
+        <Section {...props} />
       </div>
     </MfaStepUpProvider>
   );

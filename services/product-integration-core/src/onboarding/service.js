@@ -112,6 +112,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
     if (!Operator.validPermit(operatorPermit, { environment, now: now() })) throw new OnboardingError("OPERATOR_NOT_AUTHORIZED", 403);
     return true;
   };
+  const directStaff = (row) => !operatorMode() && allowsDirectEnable(environment, row.product_id);
   operatorMode(); // Reject forged/expired permits before constructing any workflow.
   const authz = (subject, action, ctx, extra = {}) => operatorMode()
     ? Operator.authorizeOperator(pool, operatorPermit, { environment, subject, action, correlationId: ctx.correlationId, now: now() })
@@ -245,6 +246,11 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
     return rows[0].n;
   }
 
+  function compare(row, before, after) {
+    if (!directStaff(row)) return C.compareCatalogs(before, after);
+    return require("../config/operations").compareVerificationMigration(C.compareCatalogs, before, after);
+  }
+
   function catalogOf(manifest) {
     return { product_id: manifest.product_id, protocol: manifest.protocol, capabilities: manifest.capabilities, datasets: manifest.datasets, event_families: manifest.event_families };
   }
@@ -359,7 +365,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
         if (active && active.catalog_digest === verified.catalogDigest) {
           contractId = active.id; // unchanged catalog after re-review: keep the pinned contract
         } else {
-          const comparison = active ? C.compareCatalogs(active.catalog, proposed) : { decision: "INITIAL", changes: [] };
+          const comparison = active ? compare(locked, active.catalog, proposed) : { decision: "INITIAL", changes: [] };
           if (comparison.decision === "BREAKING") {
             const rejected = await insertContract(client, locked, verified, { status: "REJECTED", compatibility: comparison, validatedBy: subject.staffId });
             await approval(client, locked, { decision: "CONTRACT_REJECTED", actorId: subject.staffId, reasonCode: "CONTRACT_BREAKING", contractId: rejected.id }, ctx);
@@ -387,7 +393,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
       return withTx(pool, async (client) => {
         const row = await lockRow(client, id);
         if (!["CONTRACT_VALIDATED", "POLICY_REVIEWED", "CERTIFIED_STAGING", "ENABLED"].includes(row.lifecycle_status)) throw new SM.TransitionError("TRANSITION_NOT_ALLOWED");
-        if (!operatorMode() && !I.requireIndependentActor(subject.staffId, [row.requested_by])) throw new SM.TransitionError("INDEPENDENT_REVIEWER_REQUIRED", 403);
+        if (!operatorMode() && !directStaff(row) && !I.requireIndependentActor(subject.staffId, [row.requested_by])) throw new SM.TransitionError("INDEPENDENT_REVIEWER_REQUIRED", 403);
         const { rows } = await client.query(`SELECT * FROM ${T}hq_product_admin_datasets WHERE product_admin_id = $1 AND dataset_id = $2 AND version = $3 FOR UPDATE`, [id, datasetId, version]);
         const ds = rows[0];
         if (!ds) throw new OnboardingError("UNKNOWN_DATASET", 404);
@@ -417,7 +423,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
         if (!contract) throw new OnboardingError("NO_VALIDATED_CONTRACT", 409);
         if (await approvedDatasetCount(client, id) === 0) throw new OnboardingError("NO_APPROVED_DATASET", 409);
         if (contract.status === "VALIDATED") {
-          if (!operatorMode() && contract.validated_by === subject.staffId) throw new SM.TransitionError("INDEPENDENT_REVIEWER_REQUIRED", 403);
+          if (!operatorMode() && !directStaff(row) && contract.validated_by === subject.staffId) throw new SM.TransitionError("INDEPENDENT_REVIEWER_REQUIRED", 403);
           if (operatorMode()) {
             await client.query(`UPDATE ${T}hq_product_admin_contracts SET status = 'CERTIFIED', certified_by = $2, certified_at = $3, certification_evidence_ref = $4, operator_certification_decision_ref = $5 WHERE id = $1`, [contract.id, subject.staffId, new Date(now()), evidence_ref, operatorPermit.decision.decision_id]);
           } else {
@@ -501,7 +507,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
         const active = await activeContract(client, id);
         if (operatorMode()) Operator.assertReadonlyCatalogChange(operatorPermit.decision, active.catalog, catalogOf(verified.manifest));
         if (active.catalog_digest === verified.catalogDigest) throw new OnboardingError("NO_CONTRACT_CHANGE", 409);
-        const comparison = C.compareCatalogs(active.catalog, catalogOf(verified.manifest));
+        const comparison = compare(locked, active.catalog, catalogOf(verified.manifest));
         const breaking = comparison.decision === "BREAKING";
         const contract = await insertContract(client, locked, verified, { status: breaking ? "REJECTED" : "VALIDATED", compatibility: comparison, validatedBy: subject.staffId });
         await approval(client, locked, { decision: breaking ? "CONTRACT_REJECTED" : "CONTRACT_VALIDATED", actorId: subject.staffId, contractId: contract.id, reasonCode: breaking ? "CONTRACT_BREAKING" : null }, ctx);
@@ -528,7 +534,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
           Operator.assertReadonlyCatalogChange(operatorPermit.decision, active.catalog, rows[0].catalog);
           await client.query(`UPDATE ${T}hq_product_admin_contracts SET status = 'CERTIFIED', certified_by = $2, certified_at = $3, certification_evidence_ref = $4, operator_certification_decision_ref = $5 WHERE id = $1`, [contractId, subject.staffId, new Date(now()), evidence_ref, operatorPermit.decision.decision_id]);
         } else {
-          if (rows[0].validated_by === subject.staffId) throw new SM.TransitionError("INDEPENDENT_REVIEWER_REQUIRED", 403);
+          if (!directStaff(row) && rows[0].validated_by === subject.staffId) throw new SM.TransitionError("INDEPENDENT_REVIEWER_REQUIRED", 403);
           await client.query(`UPDATE ${T}hq_product_admin_contracts SET status = 'CERTIFIED', certified_by = $2, certified_at = $3, certification_evidence_ref = $4 WHERE id = $1`, [contractId, subject.staffId, new Date(now()), evidence_ref]);
         }
         await approval(client, row, { decision: "CONTRACT_CERTIFIED", actorId: subject.staffId, contractId, evidenceRef: evidence_ref }, ctx);
@@ -546,7 +552,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
         const contract = rows[0];
         if (!contract) throw new OnboardingError("UNKNOWN_CONTRACT", 404);
         if (contract.status !== "CERTIFIED") throw new OnboardingError("CONTRACT_NOT_CERTIFIED", 409);
-        if (!operatorMode() && contract.certified_by === subject.staffId) throw new SM.TransitionError("INDEPENDENT_APPROVER_REQUIRED", 403);
+        if (!operatorMode() && !directStaff(row) && contract.certified_by === subject.staffId) throw new SM.TransitionError("INDEPENDENT_APPROVER_REQUIRED", 403);
         const decision = C.activationDecision(contract.compatibility, { reviewed: true });
         if (!decision.allowed) throw new OnboardingError(decision.reason, 409);
         // The stored comparison was made when the revision was proposed, by
@@ -557,7 +563,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
         const { rows: [current] } = await client.query(`SELECT * FROM ${T}hq_product_admin_contracts WHERE product_admin_id = $1 AND status = 'ACTIVE' FOR UPDATE`, [id]);
         if (!current || current.id !== row.current_contract_id) throw new OnboardingError("NO_ACTIVE_CONTRACT", 409);
         if (operatorMode()) Operator.assertReadonlyCatalogChange(operatorPermit.decision, current.catalog, contract.catalog);
-        const fresh = C.activationDecision(C.compareCatalogs(current.catalog, contract.catalog), { reviewed: true });
+        const fresh = C.activationDecision(compare(row, current.catalog, contract.catalog), { reviewed: true });
         if (!fresh.allowed) throw new OnboardingError(fresh.reason === "IDENTICAL" ? "NO_CONTRACT_CHANGE" : fresh.reason, 409);
         await client.query(`UPDATE ${T}hq_product_admin_contracts SET status = 'SUPERSEDED' WHERE product_admin_id = $1 AND status = 'ACTIVE'`, [id]);
         await client.query(`UPDATE ${T}hq_product_admin_contracts SET status = 'ACTIVE', activated_at = $2 WHERE id = $1`, [contractId, new Date(now())]);

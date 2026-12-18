@@ -27,7 +27,8 @@ function nodeScript(script) {
 test("manual migration manifest protects order and checksums", () => {
   const result = verifyMigrationManifest();
   assert.equal(result.failures.length, 0);
-  assert.equal(result.count, 41);
+  assert.equal(result.count, 42);
+  assert.equal(result.manifest.migrations[41].file, "20261218_direct_karryam_verification.sql");
   assert.equal(
     result.manifest.migrations.some(
       (entry) => entry.file === "20261206_karryam_referral_campaigns.sql" && entry.order === 41,

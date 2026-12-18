@@ -99,7 +99,7 @@ test("manifest is signed, verifies for product 'karryam' and advertises honest s
   for (const a of ["SCHEDULE_CAMPAIGN", "ACTIVATE_CAMPAIGN", "END_CAMPAIGN", "INCREASE_CAMPAIGN_BUDGET"]) assert.ok(referral.includes(a), a);
   for (const a of ["CREATE_CAMPAIGN_DRAFT", "UPDATE_CAMPAIGN_DRAFT", "PUBLISH_CAMPAIGN_TERMS", "PAUSE_CAMPAIGN", "RESUME_CAMPAIGN", "CANCEL_CAMPAIGN"]) assert.equal(referral.includes(a), false, a);
   const verification = perAction.find((c) => c.id === "karryam.verification.command.submit").approval_actions;
-  assert.ok(verification.includes("APPROVE") && verification.includes("SUSPEND"));
+  assert.deepEqual(verification, []);
   assert.equal(verification.includes("REJECT") || verification.includes("REQUEST_MORE_INFO"), false);
   assert.ok(verified.manifest.capabilities.length <= 256);
   assert.deepEqual(contracts.catalogErrors(verified.manifest), []);

@@ -90,6 +90,12 @@ function approvalRequiredFor(result, command) {
   return result.hq_approval_required === true;
 }
 
+const { inboxOnly } = require("../../shared/auth/product-sections");
+
+function requireRequestWorkflow(product, capability) {
+  if (inboxOnly(product, capability)) throw fail(409, "VERIFICATION_INBOX_REQUIRED", "Review the current case in the verification inbox");
+}
+
 function createActionRequestService({ store, pic, governance, access, now = Date.now }) {
   function governed(productId) {
     const g = PRODUCT_ID.test(String(productId)) ? governance(productId) : null;
@@ -154,6 +160,7 @@ function createActionRequestService({ store, pic, governance, access, now = Date
       if (!g.sections.includes(section)) throw fail(400, "SECTION_UNKNOWN", "Unknown product section");
       if (!(await holdsEdit(actor, g, section))) throw fail(403, "SECTION_EDIT_REQUIRED", "You need EDIT on this section to request an action");
       checkCommand(body.command, body.capability_id);
+      requireRequestWorkflow(body.product_id, body.command.capability_id);
       const reason = cleanText(body.reason, { min: 3, field: "reason" });
       // The approval rule comes from the product's ACTIVE contract (PIC).
       const requirement = await pic.commandRequirement(req, body.product_id, body.command.capability_id);
@@ -182,7 +189,7 @@ function createActionRequestService({ store, pic, governance, access, now = Date
       const grants = await access.effectiveGrants(actor, g.module);
       const visible = g.sections.filter((s) => access.grantsAllow(grants, g.module, s, "VIEW"));
       const rows = await store.list({ productId, status, sections: visible, requesterId: String(actor.id), limit: 100 });
-      return rows.map((row) => view(row, now()));
+      return rows.filter((row) => !(inboxOnly(row.productId, row.capabilityId) && ["PENDING", "APPROVED"].includes(row.status))).map((row) => view(row, now()));
     },
 
     async get({ actor, id, req }) {
@@ -202,6 +209,7 @@ function createActionRequestService({ store, pic, governance, access, now = Date
       if (!["APPROVE", "REJECT"].includes(decision)) throw fail(400, "VALIDATION_FAILED", "decision must be APPROVE or REJECT");
       const row = await load(id);
       const g = governed(row.productId);
+      requireRequestWorkflow(row.productId, row.capabilityId);
       if (row.requesterId === String(actor.id)) throw fail(403, "APPROVER_MUST_BE_INDEPENDENT", "You cannot decide your own request");
       if (!(await mayApprove(actor, g, row.section))) throw fail(403, "APPROVER_NOT_ELIGIBLE", "Only a leader of an owning department, or a Super or Executive account, with EDIT on this section can decide");
       if (row.status !== "PENDING") throw fail(409, "REQUEST_NOT_PENDING", "This request has already been decided");
@@ -233,6 +241,7 @@ function createActionRequestService({ store, pic, governance, access, now = Date
     async execute({ actor, req, id }) {
       const row = await load(id);
       const g = governed(row.productId);
+      requireRequestWorkflow(row.productId, row.capabilityId);
       if (row.requesterId !== String(actor.id)) throw fail(403, "REQUESTER_ONLY", "Only the requester can execute this request");
       if (row.status !== "APPROVED") throw fail(409, row.status === "PENDING" ? "APPROVAL_REQUIRED" : "APPROVAL_ALREADY_USED", "This request is not approved for execution");
       const at = now();

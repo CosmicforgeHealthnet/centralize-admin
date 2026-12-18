@@ -195,6 +195,10 @@ function fixture({ requirement = { hq_approval_required: false, risk: "R2" }, un
         if (unified !== "ok") return { status: unified === "missing" ? 404 : 403, json: { error: { code: unified === "missing" ? "NOT_FOUND" : "FORBIDDEN", reason: unified === "missing" ? "UNKNOWN_COLLECTION" : "SCOPE_DENIED" } } };
         return { status: 200, json: { result: { data: { items: collections.unified }, scope: SCOPE, continuation: null } } };
       }
+      if (collection === KARRYAM.providerDocuments) return { status: 200, json: { result: { data: { items: [
+        { reference: "doc-1", references: [{ kind: "case", reference: "case-1" }, { kind: "media_object", reference: "media-1" }] },
+        { reference: "doc-2", references: [{ kind: "case", reference: "case-2" }] },
+      ] }, scope: SCOPE } } };
       if (collection === KARRYAM.outcomes) return { status: 200, json: { result: { data: { items: collections.outcomes } } } };
       const kind = Object.keys(KARRYAM.families).find((k) => KARRYAM.families[k] === collection);
       if (families[kind] === "fail") return { status: 503, json: { error: { reason: "BRIDGE_UNAVAILABLE" } } };
@@ -275,7 +279,7 @@ test("list/get: one queue with filters; only staff with the verification section
   const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
   await assert.rejects(() => f.service.get({ actor: outsider, id }), (e) => e.statusCode === 404);
   const got = await f.service.get({ actor: viewer, id });
-  assert.equal(got.case.decidable, true);
+  assert.equal(got.case.decidable, false);
   assert.equal(got.case.scope.zone, SCOPE.zone);
 });
 
@@ -284,6 +288,9 @@ test("decide REJECT directly: EDIT required and a later case version alone never
   await synced(f, [item({ reference: "case-1", version: 3 })]);
   const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
   const body = { action: "REJECT", reason_code: "DOCUMENT_EXPIRED", note: "Licence expired in 2025" };
+  const detail = await f.service.get({ actor: lead, req: req(lead), id });
+  assert.deepEqual(detail.case.document_refs, [{ kind: "DOCUMENT", reference: "media-1" }]);
+  await assert.rejects(f.service.decide({ actor: lead, req: req(lead), id, body: { ...body, expected_version: 2 } }), e => e.code === "CASE_VERSION_ADVANCED");
   await assert.rejects(() => f.service.decide({ actor: viewer, req: req(viewer), id, body }), (e) => e.code === "SECTION_EDIT_REQUIRED");
   await assert.rejects(() => f.service.decide({ actor: lead, req: req(lead), id, body: { ...body, note: "" } }), (e) => e.code === "VALIDATION_FAILED");
   const r = await f.service.decide({ actor: lead, req: req(lead), id, body });
@@ -329,65 +336,58 @@ test("decide: a product refusal is recorded as FAILED and frees the case", async
   const f = fixture({ submit: () => ({ status: 409, json: { error: { code: "CONFLICT", reason: "SOURCE_VERSION_CONFLICT" } } }) });
   await synced(f, [item({ reference: "case-2" })]);
   const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
-  const r = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "REQUEST_MORE_INFO", reason_code: "PHOTO_UNCLEAR", note: "Selfie is blurred", params: { remediation: "PROVIDE_ADDITIONAL_DOCUMENT" } } });
+  const r = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "REQUEST_MORE_INFO", reason_code: "INSUFFICIENT_EVIDENCE", note: "Selfie is blurred", params: { remediation: "PROVIDE_ADDITIONAL_DOCUMENT" } } });
   assert.deepEqual([r.decision.status, r.decision.failure_reason, r.decision.product_http_status], ["FAILED", "SOURCE_VERSION_CONFLICT", 409]);
   assert.equal(f.audits.at(-1).action, "VERIFICATION_CASE_DECISION_FAILED");
-  const again = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "REJECT", reason_code: "PHOTO_UNCLEAR", note: "Second attempt" } });
+  const again = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "REJECT", reason_code: "INSUFFICIENT_EVIDENCE", note: "Second attempt" } });
   assert.equal(again.decision.status, "FAILED");
 });
 
-test("decide APPROVE needs a second reviewer: request -> independent leader approves -> requester executes with the approval claim", async () => {
-  const f = fixture();
-  await synced(f, [item({ reference: "case-3", version: 5 })]);
-  const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
-  const r = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "APPROVE", reason_code: "CHECKS_PASSED", note: "All documents valid" } });
-  assert.equal(r.decision.mode, "APPROVAL");
-  assert.equal(r.decision.status, "AWAITING_APPROVAL");
-  assert.equal(f.submissions.length, 0, "nothing sent before approval");
-  const request = f.requestStore.rows.get(r.action_request.id);
-  assert.equal(request.section, "verification");
-  assert.equal(request.commandDigest, r.decision.command_digest, "the approver approves exactly the drafted command");
-
-  await assert.rejects(() => f.service.execute({ actor: lead, req: req(lead), id: r.decision.id }), (e) => e.code === "APPROVAL_REQUIRED");
-  assert.equal((await f.store.findDecision(r.decision.id)).status, "AWAITING_APPROVAL", "a refused execute changes nothing");
-  await assert.rejects(() => f.actionRequests.decide({ actor: lead, req: req(lead), id: request.id, decision: "APPROVE" }), (e) => e.code === "APPROVER_MUST_BE_INDEPENDENT");
-  await assert.rejects(() => f.actionRequests.decide({ actor: viewer, req: req(viewer), id: request.id, decision: "APPROVE" }), (e) => e.code === "APPROVER_NOT_ELIGIBLE");
-  await f.actionRequests.decide({ actor: lead2, req: req(lead2), id: request.id, decision: "APPROVE" });
-  await assert.rejects(() => f.service.execute({ actor: lead2, req: req(lead2), id: r.decision.id }), (e) => e.code === "REQUESTER_ONLY");
-
-  const done = await f.service.execute({ actor: lead, req: req(lead), id: r.decision.id });
-  assert.equal(done.decision.status, "SUBMITTED");
-  const sent = f.submissions.at(-1);
-  assert.equal(sent.claims.approval.approver, "ver-lead-2");
-  assert.equal(sent.claims.approval.requester, "ver-lead");
-  assert.equal(sent.claims.approval.command_digest, r.decision.command_digest);
-  assert.equal(sent.claims.approval.section, "verification");
-  await assert.rejects(() => f.service.execute({ actor: lead, req: req(lead), id: r.decision.id }), (e) => e.code === "DECISION_NOT_EXECUTABLE");
+test("an explicitly granted officer directly decides every supported subject without a leader or approval", async () => {
+  const officer = staff("officer");
+  grants.push({ adminUserId: officer.id, module: "karryam", section: "verification", mode: "EDIT" });
+  try {
+    for (const subjectType of S.SUBJECT_TYPES) {
+      const kind = subjectType === "COMPANY" ? "organization-submissions" : ["VENDOR", "VENDOR_BRANCH", "BRAND"].includes(subjectType) ? "vendor-cases" : "provider-cases";
+      for (const action of ["APPROVE", "SUSPEND", "REJECT", "REQUEST_MORE_INFO", ...(kind === "vendor-cases" ? ["REOPEN_CASE"] : [])]) {
+        const f = fixture({ requirement: { hq_approval_required: false, approval_mode: "PER_ACTION", approval_actions: [] } });
+        const status = action === "SUSPEND" ? "VERIFIED" : action === "REOPEN_CASE" ? "REJECTED" : "PENDING_REVIEW";
+        await synced(f, [item({ kind, subjectType, status })]);
+        const id = (await f.service.list({ actor: officer, query: {} })).items[0].id;
+        const params = action === "REOPEN_CASE" ? { appeal_ref: "appeal-1" } : action === "APPROVE" && kind === "vendor-cases" ? { expires_on: "2028-01-01" } : {};
+        const body = { action, reason_code: "OTHER_REVIEWED", note: "Evidence checked", params };
+        const r = await f.service.decide({ actor: officer, req: req(officer), id, body });
+        assert.equal(r.decision.mode, "DIRECT");
+        assert.equal(r.decision.requester_id, officer.id);
+        assert.equal(f.audits.at(-1).adminUserId, officer.id);
+        assert.equal(f.requestStore.rows.size, 0);
+        assert.equal(f.submissions.length, 1);
+        const sent = f.submissions[0];
+        assert.equal(sent.claims.approval, undefined);
+        assert.equal(R.validateBody(R.capability("verification.command.submit"), sent.cmd.params.body).valid, true, action);
+      }
+    }
+  } finally { grants.pop(); }
 });
 
-test("decide: the product contract's per-action approval wins for REJECT", async () => {
-  const f = fixture({ requirement: { hq_approval_required: false, approval_mode: "PER_ACTION", approval_actions: ["REJECT"], risk: "R3" } });
-  await synced(f, [item({ reference: "case-4" })]);
-  const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
-  const r = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "REJECT", reason_code: "FRAUD_SUSPECTED", note: "Document mismatch" } });
-  assert.equal(r.decision.mode, "APPROVAL");
+test("own personal and business identifiers are refused, even for leaders", async () => {
+  for (const id of ["rider-1", "org-9"]) {
+    const actor = staff(id, { isTeamLead: true });
+    const f = fixture();
+    await synced(f, [item()]);
+    const row = (await f.service.list({ actor, query: {} })).items[0];
+    await assert.rejects(f.service.decide({ actor, req: req(actor), id: row.id, body: {} }), e => e.code === "SELF_VERIFICATION");
+    assert.equal(f.submissions.length, 0);
+  }
+});
+
+test("stale policy cannot open an approval or silently bypass an active contract", async () => {
+  const f = fixture({ requirement: { hq_approval_required: true, approval_mode: "PER_ACTION", approval_actions: ["APPROVE"] } });
+  await synced(f, [item()]);
+  const id = (await f.service.list({ actor: lead, query: {} })).items[0].id;
+  await assert.rejects(f.service.decide({ actor: lead, req: req(lead), id, body: { action: "APPROVE", reason_code: "CHECKS_PASSED", note: "Documents valid" } }), e => e.code === "VERIFICATION_CONTRACT_OUTDATED");
+  assert.equal(f.requestStore.rows.size, 0);
   assert.equal(f.submissions.length, 0);
-});
-
-test("an approval decision is superseded when the case moves on, and closed when the request is rejected", async () => {
-  const f = fixture();
-  await synced(f, [item({ reference: "case-5", version: 2 })]);
-  const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
-  const r = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "SUSPEND", reason_code: "POLICY_BREACH", note: "Reported misconduct" } });
-  f.collections.unified.length = 0;
-  await synced(f, [item({ reference: "case-5", version: 3 })]);
-  assert.equal((await f.store.findDecision(r.decision.id)).status, "SUPERSEDED");
-  assert.equal(f.requestStore.rows.get(r.action_request.id).status, "CANCELLED");
-
-  const r2 = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "SUSPEND", reason_code: "POLICY_BREACH", note: "Reported misconduct" } });
-  await f.actionRequests.decide({ actor: lead2, req: req(lead2), id: r2.action_request.id, decision: "REJECT" });
-  const got = await f.service.get({ actor: viewer, id });
-  assert.equal(got.decisions.find((d) => d.id === r2.decision.id).status, "CANCELLED");
 });
 
 test("readback: product operation status and a fresh case observation; FAILED from the product is recorded", async () => {
@@ -398,7 +398,7 @@ test("readback: product operation status and a fresh case observation; FAILED fr
     detailItem: () => item({ reference: "case-6", unified: false, version, status: "APPROVED" }) });
   await synced(f, [item({ reference: "case-6", version: 3 })]);
   const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
-  const r = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "REQUEST_MORE_INFO", reason_code: "PHOTO_UNCLEAR", note: "Need a clearer photo" } });
+  const r = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "REQUEST_MORE_INFO", reason_code: "INSUFFICIENT_EVIDENCE", note: "Need a clearer photo" } });
   const rb1 = await f.service.readback({ actor: viewer, req: req(viewer), id: r.decision.id });
   assert.equal(rb1.operation.status, "SUCCEEDED");
   assert.equal(rb1.decision.status, "SUBMITTED", "product success is not a case outcome");

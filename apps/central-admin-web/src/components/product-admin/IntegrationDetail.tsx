@@ -25,7 +25,7 @@ import {
   when,
   type ConfirmField,
 } from "./admin-ui";
-import { AVAILABLE, REASON_FIELD, TRANSITIONS, evidenceField, independenceBlock, type PlatformPermission } from "./lifecycle";
+import { AVAILABLE, REASON_FIELD, TRANSITIONS, directStaff, evidenceField, independenceBlock, type PlatformPermission } from "./lifecycle";
 import SubscriptionCreateDialog from "./SubscriptionCreateDialog";
 
 /** One confirmable server action. */
@@ -161,7 +161,7 @@ function DetailBody({
       key: t,
       title: `Confirm ${t}`,
       action: `POST ${base}/${t} · ${reg.lifecycle_status} → ${s.to} · expected revision ${reg.revision}`,
-      requirements: s.requirements,
+      requirements: directStaff(reg) ? s.requirements.filter((r) => !r.startsWith("Two-person rule:")) : s.requirements,
       fields: s.fields,
       confirmLabel: `Run ${t}`,
       danger: s.danger,
@@ -341,13 +341,13 @@ const DATASET_DECIDABLE = ["CONTRACT_VALIDATED", "POLICY_REVIEWED", "CERTIFIED_S
 function DatasetsCard({ detail, me, base, blockFor, open }: { detail: Detail; me: string | null; base: string; blockFor: (p: PlatformPermission, rule?: string | null) => string | null; open: (s: ActionSpec) => void }) {
   const reg = detail.registration;
   const stateRule = DATASET_DECIDABLE.includes(reg.lifecycle_status) ? null : `Datasets are decided from CONTRACT_VALIDATED onward (now ${reg.lifecycle_status}).`;
-  const selfRule = me && reg.requested_by === me ? "Two-person rule: you requested this registration, so someone else must decide datasets." : null;
+  const selfRule = !directStaff(reg) && me && reg.requested_by === me ? "Two-person rule: you requested this registration, so someone else must decide datasets." : null;
   const decide = (ds: IntegrationDataset, decision: "APPROVE" | "REJECT"): ActionSpec => ({
     key: `dataset-${ds.id}-${decision}`,
     title: `Confirm dataset ${decision === "APPROVE" ? "approval" : "rejection"}`,
     action: `POST ${base}/datasets/${ds.dataset_id}/approve · version ${ds.version} · decision ${decision}`,
     description: ds.privacy_class === "RESTRICTED_PII" && decision === "APPROVE" ? "This dataset is RESTRICTED_PII. PIC never synchronizes restricted data to HQ and will record the approval as rejected." : undefined,
-    requirements: ["Permission integration.review.", "Two-person rule: someone other than the requester.", "Approval needs the contract in force to declare this exact version, certified as ready by the product, and no unresolved drift."],
+    requirements: ["Permission integration.review.", ...(directStaff(reg) ? [] : ["Two-person rule: someone other than the requester."]), "Approval needs the contract in force to declare this exact version, certified as ready by the product, and no unresolved drift."],
     fields: [],
     confirmLabel: decision === "APPROVE" ? "Approve dataset" : "Reject dataset",
     danger: decision === "REJECT",
@@ -476,7 +476,7 @@ function OperationsCard({ detail, me, base, blockFor, open }: { detail: Detail; 
   const enableRule =
     reg.lifecycle_status !== "ENABLED"
       ? `Operations can be enabled only for an ENABLED product (now ${reg.lifecycle_status}).`
-      : me && (reg.requested_by === me || reg.activated_by === me)
+      : !directStaff(reg) && me && (reg.requested_by === me || reg.activated_by === me)
         ? "Two-person rule: you requested or activated this product, so someone else must enable operations."
         : reg.drift_status !== "NONE"
           ? `Unresolved contract drift (${reg.drift_status}) blocks enabling.`
@@ -489,7 +489,7 @@ function OperationsCard({ detail, me, base, blockFor, open }: { detail: Detail; 
       ? "Allows governed commands to be forwarded to this Product Admin. It never makes a capability executable by itself: the Product Admin and its source still decide every command."
       : "Immediately stops forwarding governed commands for this product.",
     requirements: enabled
-      ? ["Permission integration.approve and an evidence reference.", "Two-person rule: someone other than the requester and the activator.", "ENABLED product, current revision, no unresolved drift."]
+      ? ["Permission integration.approve and an evidence reference.", ...(directStaff(reg) ? [] : ["Two-person rule: someone other than the requester and the activator."]), "ENABLED product, current revision, no unresolved drift."]
       : ["Permission integration.suspend and a reason code."],
     fields: enabled ? [evidenceField(true)] : [REASON_FIELD],
     confirmLabel: enabled ? "Enable operations" : "Disable operations",
@@ -532,13 +532,13 @@ function ContractsCard({ detail, me, base, blockFor, open }: { detail: Detail; m
     success: (r) => {
       const p = r as svc.ContractProposalResult;
       const activation = p?.activation && typeof p.activation === "object" ? ` Activation: ${p.activation.allowed ? "allowed after review" : `blocked (${String(p.activation.reason ?? "see server")})`}.` : "";
-      return `Contract revision ${p?.revision ?? "?"} proposed (${p?.decision ?? "?"}, ${p?.changes?.length ?? 0} changes).${activation} It needs certification by someone else, then activation.`;
+      return `Contract revision ${p?.revision ?? "?"} proposed (${p?.decision ?? "?"}, ${p?.changes?.length ?? 0} changes).${activation} It needs certification with evidence, then activation.`;
     },
   };
   return (
     <Card
       title="Contracts"
-      description="Validated → certified (second person, evidence) → active (third check: not the certifier)."
+      description="Validated → certified with evidence → active."
       actions={<ActionButton label="Propose new revision" onClick={() => open(propose)} disabledReason={blockFor("integration.verify", enabled ? null : "Revisions are proposed only for ENABLED products.")} />}
     >
       {detail.contracts.length === 0 ? (
@@ -555,18 +555,18 @@ function ContractsCard({ detail, me, base, blockFor, open }: { detail: Detail; m
                   key: `certify-${c.id}`,
                   title: `Confirm certify of contract revision ${c.revision}`,
                   action: `POST ${base}/contracts/${c.id}/certify`,
-                  requirements: ["Permission integration.certify and an evidence reference.", "Two-person rule: someone other than whoever validated this contract."],
+                  requirements: ["Permission integration.certify and an evidence reference.", ...(directStaff(reg) ? [] : ["Two-person rule: someone other than whoever validated this contract."])],
                   fields: [evidenceField(true)],
                   confirmLabel: "Certify contract",
                   permission: "integration.certify",
                   run: (values) => svc.certifyContract(reg.id, c.id, { evidence_ref: values.evidence_ref }),
-                  success: () => `Contract revision ${c.revision} certified. Someone other than you must activate it.`,
+                  success: () => `Contract revision ${c.revision} certified.`,
                 };
                 const activate: ActionSpec = {
                   key: `activate-${c.id}`,
                   title: `Confirm activate of contract revision ${c.revision}`,
                   action: `POST ${base}/contracts/${c.id}/activate · expected revision ${reg.revision}`,
-                  requirements: ["Permission integration.approve.", "Two-person rule: someone other than the certifier.", "Re-compared with the contract active now; anything no longer purely additive is refused."],
+                  requirements: ["Permission integration.approve.", ...(directStaff(reg) ? [] : ["Two-person rule: someone other than the certifier."]), "Re-compared with the contract active now; anything no longer purely additive is refused."],
                   fields: [],
                   confirmLabel: "Activate contract",
                   permission: "integration.approve",
@@ -583,10 +583,10 @@ function ContractsCard({ detail, me, base, blockFor, open }: { detail: Detail; m
                     <td className={td}>{when(c.activated_at)}</td>
                     <td className={td}>
                       {c.status === "VALIDATED" && enabled && (
-                        <ActionButton label="Certify" ariaLabel={`Certify contract revision ${c.revision}`} variant="primary" disabledReason={blockFor("integration.certify", me && c.validated_by === me ? "Two-person rule: you validated this contract." : null)} onClick={() => open(certify)} />
+                        <ActionButton label="Certify" ariaLabel={`Certify contract revision ${c.revision}`} variant="primary" disabledReason={blockFor("integration.certify", !directStaff(reg) && me && c.validated_by === me ? "Two-person rule: you validated this contract." : null)} onClick={() => open(certify)} />
                       )}
                       {c.status === "CERTIFIED" && enabled && (
-                        <ActionButton label="Activate" ariaLabel={`Activate contract revision ${c.revision}`} variant="primary" disabledReason={blockFor("integration.approve", me && c.certified_by === me ? "Two-person rule: you certified this contract." : null)} onClick={() => open(activate)} />
+                        <ActionButton label="Activate" ariaLabel={`Activate contract revision ${c.revision}`} variant="primary" disabledReason={blockFor("integration.approve", !directStaff(reg) && me && c.certified_by === me ? "Two-person rule: you certified this contract." : null)} onClick={() => open(activate)} />
                       )}
                       {!(enabled && (c.status === "VALIDATED" || c.status === "CERTIFIED")) && (
                         <span className="text-[11px] text-muted-foreground">{!enabled && (c.status === "VALIDATED" || c.status === "CERTIFIED") ? "Handled by the onboarding steps" : "—"}</span>

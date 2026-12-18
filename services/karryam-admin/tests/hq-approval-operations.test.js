@@ -235,13 +235,11 @@ test("owner-command submits need an HQ approval exactly for RequiresApproval act
   assert.equal(sent.claims.hq_approval.approver_ref, "staff-99");
   assert.equal(handled.at(-1).approval_id, sent.claims.hq_approval.approval_id);
 
-  // Verification: REJECT and REQUEST_MORE_INFO need no second approver; APPROVE and SUSPEND do.
-  for (const action of ["REJECT", "REQUEST_MORE_INFO"]) {
-    const out = await h.submit(ownerCommand("verification", action, { subjectKind: "provider-cases", subjectId: "case-1", params: { reason: "DOCUMENT_MISMATCH" } }), reviewer);
+  for (const action of ["REJECT", "REQUEST_MORE_INFO", "APPROVE", "SUSPEND"]) {
+    const params = action === "APPROVE" ? {} : { reason: "DOCUMENT_MISMATCH" };
+    const out = await h.submit(ownerCommand("verification", action, { subjectKind: "provider-cases", subjectId: "case-1", params }), reviewer);
     assert.ok(carried(out), action + " " + JSON.stringify(out));
-  }
-  for (const action of ["APPROVE", "SUSPEND"]) {
-    assert.equal((await h.submit(ownerCommand("verification", action, { subjectKind: "provider-cases", subjectId: "case-1" }), reviewer)).error.reason, "HQ_APPROVAL_REQUIRED", action);
+    assert.equal(h.dispatched("verification.command.submit").at(-1).claims.hq_approval, undefined);
   }
   // An approval presented for an action that needs none is still verified and forwarded.
   const reject = ownerCommand("verification", "REJECT", { subjectKind: "vendor-cases", subjectId: "case-2", params: { reason: "FRAUD_SIGNAL" } });

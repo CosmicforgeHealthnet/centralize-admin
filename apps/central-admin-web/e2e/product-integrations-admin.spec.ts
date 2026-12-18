@@ -228,6 +228,19 @@ test.describe("product integration admin", () => {
     await expect(page.getByRole("table", { name: "Product integration registry" })).toHaveCount(0);
   });
 
+  test("Karryam staging requester and activator can enable operations with evidence", async ({ page, api }) => {
+    await signIn(page, SUPER_USER);
+    defaultMocks(api, SUPER_USER);
+    adminMocks(api, registration({ product_id: "karryam", display_name: "Karryam", lifecycle_status: "ENABLED",
+      requested_by: SUPER_USER.id, activated_by: SUPER_USER.id }), { mfaFresh: true });
+    await openSection(page);
+    await page.getByRole("button", { name: "Open Karryam" }).click();
+    await page.getByRole("button", { name: "Enable operations" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(/Two-person rule/)).toHaveCount(0);
+    await expect(dialog.getByText(/integration.approve/)).toBeVisible();
+  });
+
   test("the requester cannot run their own review step or decide datasets", async ({ page, api }) => {
     await signIn(page, SUPER_USER);
     defaultMocks(api, SUPER_USER);

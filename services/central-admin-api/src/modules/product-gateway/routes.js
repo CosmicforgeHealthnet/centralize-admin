@@ -20,7 +20,7 @@ const ApiError = require("../../shared/utils/ApiError");
 const { loadGatewayConfig, createKeyReader } = require("./config");
 const { signHqDelegation, requestBinding } = require("./delegation");
 const { callPic } = require("./pic-client");
-const { sectionsForUser, governance } = require("../../shared/auth/product-sections");
+const { sectionsForUser, governance, inboxOnly } = require("../../shared/auth/product-sections");
 
 const PIC_BASE = "/internal/pic/v1";
 const PRODUCT = "[a-z][a-z0-9-]{1,31}";
@@ -242,6 +242,9 @@ function createProductGateway(deps = {}) {
       const governed = productId !== null && governance(productId) !== null;
       const extra = governed ? () => governanceFor(req, productId) : {};
       if (governed && req.method === "POST" && /\/operations$/.test(relative) && config.enabled && config.configured && transport) {
+        if (inboxOnly(productId, req.body?.capability_id)) {
+          throw fail(409, "VERIFICATION_INBOX_REQUIRED", "Confirm the decision in the verification inbox");
+        }
         const claims = await governanceFor(req, productId);
         // Governed product: direct submission needs EDIT on at least one of
         // its sections. Commands that need an HQ approval are refused by PIC

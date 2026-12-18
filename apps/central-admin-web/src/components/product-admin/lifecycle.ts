@@ -136,11 +136,15 @@ export function candidateContract(detail: IntegrationDetail): IntegrationContrac
   return (last && detail.contracts.find((c) => c.id === last.contract_id)) || null;
 }
 
+export function directStaff(reg: IntegrationDetail["registration"]) {
+  return reg.environment === "staging" && reg.product_id === "karryam";
+}
+
 const SELF_REQUESTER = "Two-person rule: you requested this registration, so someone else must do this.";
 
 /** Why the signed-in staff member cannot run a transition under the two-person rule, or null. */
 export function independenceBlock(transition: LifecycleTransition, detail: IntegrationDetail, me: string | null): string | null {
-  if (!me) return null;
+  if (!me || directStaff(detail.registration)) return null;
   const reg = detail.registration;
   const candidate = candidateContract(detail);
   if (transition === "review-policy" && reg.requested_by === me) return SELF_REQUESTER;

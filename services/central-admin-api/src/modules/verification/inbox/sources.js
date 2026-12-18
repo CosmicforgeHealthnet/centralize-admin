@@ -18,11 +18,8 @@ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
 
 // Subject types every product maps its subjects onto (plan C6).
 const SUBJECT_TYPES = Object.freeze(["COMPANY", "VENDOR", "VENDOR_BRANCH", "BRAND", "DISPATCH_RIDER", "TAXI_DRIVER", "TRUCK_PROVIDER", "VEHICLE", "OTHER"]);
-const ACTIONS = Object.freeze(["APPROVE", "REJECT", "REQUEST_MORE_INFO", "SUSPEND"]);
-// HQ policy (owner decision): APPROVE and SUSPEND always need a second
-// reviewer. A product contract may require one for every action as well;
-// the stricter rule always wins (see inbox.service.js).
-const HQ_SECOND_REVIEWER_ACTIONS = Object.freeze(["APPROVE", "SUSPEND"]);
+const ACTIONS = Object.freeze(["APPROVE", "REJECT", "REQUEST_MORE_INFO", "SUSPEND", "REOPEN_CASE"]);
+const HQ_SECOND_REVIEWER_ACTIONS = Object.freeze([]);
 
 const PRODUCT_SOURCES = Object.freeze({
   karryam: Object.freeze({
@@ -40,6 +37,7 @@ const PRODUCT_SOURCES = Object.freeze({
       "vendor-cases": "verification.resources.vendor-cases.detail",
       "organization-submissions": "verification.resources.organization-submissions.detail",
     }),
+    providerDocuments: "verification.resources.provider-case-documents.list",
     outcomes: "verification.resources.verification-outcomes.list",
     commandCapability: "karryam.verification.command.submit",
     commandContract: "verification.admin-command.v1",
@@ -52,7 +50,7 @@ const PRODUCT_SOURCES = Object.freeze({
       "provider-cases": Object.freeze({ sourceService: "verification-compliance-service", subjectType: "OTHER" }),
     }),
     // Owner-side parameters an action needs (the owner refuses without them).
-    actionParams: Object.freeze({ "vendor-cases": Object.freeze({ APPROVE: Object.freeze(["expires_on"]) }) }),
+    actionParams: Object.freeze({ "vendor-cases": Object.freeze({ APPROVE: Object.freeze(["expires_on"]), REOPEN_CASE: Object.freeze(["appeal_ref"]) }) }),
     zoneTenantRequired: true,
   }),
 });
@@ -152,5 +150,5 @@ function normalizeOutcome(productId, item) {
 
 module.exports = {
   PRODUCT_SOURCES, SUBJECT_TYPES, ACTIONS, HQ_SECOND_REVIEWER_ACTIONS, CODE, OPAQUE, PATH_PARAM,
-  sourceFor, sourcedProducts, normalizeItem, normalizeOutcome, normalizeSubjectType, documentRefs,
+  sourceFor, sourcedProducts, normalizeItem, normalizeOutcome, normalizeSubjectType, documentRefs, reference, dimension,
 };

@@ -353,7 +353,7 @@ function createProducts({ pool, endpoints, environment, trustStore = false, now 
     // HQ authorizes the staff grant, recent MFA and the requested scope,
     // validates the typed command against the protocol schema, checks that
     // the capability is an AVAILABLE command of the ACTIVE contract and that
-    // operations were enabled for this product by an independent approver,
+    // operations were enabled for this product by authorized staff,
     // then forwards the exact command bytes with a 30 s delegation bound to
     // POST /operations and those bytes. The Product Admin re-checks
     // everything (capability, risk, approvals, source policy); HQ never talks

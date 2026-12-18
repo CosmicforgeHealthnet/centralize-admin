@@ -1,13 +1,12 @@
 // HQ verification inbox (/api/verification/inbox): one queue of product
 // verification cases (Karryam riders, drivers, truck providers, vendors,
 // fleet companies) mirrored from product reads, and the HQ decisions taken
-// on them. APPROVE and SUSPEND need a second reviewer through
-// /api/product-action-requests; the requester then executes once.
+// on them. Product receipts confirm each submitted decision.
 
 import api from "@/lib/api";
 import { toProductApiError } from "@/lib/products.service";
 
-export type InboxAction = "APPROVE" | "REJECT" | "REQUEST_MORE_INFO" | "SUSPEND";
+export type InboxAction = "APPROVE" | "REJECT" | "REQUEST_MORE_INFO" | "SUSPEND" | "REOPEN_CASE";
 
 export interface InboxScope {
   market: string | null;
@@ -28,6 +27,7 @@ export interface InboxCase {
   status: string;
   source_version: number | null;
   reason_code: string | null;
+  documents_incomplete?: boolean;
   document_refs: { kind: string; reference?: string; count?: number }[] | null;
   scope: InboxScope;
   decidable: boolean;
@@ -110,13 +110,9 @@ export const verificationInbox = {
   list: (q: InboxListQuery) => call<{ items: InboxCase[]; next_cursor: string | null }>(() => api.get(`${BASE}/cases`, { params: { ...q, limit: 50 } })),
   get: (id: string) => call<{ case: InboxCase; decisions: InboxDecision[] }>(() => api.get(`${BASE}/cases/${id}`)),
   sync: (productId: string, scope?: Partial<InboxScope>) => call<InboxSyncSummary>(() => api.post(`${BASE}/sync`, { product_id: productId, ...(scope ? { scope } : {}), window_days: 90 })),
-  decide: (id: string, body: { action: InboxAction; reason_code: string; note: string; params?: Record<string, string> }) =>
+  decide: (id: string, body: { expected_version: number | null; action: InboxAction; reason_code: string; note: string; params?: Record<string, string> }) =>
     call<{ decision: InboxDecision; action_request: ActionRequest | null }>(() => api.post(`${BASE}/cases/${id}/decisions`, body)),
-  execute: (decisionId: string) => call<{ decision: InboxDecision }>(() => api.post(`${BASE}/decisions/${decisionId}/execute`)),
   readback: (decisionId: string) => call<{ decision: InboxDecision }>(() => api.post(`${BASE}/decisions/${decisionId}/readback`)),
-  request: (id: string) => call<ActionRequest>(() => api.get(`/api/product-action-requests/${id}`)),
-  approveRequest: (id: string, note: string) => call<ActionRequest>(() => api.post(`/api/product-action-requests/${id}/approve`, { note })),
-  rejectRequest: (id: string, note: string) => call<ActionRequest>(() => api.post(`/api/product-action-requests/${id}/reject`, { note })),
 };
 
 export const SUBJECT_LABEL: Record<string, string> = {
@@ -136,21 +132,30 @@ export const ACTION_LABEL: Record<InboxAction, string> = {
   REJECT: "Reject",
   REQUEST_MORE_INFO: "Ask for more information",
   SUSPEND: "Suspend",
+  REOPEN_CASE: "Reopen with appeal",
 };
 
-/** Reason codes offered per action (the owner accepts any upper-case code). */
+// Closed enum in the Verification owner dictionary.
+const reviewReasons = ["DOCUMENT_MISMATCH", "DOCUMENT_EXPIRED", "DOCUMENT_REVOKED", "IDENTITY_MISMATCH", "ADDRESS_CONFLICT", "INSUFFICIENT_EVIDENCE", "COMPLIANCE_LAPSE", "FRAUD_SIGNAL", "OTHER_REVIEWED"];
 export const ACTION_REASONS: Record<InboxAction, string[]> = {
   APPROVE: ["DOCUMENTS_VERIFIED", "IDENTITY_CONFIRMED", "VEHICLE_CONFIRMED"],
-  REJECT: ["DOCUMENT_INVALID", "DOCUMENT_EXPIRED", "IDENTITY_MISMATCH", "VEHICLE_NOT_ELIGIBLE", "DUPLICATE_ACCOUNT", "POLICY_VIOLATION"],
-  REQUEST_MORE_INFO: ["DOCUMENT_UNREADABLE", "DOCUMENT_MISSING", "PHOTO_UNCLEAR", "DETAILS_MISMATCH"],
-  SUSPEND: ["POLICY_VIOLATION", "SAFETY_CONCERN", "FRAUD_SUSPECTED", "DOCUMENT_EXPIRED"],
+  REJECT: reviewReasons,
+  REQUEST_MORE_INFO: reviewReasons,
+  SUSPEND: reviewReasons,
+  REOPEN_CASE: ["APPEAL_RECEIVED"],
 };
 
 /** Case statuses where a decision can still change the outcome. */
 const OPEN_STATUSES = new Set(["SUBMITTED", "PENDING", "PENDING_REVIEW", "IN_PROGRESS", "IN_REVIEW", "UNDER_REVIEW", "OPEN", "MORE_INFO_REQUIRED", "MORE_INFO_REQUESTED", "REOPENED", "RESUBMITTED"]);
 const ACTIVE_STATUSES = new Set(["APPROVED", "VERIFIED", "ELIGIBLE", "ACTIVE"]);
 
-export function actionsForStatus(status: string): InboxAction[] {
+export function actionsForStatus(status: string, family: string): InboxAction[] {
+  if (family === "vendor-cases" && ["REJECTED", "EXPIRED", "SUSPENDED"].includes(status)) return ["REOPEN_CASE"];
+  if (family === "provider-cases") {
+    if (status === "MORE_INFO_REQUIRED") return ["REJECT"];
+    if (status === "SUSPENDED") return ["APPROVE", "REJECT"];
+  }
+  if (family === "organization-submissions" && status === "SUSPENDED") return ["APPROVE", "REJECT"];
   if (OPEN_STATUSES.has(status)) return ["APPROVE", "REJECT", "REQUEST_MORE_INFO"];
   if (ACTIVE_STATUSES.has(status)) return ["SUSPEND"];
   return [];

@@ -6,8 +6,8 @@
 //   GET  /cases                      one queue: ?product_id&source_service&subject_type&case_kind&status&limit&cursor (VIEW)
 //   GET  /cases/:id                  one case and its HQ decisions            (VIEW)
 //   POST /sync                       mirror one product's cases               (VIEW)
-//   POST /cases/:id/decisions        APPROVE | REJECT | REQUEST_MORE_INFO | SUSPEND (EDIT, recent MFA)
-//   POST /decisions/:id/execute      requester runs an approved decision once (EDIT, recent MFA)
+//   POST /cases/:id/decisions        APPROVE | REJECT | REQUEST_MORE_INFO | SUSPEND | REOPEN_CASE (EDIT, recent MFA)
+//   POST /decisions/:id/execute      retired execution route refuses replay (EDIT, recent MFA)
 //   POST /decisions/:id/readback     product operation readback + case re-read (VIEW)
 //
 // Every route passes a section gate (VIEW or EDIT on the verification
@@ -47,7 +47,7 @@ function createInboxRouter({ service, readiness, authenticate, requireAuthSchema
   });
   router.get("/meta", view, handle((req) => service.meta({ actor: req.adminUser })));
   router.get("/cases", view, handle((req) => service.list({ actor: req.adminUser, query: req.query || {} })));
-  router.get("/cases/:id", view, handle((req) => service.get({ actor: req.adminUser, id: req.params.id })));
+  router.get("/cases/:id", view, handle((req) => service.get({ actor: req.adminUser, req, id: req.params.id })));
   router.post("/sync", view, handle((req) => service.sync({ actor: req.adminUser, req, body: req.body || {} })));
   router.post("/cases/:id/decisions", edit, recentMfa, handle((req) => service.decide({ actor: req.adminUser, req, id: req.params.id, body: req.body || {} })));
   router.post("/decisions/:id/execute", edit, recentMfa, handle((req) => service.execute({ actor: req.adminUser, req, id: req.params.id })));
