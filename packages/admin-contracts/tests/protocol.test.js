@@ -166,7 +166,7 @@ test("endpoint table builds only fixed paths and validates parameters", () => {
   assert.throws(() => C.endpointPath("datasetSnapshots", { datasetId: "../../x" }));
   assert.throws(() => C.endpointPath("datasetSnapshots", { datasetId: "a/b" }));
   assert.throws(() => C.endpointPath("bridge"));
-  assert.equal(Object.keys(C.ENDPOINTS).length, 15);
+  assert.equal(Object.keys(C.ENDPOINTS).length, 16);
   assert.equal(C.matchEndpoint("GET", "/internal/product-admin/v1/operations/abc").id, "operationGet");
   // Protocol 1.1 scoped reads: fixed shapes, validated segments, version-gated.
   assert.equal(C.endpointPath("resourceList", { capabilityId: "acme.orders.read", collectionId: "orders.list" }), "/internal/product-admin/v1/resources/acme.orders.read/orders.list");

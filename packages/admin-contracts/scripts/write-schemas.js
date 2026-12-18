@@ -35,6 +35,7 @@ const operations = {
   auditGet: { summary: "Sanitized audit trail for an operation (requesting staff only)", security: [{ ServiceHmac: [], StaffDelegation: [] }], parameters: [pathParam("operationId")] },
   resourceList: { summary: "(1.1) Bounded, scoped page of one collection of a READ capability; opaque continuation", security: [{ ServiceHmac: [], StaffDelegation: [] }], parameters: [pathParam("capabilityId"), pathParam("collectionId"), ...C.RESOURCE_QUERY.map((k) => query(k, C.READ_QUERY_SCHEMAS[k], k === "purpose"))] },
   resourceGet: { summary: "(1.1) One scoped resource of a READ capability collection", security: [{ ServiceHmac: [], StaffDelegation: [] }], parameters: [pathParam("capabilityId"), pathParam("collectionId"), pathParam("resourceId"), ...C.RESOURCE_QUERY.filter((k) => !["limit", "continuation"].includes(k)).map((k) => query(k, C.READ_QUERY_SCHEMAS[k], k === "purpose"))] },
+  resourceContent: { summary: "(1.1) The file behind one resource (image or PDF); same checks as resourceGet", security: [{ ServiceHmac: [], StaffDelegation: [] }], parameters: [pathParam("capabilityId"), pathParam("collectionId"), pathParam("resourceId"), ...C.RESOURCE_QUERY.filter((k) => !["limit", "continuation"].includes(k)).map((k) => query(k, C.READ_QUERY_SCHEMAS[k], k === "purpose"))], fileTypes: C.CONTENT_TYPES },
   reportGet: { summary: "(1.1) One product report with source, grain, units, scope, coverage and lineage", security: [{ ServiceHmac: [], StaffDelegation: [] }], parameters: [pathParam("reportId"), ...C.REPORT_QUERY.map((k) => query(k, C.READ_QUERY_SCHEMAS[k], k === "purpose"))] },
 };
 
@@ -43,7 +44,7 @@ for (const [id, endpoint] of Object.entries(C.ENDPOINTS)) {
   const op = operations[id];
   paths[C.BASE_PATH + endpoint.path] = {
     ...(paths[C.BASE_PATH + endpoint.path] || {}),
-    [endpoint.method.toLowerCase()]: { operationId: id, summary: op.summary, security: op.security, ...(op.parameters ? { parameters: op.parameters } : {}), ...(op.requestBody ? { requestBody: op.requestBody } : {}), responses: { 200: envelope, ...errors } },
+    [endpoint.method.toLowerCase()]: { operationId: id, summary: op.summary, security: op.security, ...(op.parameters ? { parameters: op.parameters } : {}), ...(op.requestBody ? { requestBody: op.requestBody } : {}), responses: { 200: op.fileTypes ? { description: "The file", content: Object.fromEntries(op.fileTypes.map((t) => [t, { schema: { type: "string", format: "binary" } }])) } : envelope, ...errors } },
   };
 }
 
