@@ -17,6 +17,20 @@ const { BridgeError, fromResponse } = require("../errors");
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const MAX_BINARY_BYTES = 4 * 1024 * 1024;
 const TIMEOUT_MS = 4000;
+// Only classify transport bytes. Never use a signature as document validation
+// or permission to render/publish a private attachment.
+function evidenceType(bytes) {
+  const starts = hex => bytes.subarray(0, hex.length / 2).equals(Buffer.from(hex, "hex"));
+  if (starts("89504e470d0a1a0a0000000d49484452") && bytes.length >= 45 &&
+      bytes.subarray(-12).equals(Buffer.from("0000000049454e44ae426082", "hex"))) return "image/png";
+  if (starts("ffd8ff") && bytes.length > 10 && bytes.readUInt16BE(bytes.length - 2) === 0xffd9) return "image/jpeg";
+  if (starts("52494646") && bytes.length >= 30 && bytes.readUInt32LE(4) === bytes.length - 8 &&
+      /^WEBPVP8[ LX]$/.test(bytes.toString("latin1", 8, 16))) return "image/webp";
+  if (/^%PDF-(?:1[.][0-7]|2[.]0)[\r\n]/.test(bytes.toString("latin1", 0, 10)) &&
+      /%%EOF[ \r\n\t]*$/.test(bytes.subarray(-128).toString("latin1"))) return "application/pdf";
+  return null;
+}
+
 const BINARY_TYPES = /^(?:image\/(?:jpeg|png|webp)|application\/pdf)$/i;
 
 function fingerprintOf(cert) {
@@ -47,13 +61,14 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
   const hostHeader = bridge.port === 443 ? bridge.hostname : bridge.hostname + ":" + bridge.port;
   const count = (name) => { if (metrics) metrics[name] = (metrics[name] || 0) + 1; };
 
-  function send({ method, uri, body, staff, permissions, mutating, binary }) {
+  function send({ method, uri, body, staff, permissions, mutating, binary, evidenceId }) {
     const headers = S.bridgeHeaders({
       serviceKey: bridge.serviceKey, serviceKid: bridge.serviceKid, privateKey: bridge.staffPrivateKey,
       staffKid: bridge.staffKid, issuer: bridge.issuer, audience: bridge.audience, staff, method, uri, body, permissions, now: now(),
     });
     headers.Host = hostHeader;
-    if (binary) headers.Accept = "application/json, image/jpeg, image/png, image/webp, application/pdf";
+    if (evidenceId) headers.Accept = "application/json, application/octet-stream";
+    else if (binary) headers.Accept = "application/json, image/jpeg, image/png, image/webp, application/pdf";
     return new Promise((resolve, reject) => {
       let done = false;
       let sent = false;
@@ -64,7 +79,12 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
         const type = String(res.headers["content-type"] || "").split(";")[0].trim();
         const isJson = /^application\/json$/i.test(type);
         const limit = isJson ? MAX_RESPONSE_BYTES : MAX_BINARY_BYTES;
-        if (!isJson && !(binary && status === 200 && BINARY_TYPES.test(type))) {
+        const permittedType = evidenceId ? type === "application/octet-stream" &&
+          res.headers["x-media-case-contract"] === "media.admin-case-content.v1" &&
+          res.headers["x-media-object-id"] === evidenceId &&
+          res.headers["cache-control"] === "no-store" && res.headers["x-content-type-options"] === "nosniff"
+          : BINARY_TYPES.test(type);
+        if (!isJson && !(binary && status === 200 && permittedType)) {
           res.resume();
           return finish(reject, mutating ? new BridgeError("UNKNOWN_OUTCOME", { status }) : new BridgeError(status >= 500 ? "BRIDGE_UNAVAILABLE" : "CONTRACT_MISMATCH", { status, reason: "BRIDGE_CONTENT_TYPE_REFUSED" }));
         }
@@ -146,13 +166,19 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
     }
     const mutating = cap.kind === "COMMAND" || cap.kind === "RETRIEVAL" || cap.kind === "SYNC" && cap.method !== "GET";
     const binary = cap.success_media && cap.success_media !== "application/json";
+    const evidenceId = cap.id === "media.case.content.read" ? body.media_object_id : null;
     count("requests_total");
     let res;
     try {
-      res = await send({ method: cap.method, uri, body: bytes, staff, permissions, mutating, binary });
+      res = await send({ method: cap.method, uri, body: bytes, staff, permissions, mutating, binary, evidenceId });
     } catch (err) {
       count(err.category === "UNKNOWN_OUTCOME" ? "unknown_outcomes_total" : "failures_total");
       throw err;
+    }
+    if (evidenceId && res.status === 200) {
+      const type = !res.isJson && evidenceType(res.bytes);
+      if (!type) throw new BridgeError("UNKNOWN_OUTCOME", { status: 200, reason: "EVIDENCE_FORMAT_REFUSED" });
+      res.type = type;
     }
     if (!res.isJson) {
       if (res.status !== cap.success_status) throw new BridgeError(mutating ? "UNKNOWN_OUTCOME" : "CONTRACT_MISMATCH", { status: res.status });

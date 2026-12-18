@@ -281,3 +281,36 @@ test("configuration: client certificate URI/expiry/revocation, command allowlist
   // The cursor key is its own trust boundary.
   assert.throws(() => F.loadConfig({ ...env, KARRYAM_ADMIN_CURSOR_KEY_FILE: m.write("cursor-reuse", m.hqKey.toString("base64url")) }), reason("KEY_REUSE_ACROSS_BOUNDARIES"));
 });
+
+test("case evidence requires a private Bridge response bound to the exact requested object", { skip }, async t => {
+  const { client, fake } = await setup(t);
+  const id = "media.case.content.read";
+  const request = { staff: staff(), query: { ...SCOPE, purpose: "case_review" }, pathParams: { id: "grant-1" },
+    body: { case_owner: "customer-service", case_kind: "review-work-items", case_reference: "case-1", subject_type: "CUSTOMER",
+      subject_reference: "customer-1", media_object_id: "media-1", token: "A".repeat(43) } };
+  const headers = { "Content-Type": "application/octet-stream", "X-Media-Case-Contract": "media.admin-case-content.v1",
+    "X-Media-Object-ID": "media-1", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+  const read = (bytes, overrides = {}) => {
+    fake.state.handlers[id] = ({ req, res }) => {
+      assert.match(req.headers.accept, /application\/octet-stream/);
+      res.writeHead(200, { ...headers, "Content-Length": bytes.length, ...overrides });
+      res.end(bytes);
+      return "HANDLED";
+    };
+    return client.call(id, request);
+  };
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+  const pdf = Buffer.from("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n");
+  for (const [bytes, type] of [[png, "image/png"], [pdf, "application/pdf"]]) {
+    const response = await read(bytes);
+    assert.deepEqual(response.binary, bytes);
+    assert.equal(response.contentType, type);
+  }
+  for (const override of [{ "X-Media-Object-ID": "other" }, { "X-Media-Case-Contract": "old" }, { "Cache-Control": "public" }, { "Content-Type": "image/png" }]) {
+    await assert.rejects(read(png, override), e => e.category === "UNKNOWN_OUTCOME");
+  }
+  for (const bytes of [Buffer.from("<svg/>"), pdf.subarray(0, 10), Buffer.alloc(4194305)]) {
+    await assert.rejects(read(bytes), e => e.category === "UNKNOWN_OUTCOME");
+  }
+  await assert.rejects(client.call(id, { ...request, staff: staff({ permissions: [] }) }), e => e.reason === "SECTION_NOT_GRANTED");
+});
