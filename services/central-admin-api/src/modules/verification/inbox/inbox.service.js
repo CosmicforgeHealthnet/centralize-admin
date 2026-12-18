@@ -53,7 +53,7 @@ const iso = (d) => (d ? new Date(d).toISOString() : null);
 function caseView(row) {
   const source = S.sourceFor(row.productId);
   return {
-    id: row.id, product_id: row.productId, source_service: row.sourceService, subject_type: row.subjectType, subject_id: row.subjectId,
+    id: row.id, product_id: row.productId, source_service: row.sourceService, subject_type: row.subjectType, check_type: row.checkType ?? null, subject_id: row.subjectId,
     organization_id: row.organizationId, case_kind: row.caseKind, case_reference: row.caseReference, status: row.status,
     source_version: row.sourceVersion, reason_code: row.reasonCode, document_refs: row.documentRefs,
     scope: { market: row.scopeMarket, organization: row.scopeOrganization, zone: row.scopeZone, tenant: row.scopeTenant },

@@ -11,6 +11,7 @@ import { useState } from "react";
 import { ArrowLeft, FileCheck2, RefreshCw } from "lucide-react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Meta, TimeText } from "@/components/approvals/ApprovalCard";
+import PickList from "@/components/ui/pick-list";
 import ScopeBar from "@/components/approvals/ScopeBar";
 import { MfaStepUpProvider } from "@/components/products/MfaStepUp";
 import ProductDataState, { RefreshButton } from "@/components/products/ProductDataState";
@@ -23,6 +24,8 @@ import {
   ACTION_LABEL,
   ACTION_REASONS,
   actionsForStatus,
+  caseTitle,
+  subjectName,
   humanize,
   statusTone,
   SUBJECT_LABEL,
@@ -32,7 +35,7 @@ import {
   type InboxDecision,
 } from "@/lib/verification-inbox.service";
 
-const selectClass = "h-8 rounded-md border border-border bg-background px-2 font-poppins text-[12px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const inputClass = "h-8 rounded-md border border-border bg-background px-2 font-poppins text-[12px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const buttonClass = "inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 font-poppins text-[12px] font-medium disabled:opacity-60";
 
 const TONE: Record<ReturnType<typeof statusTone>, string> = {
@@ -87,12 +90,10 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
         ))}
       </div>
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <label className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1">
           <span className="font-poppins text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Status</span>
-          <select className={selectClass} value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status">
-            {STATUS_FILTERS.map((s) => <option key={s || "all"} value={s}>{s ? humanize(s) : "All statuses"}</option>)}
-          </select>
-        </label>
+          <PickList label="Filter by status" value={status} onChange={setStatus} options={STATUS_FILTERS.map((s) => ({ value: s, label: s ? humanize(s) : "All statuses" }))} />
+        </div>
         <RefreshButton onClick={() => void cases.refetch()} busy={cases.isFetching} label="Refresh queue" />
       </div>
       <ProductDataState
@@ -103,12 +104,27 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
         empty={!!cases.data && items.length === 0}
         emptyMessage="Nothing here. Use Sync to read the latest submissions from the product."
       >
-        <div className="overflow-x-auto rounded-[10px] border border-border">
-          <table className="w-full min-w-[640px] text-left font-poppins text-[12px]">
+        <ul className="flex flex-col gap-2 sm:hidden">
+          {items.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => onOpen(c.id)} className="flex w-full flex-col gap-1.5 rounded-[10px] border border-border bg-card p-3 text-left font-poppins hover:border-primary/40">
+                <span className="flex items-start justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-foreground">{subjectName(c.subject_type)}</span>
+                  <StatusBadge status={c.status} />
+                </span>
+                <span className="text-[12px] text-foreground">{caseTitle(c)}</span>
+                <span className="break-all font-mono text-[10px] text-muted-foreground">{c.subject_id ?? c.organization_id ?? "—"}</span>
+                <span className="text-[11px] text-muted-foreground">{documentCount(c)} documents · <TimeText iso={c.source_created_at ?? c.first_observed_at} /></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-[10px] border border-border sm:block">
+          <table className="w-full text-left font-poppins text-[12px]">
             <thead className="bg-muted/40 text-[11px] text-muted-foreground">
               <tr>
                 <th scope="col" className="px-3 py-2 font-medium">Who</th>
-                <th scope="col" className="px-3 py-2 font-medium">Case</th>
+                <th scope="col" className="px-3 py-2 font-medium">Check</th>
                 <th scope="col" className="px-3 py-2 font-medium">Status</th>
                 <th scope="col" className="px-3 py-2 font-medium">Documents</th>
                 <th scope="col" className="px-3 py-2 font-medium">Submitted</th>
@@ -119,11 +135,11 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
                 <tr key={c.id} onClick={() => onOpen(c.id)} className="cursor-pointer border-t border-border hover:bg-muted/30">
                   <td className="px-3 py-2">
                     <button type="button" onClick={() => onOpen(c.id)} className="text-left font-semibold text-primary underline-offset-2 hover:underline">
-                      {SUBJECT_LABEL[c.subject_type]?.replace(/s$/, "") ?? humanize(c.subject_type)}
+                      {subjectName(c.subject_type)}
                     </button>
                     <span className="block break-all font-mono text-[10px] text-muted-foreground">{c.subject_id ?? c.organization_id ?? "—"}</span>
                   </td>
-                  <td className="px-3 py-2">{humanize(c.case_kind)}</td>
+                  <td className="px-3 py-2">{caseTitle(c)}</td>
                   <td className="px-3 py-2"><StatusBadge status={c.status} /></td>
                   <td className="px-3 py-2">{documentCount(c)}</td>
                   <td className="px-3 py-2"><TimeText iso={c.source_created_at ?? c.first_observed_at} /></td>
@@ -243,15 +259,14 @@ function DecideForm({ item, onDone }: { item: InboxCase; onDone: () => void }) {
       </div>
       {action && (
         <form className="flex flex-col gap-2 rounded-md border border-border p-3" onSubmit={(e) => { e.preventDefault(); if (valid && window.confirm(`${ACTION_LABEL[action]} for ${item.subject_id ?? item.case_reference}?\n${humanize(reason)}\n${note.trim()}`)) decide.mutate(); }}>
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="font-poppins text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Reason</span>
-            <select className={selectClass} value={reason} onChange={(e) => setReason(e.target.value)}>
-              {ACTION_REASONS[action].map((r) => <option key={r} value={r}>{humanize(r)}</option>)}
-            </select>
-          </label>
+            <PickList label="Reason" value={reason} onChange={setReason} className="sm:max-w-xs" options={ACTION_REASONS[action].map((r) => ({ value: r, label: humanize(r) }))} />
+          </div>
           {action === "REOPEN_CASE" && (
-            <label>Appeal reference
-              <input required maxLength={128} value={appeal} onChange={(e) => setAppeal(e.target.value)} className={selectClass} />
+            <label className="flex flex-col gap-1">
+              <span className="font-poppins text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Appeal reference</span>
+              <input required maxLength={128} value={appeal} onChange={(e) => setAppeal(e.target.value)} className={cn(inputClass, "sm:max-w-xs")} />
             </label>
           )}
           {needsExpiry && (
@@ -304,7 +319,7 @@ function CaseView({ productId, id, onBack }: { productId: string; id: string; on
             <div className="flex flex-col gap-3 rounded-[10px] border border-border bg-card p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="flex min-w-0 flex-col">
-                  <h2 className="font-poppins text-[14px] font-semibold text-foreground">{SUBJECT_LABEL[c.subject_type]?.replace(/s$/, "") ?? humanize(c.subject_type)} · {humanize(c.case_kind)}</h2>
+                  <h2 className="font-poppins text-[14px] font-semibold text-foreground">{subjectName(c.subject_type)} · {caseTitle(c)}</h2>
                   <span className="break-all font-mono text-[11px] text-muted-foreground">{c.case_reference}</span>
                 </div>
                 <StatusBadge status={c.status} />
@@ -322,13 +337,12 @@ function CaseView({ productId, id, onBack }: { productId: string; id: string; on
 
             <section aria-label="Documents" className="flex flex-col gap-2">
               <h3 className="font-poppins text-[13px] font-semibold text-foreground">Documents</h3>
-              {c.documents_incomplete && <p role="alert">Some document references could not be loaded. Refresh before deciding.</p>}
+              {c.documents_incomplete && <p role="alert" className="rounded-md bg-amber-100 p-2 font-poppins text-[12px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Some document references could not be loaded. Refresh before deciding.</p>}
               {(c.document_refs ?? []).length === 0 ? (
                 <p className="font-poppins text-[12px] text-muted-foreground">No documents were listed for this case.</p>
               ) : (
                 <ul className="flex flex-col gap-2">
-                  {c.documents_incomplete && <p role="alert">Some document references could not be loaded. Refresh before deciding.</p>}
-              {(c.document_refs ?? []).map((d, i) => (
+                  {(c.document_refs ?? []).map((d, i) => (
                     <li key={`${d.kind}-${d.reference ?? i}`} className="flex items-center gap-2 rounded-md border border-border p-2 font-poppins text-[12px]">
                       <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <span className="text-foreground">{humanize(d.kind.replace(/^count:/, ""))}</span>

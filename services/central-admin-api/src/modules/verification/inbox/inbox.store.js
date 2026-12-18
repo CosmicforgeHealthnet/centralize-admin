@@ -21,7 +21,7 @@ function createInboxStore(client) {
       const key = { productId_caseKind_caseReference: { productId, caseKind: fields.caseKind, caseReference: fields.caseReference } };
       const existing = await cases().findUnique({ where: key });
       const data = {
-        sourceService: fields.sourceService, subjectType: fields.subjectType, subjectId: fields.subjectId, organizationId: fields.organizationId,
+        sourceService: fields.sourceService, subjectType: fields.subjectType, checkType: fields.checkType ?? null, subjectId: fields.subjectId, organizationId: fields.organizationId,
         status: fields.status, sourceVersion: fields.sourceVersion, reasonCode: fields.reasonCode, documentRefs: fields.documentRefs,
         snapshotEtag: fields.snapshotEtag, sourceCreatedAt: fields.sourceCreatedAt, sourceUpdatedAt: fields.sourceUpdatedAt,
         scopeMarket: scope.market, scopeOrganization: scope.organization, scopeZone: scope.zone || null, scopeTenant: scope.tenant || null,
@@ -41,7 +41,7 @@ function createInboxStore(client) {
         await cases().updateMany({ where: { id: existing.id }, data: { lastObservedAt: at } });
         return "STALE";
       }
-      const changed = ["status", "sourceVersion", "reasonCode", "subjectType", "sourceService", "subjectId", "organizationId", "snapshotEtag"].some((k) => (existing[k] ?? null) !== (data[k] ?? null)) ||
+      const changed = ["status", "sourceVersion", "reasonCode", "subjectType", "checkType", "sourceService", "subjectId", "organizationId", "snapshotEtag"].some((k) => (existing[k] ?? null) !== (data[k] ?? null)) ||
         JSON.stringify(existing.documentRefs) !== JSON.stringify(data.documentRefs);
       // Compare-and-set on row_version so two concurrent syncs cannot both win.
       const res = await cases().updateMany({

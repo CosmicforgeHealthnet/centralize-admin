@@ -212,6 +212,11 @@
       "order": 42,
       "file": "20261218_direct_karryam_verification.sql",
       "sha256": "807c8d28bd13c30b0cca181eb76ad9eb2eb8d733d2994660c964df13e77a8ba4"
+    },
+    {
+      "order": 43,
+      "file": "20261218_hq_verification_case_check_type.sql",
+      "sha256": "5132cbde7d6b3af6163291f4091fb31e50d08088c0773cbb004ba69a6be88cae"
     }
   ]
 }

@@ -118,11 +118,17 @@ function normalizeItem(productId, source, item, collectionKind) {
   let organizationId = reference(item, "organization");
   if (caseKind === "organization-submissions") subjectId = subjectId || organizationId;
   if (caseKind === "vendor-cases") organizationId = organizationId || reference(item, "business");
+  // Vendor records name the part of the business under review (BUSINESS,
+  // REPRESENTATIVE, BRANCH, ...): every one belongs to a vendor, never a fleet
+  // company. Which check it is (IDENTITY, BANK, ...) is kept for the queue.
+  const vendorSubject = caseKind === "vendor-cases" ? (/BRANCH/.test(String(dimension(item, "subject_type") || "")) ? "VENDOR_BRANCH" : "VENDOR") : null;
+  const checkType = caseKind === "vendor-cases" ? str(dimension(item, "dimension"), CODE) : null;
   return {
     caseKind,
     caseReference,
     sourceService: dimension(item, "source_service") || defaults.sourceService || "unknown",
-    subjectType: normalizeSubjectType(dimension(item, "subject_type"), defaults.subjectType),
+    subjectType: vendorSubject || normalizeSubjectType(dimension(item, "subject_type"), defaults.subjectType),
+    checkType,
     subjectId,
     organizationId,
     status: status.toUpperCase(),

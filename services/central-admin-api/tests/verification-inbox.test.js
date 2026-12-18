@@ -65,6 +65,14 @@ test("normalizeItem labels the origin and keeps only opaque document references"
   // Family read: defaults fill a missing origin; organization submissions are companies.
   const org = S.normalizeItem("karryam", KARRYAM, { reference: "sub-1", status: "submitted", source_version: 1, references: [{ kind: "organization", reference: "org-1" }] }, "organization-submissions");
   assert.equal(org.subjectType, "COMPANY");
+
+  // Vendor records are always vendors (BUSINESS is not a fleet company) and keep which check they are.
+  const vendor = (subjectType, check) => S.normalizeItem("karryam", KARRYAM, { reference: "v-1", status: "PENDING_REVIEW", source_version: 1, dimensions: [{ name: "subject_type", value: subjectType }, { name: "dimension", value: check }] }, "vendor-cases");
+  assert.equal(vendor("BUSINESS", "BANK").subjectType, "VENDOR");
+  assert.equal(vendor("BUSINESS", "BANK").checkType, "BANK");
+  assert.equal(vendor("REPRESENTATIVE", "IDENTITY").subjectType, "VENDOR");
+  assert.equal(vendor("BRANCH_CAPABILITY", "FOOD_KITCHEN").subjectType, "VENDOR_BRANCH");
+  assert.equal(org.checkType, null);
   assert.equal(org.sourceService, "fleet-partner-service");
   assert.equal(org.subjectId, "org-1");
   assert.equal(org.status, "SUBMITTED");

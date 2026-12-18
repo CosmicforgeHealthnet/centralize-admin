@@ -20,6 +20,8 @@ export interface InboxCase {
   product_id: string;
   source_service: string;
   subject_type: string;
+  /** Vendor cases: which part of the business is checked (IDENTITY, BANK, ...). */
+  check_type?: string | null;
   subject_id: string | null;
   organization_id: string | null;
   case_kind: string;
@@ -167,5 +169,25 @@ export function statusTone(status: string): "open" | "good" | "bad" | "muted" {
   if (["REJECTED", "SUSPENDED", "REVOKED", "EXPIRED"].includes(status)) return "bad";
   return "muted";
 }
+
+/** What one case checks, in plain words. */
+const CHECK_LABEL: Record<string, string> = {
+  IDENTITY: "Owner identity",
+  BUSINESS: "Business registration",
+  BANK: "Bank account",
+  LOCATION: "Branch location",
+  BRAND: "Brand",
+  FOOD_KITCHEN: "Kitchen",
+};
+
+export function caseTitle(c: Pick<InboxCase, "case_kind" | "subject_type" | "check_type">): string {
+  if (c.case_kind === "vendor-cases") return c.check_type ? CHECK_LABEL[c.check_type] ?? humanize(c.check_type) : "Vendor check";
+  if (c.case_kind === "organization-submissions") return "Company registration";
+  if (c.case_kind === "provider-cases") return c.subject_type === "VEHICLE" ? "Vehicle documents" : "Identity and licence";
+  return humanize(c.case_kind);
+}
+
+/** Singular label of who is verified ("Dispatch rider"). */
+export const subjectName = (type: string) => SUBJECT_LABEL[type]?.replace(/s$/, "") ?? humanize(type);
 
 export const humanize = (code: string) => code.toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
