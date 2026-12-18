@@ -35,13 +35,25 @@ function start(env = process.env) {
     handler = createApp({ pool, endpoints: config.endpoints, trustStore: config.trustStore, hqDelegationKeys: config.hqDelegationKeys, environment: config.environment, nonceStore: createNonceStore(pool), logger: log, syncEngine, observability, syncEnabled: config.sync.enabled, hqGovernedProducts: config.hqGovernedProducts });
     if (config.sync.enabled) {
       const health = createHealthChecker({ pool, endpoints: config.endpoints, trustStore: config.trustStore });
+      const maintain = require("../onboarding/service").createMaintenance({ pool, endpoints: config.endpoints, trustStore: config.trustStore, environment: config.environment });
       const retention = createRetention(pool);
       let lastRetention = 0;
       timer = setInterval(async () => {
         if (running) return;
         running = true;
         try {
-          await health.checkAll();
+          const checks = await health.checkAll();
+          for (const check of checks) {
+            if (check.stale || check.health_status !== "REACHABLE" || check.drift_status !== "ADDITIVE_PENDING_REVIEW") continue;
+            try {
+              if (await maintain(check.product_id)) {
+                log({ event: "contract_reconciled", product_id: check.product_id });
+                await health.checkAll();
+              }
+            } catch (err) {
+              log({ event: "contract_recovery_failed", product_id: check.product_id, error: err.name });
+            }
+          }
           observability.observeSync(await syncEngine.tick({ scheduled: true }));
           // Daily per-dataset payload retention; legal holds are respected.
           if (Date.now() - lastRetention >= 86400000) {

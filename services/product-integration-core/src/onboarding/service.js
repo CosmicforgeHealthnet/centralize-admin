@@ -106,7 +106,10 @@ function subsetScope(inner, outer) {
   return true;
 }
 
-function createOnboarding({ pool, endpoints, trustStore, environment, now = Date.now, clientOptions = {}, operatorPermit = null }) {
+function createOnboarding(config) { return buildWorkflow(config); }
+function createMaintenance(config) { return buildWorkflow(config, true); }
+
+function buildWorkflow({ pool, endpoints, trustStore, environment, now = Date.now, clientOptions = {}, operatorPermit = null }, maintenance = false, machine = null) {
   const operatorMode = () => {
     if (!operatorPermit) return false;
     if (!Operator.validPermit(operatorPermit, { environment, now: now() })) throw new OnboardingError("OPERATOR_NOT_AUTHORIZED", 403);
@@ -114,9 +117,15 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
   };
   const directStaff = (row) => !operatorMode() && allowsDirectEnable(environment, row.product_id);
   operatorMode(); // Reject forged/expired permits before constructing any workflow.
-  const authz = (subject, action, ctx, extra = {}) => operatorMode()
+  const authz = (subject, action, ctx, extra = {}) => machine
+    ? authorizeMaintenance(subject, action)
+    : operatorMode()
     ? Operator.authorizeOperator(pool, operatorPermit, { environment, subject, action, correlationId: ctx.correlationId, now: now() })
     : authorizeStaff(pool, { subject, action, correlationId: ctx.correlationId, now: now(), ...extra });
+  function authorizeMaintenance(subject, action) {
+    if (subject !== machine.actor || !["integration.verify", "integration.certify", "integration.approve"].includes(action))
+      throw new OnboardingError("MAINTENANCE_DENIED", 403);
+  }
   function assertOperatorScope(row) {
     if (operatorMode() && !Operator.validPermit(operatorPermit, { environment, productId: row.product_id, scope: row.allowed_scope, now: now() })) throw new OnboardingError("OPERATOR_SCOPE_DENIED", 403);
   }
@@ -138,6 +147,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
   }
 
   async function approval(client, row, fields, ctx) {
+    if (machine) fields = { ...fields, evidenceRef: machine.proof, reasonCode: "PREAUTHORIZED_CONTRACT" };
     if (operatorMode()) fields = { ...fields, actorId: "operator:" + operatorPermit.decision.operator, reasonCode: "OWNER_DELEGATED_STAGING_SETUP", evidenceRef: fields.evidenceRef || operatorPermit.decision.decision_id };
     await client.query(
       `INSERT INTO ${T}hq_product_admin_onboarding_approvals (product_admin_id, decision, from_status, to_status, actor_id, reason_code, evidence_ref, expected_revision, resulting_revision, contract_id, dataset_row_id, subscription_id, correlation_id)
@@ -146,7 +156,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
   }
 
   async function audit(client, subject, row, action, ctx, metadata = {}, outcome = "RECORDED", reasonCode = null) {
-    await recordAudit(client, { correlationId: ctx.correlationId, actorType: operatorMode() ? "OPERATOR" : "STAFF", actorId: subject.staffId, productId: row ? row.product_id : null, productAdminId: row ? row.id : null, action, outcome, reasonCode: operatorMode() ? "OWNER_DELEGATED_STAGING_SETUP" : reasonCode, metadata: operatorMode() ? { ...metadata, decision_ref: operatorPermit.decision.decision_id, independence_exception: true } : metadata });
+    await recordAudit(client, { correlationId: ctx.correlationId, actorType: machine ? "SERVICE" : operatorMode() ? "OPERATOR" : "STAFF", actorId: subject.staffId, productId: row ? row.product_id : null, productAdminId: row ? row.id : null, action, outcome, reasonCode: operatorMode() ? "OWNER_DELEGATED_STAGING_SETUP" : reasonCode, metadata: machine ? { ...metadata, evidence_ref: machine.proof } : operatorMode() ? { ...metadata, decision_ref: operatorPermit.decision.decision_id, independence_exception: true } : metadata });
   }
 
   async function readAudit(subject, productId, action, ctx, metadata) {
@@ -499,10 +509,10 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
     // are rejected and require a new major onboarding with a dual-read plan.
     async proposeContractRevision(subject, id, ctx) {
       await authz(subject, "integration.verify", ctx);
-      const row = await getRow(id);
+      const row = machine ? await lockRow(machine.client, id) : await getRow(id);
       if (row.lifecycle_status !== "ENABLED") throw new SM.TransitionError("TRANSITION_NOT_ALLOWED");
-      const verified = await fetchVerifiedManifest(row, { minimumRevision: row.manifest_revision });
-      return withTx(pool, async (client) => {
+      const verified = machine ? machine.verified : await fetchVerifiedManifest(row, { minimumRevision: row.manifest_revision });
+      return contractTx(async (client) => {
         const locked = await lockRow(client, id);
         const active = await activeContract(client, id);
         if (operatorMode()) Operator.assertReadonlyCatalogChange(operatorPermit.decision, active.catalog, catalogOf(verified.manifest));
@@ -523,7 +533,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
     async certifyContract(subject, id, contractId, { evidence_ref } = {}, ctx) {
       await authz(subject, "integration.certify", ctx);
       if (!EVIDENCE.test(String(evidence_ref || ""))) throw new OnboardingError("EVIDENCE_REF_REQUIRED", 400);
-      return withTx(pool, async (client) => {
+      return contractTx(async (client) => {
         const row = await lockRow(client, id);
         const { rows } = await client.query(`SELECT * FROM ${T}hq_product_admin_contracts WHERE id = $1 AND product_admin_id = $2 FOR UPDATE`, [contractId, id]);
         if (!rows[0]) throw new OnboardingError("UNKNOWN_CONTRACT", 404);
@@ -544,7 +554,7 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
 
     async activateContract(subject, id, contractId, { expected_revision } = {}, ctx) {
       await authz(subject, "integration.approve", ctx);
-      return withTx(pool, async (client) => {
+      return contractTx(async (client) => {
         const row = await lockRow(client, id);
         if (row.lifecycle_status !== "ENABLED") throw new SM.TransitionError("TRANSITION_NOT_ALLOWED");
         if (row.revision !== expected_revision) throw new SM.TransitionError("STALE_REVISION");
@@ -735,6 +745,39 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
       return grantView(rows[0], now());
     },
   };
+  async function contractTx(fn) {
+    return machine ? fn(machine.client) : withTx(pool, fn);
+  }
+  // Only the scheduled PIC process receives this closure. Run all three
+  // lifecycle steps under a single registry lock. A lost worker rolls back
+  // the candidate and evidence together. Never resume somebody else's work.
+  if (maintenance) return async (product) => {
+    const { policyFor } = require("../config/maintenance");
+    if (operatorPermit || !policyFor(environment, product)) return false;
+    const { rows: [row] } = await pool.query(`SELECT * FROM ${T}hq_product_admins
+      WHERE environment=$1 AND product_id=$2 AND lifecycle_status='ENABLED'
+        AND health_status='REACHABLE' AND drift_status='ADDITIVE_PENDING_REVIEW'`, [environment, product]);
+    if (!row) return false;
+    const verified = await fetchVerifiedManifest(row, { minimumRevision: row.manifest_revision || undefined });
+    return withTx(pool, async client => {
+      const current = await lockRow(client, row.id);
+      if (current.revision !== row.revision || current.current_contract_id !== row.current_contract_id ||
+          current.lifecycle_status !== "ENABLED" || current.health_status !== "REACHABLE" ||
+          current.drift_status !== row.drift_status || current.manifest_revision > verified.manifest.manifest_revision ||
+          new Date(verified.expiresAt).getTime() <= now() || (trustStore.isCurrent && !trustStore.isCurrent())) return false;
+      const active = await activeContract(client, row.id);
+      const proof = require("../config/maintenance").evidenceFor(environment, product, active, catalogOf(verified.manifest), verified.catalogDigest);
+      if (!proof || active.id !== current.current_contract_id) return false;
+      const actor = { staffId: "service:pic-contract-maintenance" };
+      const ctx = { correlationId: randomUUID() };
+      const machine = buildWorkflow({ pool, environment, trustStore, endpoints, now }, false,
+        { actor, client, verified, proof });
+      const proposal = await machine.proposeContractRevision(actor, row.id, ctx);
+      await machine.certifyContract(actor, row.id, proposal.contract_id, { evidence_ref: proof }, ctx);
+      await machine.activateContract(actor, row.id, proposal.contract_id, { expected_revision: current.revision }, ctx);
+      return true;
+    });
+  };
   if (!operatorPermit) return workflow;
   // This local capability cannot administer grants, command
   // switches or suspension/revocation. A readiness-only catalog revision
@@ -757,4 +800,4 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
   return Object.freeze(restricted);
 }
 
-module.exports = { createOnboarding, OnboardingError, validScope, subsetScope, EndpointError };
+module.exports = { createMaintenance, createOnboarding, OnboardingError, validScope, subsetScope, EndpointError };

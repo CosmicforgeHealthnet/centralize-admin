@@ -18,7 +18,7 @@ const DB = require("./helpers/db");
 const { randomUUID } = require("node:crypto");
 const { createOnboarding } = require("../src/onboarding/service");
 
-test("staging staff can review, certify, activate and switch their own registration with exact grants", { skip: !DB.available() }, async (t) => {
+for (const automated of [true,false]) test((automated ? "service recovery" : "staff") + " staging staff can review, certify, activate and switch their own registration with exact grants", { skip: !DB.available() }, async (t) => {
   const db = await DB.createDisposableDatabase();
   t.after(() => db.drop());
   const actor = randomUUID(), id = randomUUID(), now = Date.now();
@@ -49,7 +49,7 @@ test("staging staff can review, certify, activate and switch their own registrat
   const contractId = randomUUID(), datasetId = randomUUID(), digest = "sha256:" + "a".repeat(64);
   await db.migClient.query(`INSERT INTO hq_integration.hq_product_admin_contracts
     (id,product_admin_id,revision,protocol_major,protocol_minor,manifest_revision,manifest_digest,catalog_digest,build_sha,catalog,status,validated_by)
-    VALUES($1,$2,1,1,0,1,$3,$3,'abcdef1',$5,'VALIDATED',$4)`, [contractId,id,digest,actor,JSON.stringify(previous)]);
+    VALUES($1,$2,3,1,0,1,$3,$3,'abcdef1',$5,'VALIDATED',$4)`, [contractId,id,digest,actor,JSON.stringify(previous)]);
   await db.migClient.query(`INSERT INTO hq_integration.hq_product_admin_datasets
     (id,product_admin_id,contract_id,dataset_id,version,schema_id,schema_digest,privacy_class,scope_dimensions,authorized_departments,semantic_grain,units,freshness_target_seconds,lineage,allowed_fields,metrics,retention_days,approval_status,approved_by,approved_at)
     VALUES($1,$2,$3,'karryam.support_operations','1.0.0','support',$4,'INTERNAL',ARRAY['market','organization','zone','tenant'],ARRAY['support','operations'],'DAY',ARRAY['count'],3600,'{}','[]','[]',90,'APPROVED',$5,now())`, [datasetId,id,contractId,datasets[0].schema_digest,actor]);
@@ -67,11 +67,26 @@ test("staging staff can review, certify, activate and switch their own registrat
   assert.equal(off.operations_enabled, false);
   const health = require("../src/registry/health").createHealthChecker(config);
   assert.equal((await health.checkAll())[0].drift_status, "ADDITIVE_PENDING_REVIEW");
+  if (automated) {
+    const { createMaintenance } = require("../src/onboarding/service");
+    const maintain = createMaintenance(config);
+    assert.equal(await maintain("unknown"), false);
+    await assert.rejects(workflow.proposeContractRevision({ ...subject, staffId: "service:pic-contract-maintenance" }, id, ctx), e => e.status === 403);
+    const results = await Promise.all([maintain("karryam"), maintain("karryam")]);
+    assert.deepEqual(results.sort(), [false, true]);
+    assert.equal(await createMaintenance(config)("karryam"), false);
+    const { rows } = await db.pool.query("SELECT actor_type, metadata FROM hq_integration.hq_product_admin_security_audit WHERE action='integration.contract.activate'");
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].actor_type, "SERVICE");
+    assert.match(rows[0].metadata.evidence_ref, /^direct-verification-v1:/);
+    assert.equal((await db.pool.query("SELECT operations_enabled FROM hq_integration.hq_product_admins")).rows[0].operations_enabled, false);
+  } else {
   const proposal = await workflow.proposeContractRevision(subject, id, ctx);
   assert.equal(proposal.activation.allowed, false);
   await assert.rejects(workflow.activateContract(subject, id, proposal.contract_id, { expected_revision: off.revision }, ctx), /CONTRACT_NOT_CERTIFIED/);
   await workflow.certifyContract(subject, id, proposal.contract_id, { evidence_ref: "test:direct-review" }, ctx);
   await workflow.activateContract(subject, id, proposal.contract_id, { expected_revision: off.revision }, ctx);
+  }
   assert.equal((await health.checkAll())[0].drift_status, "NONE");
   const audit = await db.pool.query("SELECT actor_id FROM hq_integration.hq_product_admin_security_audit WHERE action IN ('integration.operations.enable','integration.operations.disable')");
   assert.deepEqual(audit.rows.map(r => r.actor_id), [actor, actor]);
@@ -99,4 +114,20 @@ test("only the exact legacy list can migrate, still requiring review and MFA", (
   after.capabilities.unshift(removed);
   before.capabilities[1].approval_actions.push("OTHER");
   assert.equal(compare().decision, "BREAKING");
+});
+
+test("deployment policy denies scope, MFA, permission, product and parent revision changes", () => {
+  const { evidenceFor } = require("../src/config/maintenance");
+  const { product, capability, legacy } = require("../src/config/direct-staff.json");
+  const catalog = { product_id: product, capabilities: [{ id: capability, approval_actions: legacy, requires_recent_mfa: true, requires_independent_approval: false }], datasets: [] };
+  const next = structuredClone(catalog);
+  next.capabilities[0].approval_actions = [];
+  const proof = (candidate, revision = 3, env = "staging", id = product) => evidenceFor(env, id, { revision, catalog }, candidate, "digest");
+  assert.ok(proof(next));
+  assert.equal(proof(next, 4), null);
+  assert.equal(proof(next, 3, "production"), null);
+  assert.equal(proof(next, 3, "staging", "other"), null);
+  assert.equal(proof({ ...next, datasets: ["extra"] }), null);
+  for (const change of [{ requires_recent_mfa: false }, { scope: "*" }, { permission: "extra" }])
+    assert.equal(proof({ ...next, capabilities: [{ ...next.capabilities[0], ...change }] }), null);
 });
