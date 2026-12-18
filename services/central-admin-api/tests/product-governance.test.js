@@ -195,21 +195,32 @@ test("gateway: governed products carry the sections claim; others do not; direct
 
 // ── Product action requests ──────────────────────────────────────────────
 
-function memoryStore() {
+function memoryStore(audits) {
   const rows = new Map();
   return {
     rows,
-    create: async (data) => { const row = { id: randomUUID(), approverId: null, decidedAt: null, approvalExpiresAt: null, executedAt: null, decisionNote: null, ...data }; rows.set(row.id, row); return { ...row }; },
+    create: async (data, auditFor) => {
+      const row = { id: randomUUID(), approverId: null, decidedAt: null, approvalExpiresAt: null, executedAt: null, decisionNote: null, ...data };
+      if (auditFor) audits.push(auditFor(row));
+      rows.set(row.id, row);
+      return { ...row };
+    },
     findById: async (id) => (rows.has(id) ? { ...rows.get(id) } : null),
     list: async ({ productId, status, sections, requesterId }) => [...rows.values()].filter((r) => r.productId === productId && (!status || r.status === status) && (r.requesterId === requesterId || sections.includes(r.section))).map((r) => ({ ...r })),
-    transition: async (id, from, data) => { const row = rows.get(id); if (!row || row.status !== from) return 0; Object.assign(row, data); return 1; },
+    transition: async (id, from, data, auditEntry) => {
+      const row = rows.get(id);
+      if (!row || row.status !== from) return 0;
+      if (auditEntry) audits.push(auditEntry);
+      Object.assign(row, data);
+      return 1;
+    },
   };
 }
 
 function serviceFixture({ requirement = { hq_approval_required: true, risk: "R3", contract_revision: 4 }, submit, readOperation } = {}) {
   let clock = Date.UTC(2026, 11, 5, 9, 0, 0);
-  const store = memoryStore();
   const audits = [];
+  const store = memoryStore(audits);
   const submissions = [];
   const pic = {
     governanceFor: async (req, productId) => ({ sections: await sectionsFor(fakePrisma, req.adminUser, productId) }),
@@ -229,7 +240,6 @@ function serviceFixture({ requirement = { hq_approval_required: true, risk: "R3"
       grantsAllow: access.grantsAllow,
       departmentRole: async (user) => access.departmentRole(user, await access.explicitGrants(fakePrisma, user)),
     },
-    audit: async (entry) => audits.push(entry),
     now: () => clock,
   });
   return { service, store, audits, submissions, advance: (ms) => { clock += ms; } };

@@ -282,14 +282,25 @@ function memoryCampaignStore() {
   };
 }
 
-function memoryRequestStore() {
+function memoryRequestStore(audits) {
   const rows = new Map();
   return {
     rows,
-    create: async (data) => { const row = { id: randomUUID(), approverId: null, decidedAt: null, approvalExpiresAt: null, executedAt: null, decisionNote: null, ...data }; rows.set(row.id, row); return { ...row }; },
+    create: async (data, auditFor) => {
+      const row = { id: randomUUID(), approverId: null, decidedAt: null, approvalExpiresAt: null, executedAt: null, decisionNote: null, ...data };
+      if (auditFor) audits.push(auditFor(row));
+      rows.set(row.id, row);
+      return { ...row };
+    },
     findById: async (id) => (rows.has(id) ? { ...rows.get(id) } : null),
     list: async () => [...rows.values()],
-    transition: async (id, from, data) => { const row = rows.get(id); if (!row || row.status !== from) return 0; Object.assign(row, data); return 1; },
+    transition: async (id, from, data, auditEntry) => {
+      const row = rows.get(id);
+      if (!row || row.status !== from) return 0;
+      if (auditEntry) audits.push(auditEntry);
+      Object.assign(row, data);
+      return 1;
+    },
   };
 }
 
@@ -314,13 +325,12 @@ function fixture({ submit, read, readOperation, scope = SCOPE } = {}) {
     },
   };
   const actionRequests = createActionRequestService({
-    store: memoryRequestStore(), pic, governance,
+    store: memoryRequestStore(audits), pic, governance,
     access: {
       effectiveGrants: (user, module) => access.effectiveGrants(fakePrisma, user, { module }),
       grantsAllow: access.grantsAllow,
       departmentRole: async (user) => access.departmentRole(user, await access.explicitGrants(fakePrisma, user)),
     },
-    audit: async (entry) => audits.push(entry),
     now: () => clock,
   });
   const store = memoryCampaignStore();

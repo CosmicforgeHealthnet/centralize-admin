@@ -13,7 +13,6 @@ function createProductActionRequests({ picClient, deps = {} }) {
   const { prisma } = require("../../shared/config/database");
   const logger = require("../../shared/utils/logger");
   const auth = require("../../shared/middlewares/auth.middleware");
-  const { createAuditLog } = require("../../shared/middlewares/audit.middleware");
   const { createSchemaReadiness } = require("../../shared/auth/schema-readiness");
   const access = require("../../shared/auth/effective-access");
   const { governance } = require("../../shared/auth/product-sections");
@@ -30,7 +29,6 @@ function createProductActionRequests({ picClient, deps = {} }) {
       grantsAllow: access.grantsAllow,
       departmentRole: async (user) => access.departmentRole(user, await access.explicitGrants(prisma, user)),
     },
-    audit: deps.audit || createAuditLog,
     now: deps.now,
   });
   const router = createActionRequestRouter({

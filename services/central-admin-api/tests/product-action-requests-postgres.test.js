@@ -26,7 +26,9 @@ test("store, single use and constraints on PostgreSQL", { skip, timeout: 60000 }
   const now = new Date();
   const command = { command_id: randomUUID(), capability_id: "karryam.wallet.refund", params: {} };
   const base = { productId: "karryam", module: "karryam", section: "finance", capabilityId: command.capability_id, command, commandDigest: digestOf(command), reason: "test", approvalRequired: true, risk: "R3", status: "PENDING", requesterId: "req-pg", createdAt: now, expiresAt: new Date(now.getTime() + 3600_000) };
-  const row = await store.create(base);
+  const row = await store.create(base, ({ id }) => ({
+    action: "PRODUCT_ACTION_REQUEST_CREATED", targetId: id, targetType: "product_action_request",
+  }));
   assert.deepEqual((await store.findById(row.id)).command, command);
   assert.equal((await store.list({ productId: "karryam", sections: [], requesterId: "req-pg" })).some((r) => r.id === row.id), true);
   assert.equal((await store.list({ productId: "karryam", sections: [], requesterId: "someone-else" })).some((r) => r.id === row.id), false);
@@ -44,6 +46,12 @@ test("store, single use and constraints on PostgreSQL", { skip, timeout: 60000 }
   await refused({ status: "APPROVED", approverId: "req-pg", decidedAt: now, approvalExpiresAt: new Date(now.getTime() + 1000) }, "CHK_product_action_requests_independent");
   await refused({ status: "APPROVED", approverId: "x", decidedAt: now, approvalExpiresAt: new Date(now.getTime() + 25 * 3600_000) }, "CHK_product_action_requests_approval_window");
   await refused({ status: "APPROVED" }, "CHK_product_action_requests_decided");
-  const audit = await client.auditLog.create({ data: { action: "PRODUCT_ACTION_REQUEST_CREATED", targetId: row.id, targetType: "product_action_request" } });
-  assert.equal(audit.action, "PRODUCT_ACTION_REQUEST_CREATED");
+  assert.equal(await client.auditLog.count({ where: { action: "PRODUCT_ACTION_REQUEST_CREATED", targetId: row.id } }), 1);
+  const terminal = { status: "EXECUTED", operationId: command.command_id };
+  const event = { action: "PRODUCT_ACTION_REQUEST_EXECUTED", targetId: row.id, targetType: "product_action_request" };
+  await assert.rejects(() => store.transition(row.id, "EXECUTING", terminal, { ...event, adminUserId: randomUUID() }));
+  assert.equal((await store.findById(row.id)).status, "EXECUTING", "failed audit rolls back terminal status");
+  assert.equal(await store.transition(row.id, "EXECUTING", terminal, event), 1);
+  assert.equal(await store.transition(row.id, "EXECUTING", terminal, event), 0);
+  assert.equal(await client.auditLog.count({ where: { action: event.action, targetId: row.id } }), 1);
 });
