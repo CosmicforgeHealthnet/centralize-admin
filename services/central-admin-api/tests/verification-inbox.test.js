@@ -165,7 +165,7 @@ function memoryRequestStore(audits) {
   };
 }
 
-function fixture({ requirement = { hq_approval_required: false, risk: "R2" }, unified = "ok", families = {}, submit, opStatus = "SUCCEEDED", detailItem } = {}) {
+function fixture({ requirement = { hq_approval_required: false, risk: "R2" }, unified = "ok", families = {}, submit, opStatus = "SUCCEEDED", operationOverride, detailItem, detailScope = () => SCOPE } = {}) {
   let clock = Date.UTC(2026, 11, 5, 9, 0, 0);
   const audits = [];
   const reads = [];
@@ -176,12 +176,21 @@ function fixture({ requirement = { hq_approval_required: false, risk: "R2" }, un
     commandRequirement: async (_req, _p, capabilityId) => ({ status: 200, json: { result: { capability_id: capabilityId, ...requirement } } }),
     submitOperation: async (req, productId, cmd, claims) => {
       submissions.push({ actor: req.adminUser.id, productId, cmd, claims });
-      return submit ? submit(cmd, claims) : { status: 200, json: { success: true, result: { operation_id: cmd.command_id, status: "SUCCEEDED", source_status: "ACCEPTED_RECORD_RETURNED" } } };
+      return submit ? submit(cmd, claims) : { status: 200, json: { success: true, result: {
+        operation_id: cmd.command_id, capability_id: cmd.capability_id, status: "SUCCEEDED", executed: true, outcome_known: true,
+        source_version: cmd.target.expected_version + 1,
+      } } };
     },
-    readOperation: async (_req, _p, operationId) => ({ status: 200, json: { result: { operation_id: operationId, status: opStatus } } }),
+    readOperation: async (_req, _p, operationId) => {
+      const { cmd } = submissions.find(({ cmd }) => cmd.command_id === operationId);
+      return { status: 200, json: { result: {
+        operation_id: operationId, capability_id: cmd.capability_id, status: opStatus, executed: opStatus === "SUCCEEDED",
+        outcome_known: true, source_version: cmd.target.expected_version + 1, ...operationOverride?.(),
+      } } };
+    },
     readResource: async (_req, productId, capability, collection, query, resourceId = null) => {
       reads.push({ productId, capability, collection, query, resourceId });
-      if (resourceId) return detailItem ? { status: 200, json: { result: { data: { items: [detailItem()] }, scope: SCOPE } } } : { status: 404, json: { error: { reason: "NOT_FOUND" } } };
+      if (resourceId) return detailItem ? { status: 200, json: { result: { data: { items: [detailItem()] }, scope: detailScope() } } } : { status: 404, json: { error: { reason: "NOT_FOUND" } } };
       if (collection === KARRYAM.unified) {
         if (unified !== "ok") return { status: unified === "missing" ? 404 : 403, json: { error: { code: unified === "missing" ? "NOT_FOUND" : "FORBIDDEN", reason: unified === "missing" ? "UNKNOWN_COLLECTION" : "SCOPE_DENIED" } } };
         return { status: 200, json: { result: { data: { items: collections.unified }, scope: SCOPE, continuation: null } } };
@@ -270,7 +279,7 @@ test("list/get: one queue with filters; only staff with the verification section
   assert.equal(got.case.scope.zone, SCOPE.zone);
 });
 
-test("decide REJECT directly: EDIT required, command submitted through PIC, outcome confirmed only by a newer observation", async () => {
+test("decide REJECT directly: EDIT required and a later case version alone never confirms the command", async () => {
   const f = fixture();
   await synced(f, [item({ reference: "case-1", version: 3 })]);
   const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
@@ -291,15 +300,29 @@ test("decide REJECT directly: EDIT required, command submitted through PIC, outc
   assert.deepEqual(f.audits.slice(-2).map((a) => a.action), ["VERIFICATION_CASE_DECISION_REQUESTED", "VERIFICATION_CASE_DECISION_SUBMITTED"]);
   // One open decision per case.
   await assert.rejects(() => f.service.decide({ actor: lead2, req: req(lead2), id, body }), (e) => e.code === "DECISION_ALREADY_OPEN");
-  // Same version observed again: still open. Newer version: confirmed.
+  // Neither observation includes the receipt for the decision.
   f.collections.unified.length = 0;
   await synced(f, [item({ reference: "case-1", version: 3 })]);
   assert.equal((await f.service.get({ actor: viewer, id })).decisions[0].status, "SUBMITTED");
   f.collections.unified.length = 0;
   const s = await synced(f, [item({ reference: "case-1", version: 4, status: "REJECTED" })]);
-  assert.equal(s.decisions_confirmed, 1);
+  assert.equal(s.decisions_confirmed, 0);
   const d = (await f.service.get({ actor: viewer, id })).decisions[0];
-  assert.deepEqual([d.status, d.confirmed_status, d.confirmed_version], ["CONFIRMED", "REJECTED", 4]);
+  assert.deepEqual([d.status, d.confirmed_status, d.confirmed_version], ["SUBMITTED", null, null]);
+});
+
+test("a lost verification submission response leaves one pending command for readback", async () => {
+  const f = fixture({ submit: () => { throw new Error("transport interrupted"); },
+    detailItem: () => item({ reference: "case-interrupted", unified: false, version: 4, status: "REJECTED" }) });
+  await synced(f, [item({ reference: "case-interrupted", version: 3 })]);
+  const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
+  const input = { actor: lead, req: req(lead), id, body: { action: "REJECT", reason_code: "DOCUMENT_EXPIRED", note: "Document expired" } };
+  const { decision } = await f.service.decide(input);
+  assert.equal(decision.status, "SUBMITTED");
+  assert.equal(decision.operation_id, decision.command_id);
+  await assert.rejects(() => f.service.decide(input), (e) => e.code === "DECISION_ALREADY_OPEN");
+  assert.equal((await f.service.readback({ actor: lead, req: req(lead), id: decision.id })).decision.status, "CONFIRMED");
+  assert.equal(f.submissions.length, 1);
 });
 
 test("decide: a product refusal is recorded as FAILED and frees the case", async () => {
@@ -342,8 +365,8 @@ test("decide APPROVE needs a second reviewer: request -> independent leader appr
   await assert.rejects(() => f.service.execute({ actor: lead, req: req(lead), id: r.decision.id }), (e) => e.code === "DECISION_NOT_EXECUTABLE");
 });
 
-test("decide: the product contract's approval rule is stricter than HQ's and wins for REJECT", async () => {
-  const f = fixture({ requirement: { hq_approval_required: true, risk: "R3" } });
+test("decide: the product contract's per-action approval wins for REJECT", async () => {
+  const f = fixture({ requirement: { hq_approval_required: false, approval_mode: "PER_ACTION", approval_actions: ["REJECT"], risk: "R3" } });
   await synced(f, [item({ reference: "case-4" })]);
   const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
   const r = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "REJECT", reason_code: "FRAUD_SUSPECTED", note: "Document mismatch" } });
@@ -369,7 +392,10 @@ test("an approval decision is superseded when the case moves on, and closed when
 
 test("readback: product operation status and a fresh case observation; FAILED from the product is recorded", async () => {
   let version = 3;
-  const f = fixture({ detailItem: () => item({ reference: "case-6", unified: false, version, status: "APPROVED" }) });
+  let override;
+  let scope = SCOPE;
+  const f = fixture({ operationOverride: () => override, detailScope: () => scope,
+    detailItem: () => item({ reference: "case-6", unified: false, version, status: "APPROVED" }) });
   await synced(f, [item({ reference: "case-6", version: 3 })]);
   const id = (await f.service.list({ actor: viewer, query: {} })).items[0].id;
   const r = await f.service.decide({ actor: lead, req: req(lead), id, body: { action: "REQUEST_MORE_INFO", reason_code: "PHOTO_UNCLEAR", note: "Need a clearer photo" } });
@@ -377,8 +403,18 @@ test("readback: product operation status and a fresh case observation; FAILED fr
   assert.equal(rb1.operation.status, "SUCCEEDED");
   assert.equal(rb1.decision.status, "SUBMITTED", "product success is not a case outcome");
   version = 4;
+  override = { operation_id: randomUUID() };
+  const unbound = await f.service.readback({ actor: viewer, req: req(viewer), id: r.decision.id });
+  assert.equal(unbound.operation.reason, "OPERATION_BINDING_MISMATCH");
+  assert.equal(unbound.decision.status, "SUBMITTED");
+  override = undefined;
+  scope = { ...SCOPE, tenant: "another-tenant" };
+  const wrongTenant = await f.service.readback({ actor: viewer, req: req(viewer), id: r.decision.id });
+  assert.equal(wrongTenant.case_observation.reason, "CASE_SCOPE_MISMATCH");
+  assert.equal(wrongTenant.decision.status, "SUBMITTED");
+  scope = SCOPE;
   const rb2 = await f.service.readback({ actor: viewer, req: req(viewer), id: r.decision.id });
-  assert.equal(rb2.case_observation.outcome, "UPDATED");
+  assert.equal(rb2.case_observation.read, true);
   assert.equal(rb2.decision.status, "CONFIRMED");
   assert.equal(f.reads.at(-1).resourceId, "case-6");
   assert.equal(f.reads.at(-1).collection, "verification.resources.provider-cases.detail");
