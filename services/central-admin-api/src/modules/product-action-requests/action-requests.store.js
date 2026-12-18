@@ -6,7 +6,11 @@
 function createActionRequestStore(client) {
   const table = () => client.productActionRequest;
   return {
-    create: (data) => table().create({ data }),
+    create: (data, auditFor) => client.$transaction(async (tx) => {
+      const row = await tx.productActionRequest.create({ data });
+      if (auditFor) await tx.auditLog.create({ data: auditFor(row) });
+      return row;
+    }),
     findById: (id) => table().findUnique({ where: { id } }),
     // Requests of one product visible to the caller: their own, or in a
     // section they can view.
@@ -16,7 +20,11 @@ function createActionRequestStore(client) {
       take: limit,
     }),
     // Compare-and-set on status; returns the number of rows changed (0 or 1).
-    transition: async (id, fromStatus, data) => (await table().updateMany({ where: { id, status: fromStatus }, data })).count,
+    transition: (id, fromStatus, data, auditEntry) => client.$transaction(async (tx) => {
+      const { count } = await tx.productActionRequest.updateMany({ where: { id, status: fromStatus }, data });
+      if (count === 1 && auditEntry) await tx.auditLog.create({ data: auditEntry });
+      return count;
+    }),
   };
 }
 

@@ -69,11 +69,10 @@ function view(row, now) {
 
 /**
  * deps:
- *   store       { create, findById, list, transition(id, fromStatus, data) -> count }
+ *   store       create and transition persist supplied audit entries alongside the request
  *   pic         { commandRequirement(req, productId, capabilityId), submitOperation(req, productId, command, claims), governanceFor(req, productId) }
  *   governance  (productId) -> { module, sections, owners(section) } | null
  *   access      { effectiveGrants(user, module), grantsAllow, departmentRole(user) }
- *   audit       createAuditLog-compatible function
  *   now         () => ms
  */
 // The product's approval rule for this exact command (from PIC's
@@ -91,7 +90,7 @@ function approvalRequiredFor(result, command) {
   return result.hq_approval_required === true;
 }
 
-function createActionRequestService({ store, pic, governance, access, audit, now = Date.now }) {
+function createActionRequestService({ store, pic, governance, access, now = Date.now }) {
   function governed(productId) {
     const g = PRODUCT_ID.test(String(productId)) ? governance(productId) : null;
     if (!g) throw fail(404, "PRODUCT_NOT_GOVERNED", "This product has no HQ sections");
@@ -118,10 +117,35 @@ function createActionRequestService({ store, pic, governance, access, audit, now
     return row;
   }
 
-  const record = (req, actor, action, row, metadata = {}) => audit({
-    adminUserId: actor.id, action, targetId: row.id, targetType: "product_action_request", req,
+  const auditEntry = (req, actor, action, row, metadata = {}) => ({
+    adminUserId: actor.id, action, targetId: row.id, targetType: "product_action_request",
+    ipAddress: req?.ip || null, userAgent: req?.headers?.["user-agent"] || null,
     metadata: { product_id: row.productId, section: row.section, capability_id: row.capabilityId, command_digest: row.commandDigest, status: row.status, ...metadata },
   });
+
+  async function recordExecutionOutcome({ req, actor, row, result, failure, readback = false }) {
+    const operation = result?.json?.result;
+    const httpStatus = result?.status ?? failure?.status ?? 503;
+    const bound = httpStatus >= 200 && httpStatus < 300 && operation?.operation_id === row.command.command_id &&
+      operation.capability_id === row.capabilityId && operation.outcome_known === true;
+    const succeeded = bound && operation.status === "SUCCEEDED" && operation.executed === true;
+    const refused = bound && ["FAILED", "REJECTED"].includes(operation.status);
+    // A missing operation during readback does not prove a dispatch failed.
+    const definiteRefusal = !readback && result?.json?.error && httpStatus >= 400 && httpStatus < 500 && ![408, 429].includes(httpStatus);
+    const status = succeeded ? "EXECUTED" : refused || definiteRefusal ? "EXECUTION_FAILED" : "EXECUTING";
+    if (readback && status === "EXECUTING") return row;
+    const reason = succeeded ? null : refused ? operation.reason_code : definiteRefusal
+      ? result.json.error.reason || result.json.error.code : failure?.reason || "AWAITING_OWNER_EVIDENCE";
+    const data = { status, executionHttpStatus: httpStatus, executionReason: reason ? String(reason).slice(0, 128) : null,
+      operationId: row.command.command_id };
+    const updated = { ...row, ...data };
+    const entry = status === "EXECUTING" ? undefined : auditEntry(req, actor,
+      succeeded ? "PRODUCT_ACTION_REQUEST_EXECUTED" : "PRODUCT_ACTION_REQUEST_EXECUTION_FAILED", updated, {
+        approver_id: row.approverId, operation_id: data.operationId, http_status: httpStatus, reason: data.executionReason, readback,
+      });
+    if ((await store.transition(row.id, "EXECUTING", data, entry)) !== 1) return load(row.id);
+    return updated;
+  }
 
   return {
     async create({ actor, req, body = {} }) {
@@ -145,8 +169,8 @@ function createActionRequestService({ store, pic, governance, access, audit, now
         approvalRequired: approvalRequiredFor(result, body.command), risk: typeof result.risk === "string" ? result.risk.slice(0, 8) : null,
         contractRevision: Number.isInteger(result.contract_revision) ? result.contract_revision : null,
         status: "PENDING", requesterId: String(actor.id), createdAt: new Date(created), expiresAt: new Date(created + DAY_MS),
-      });
-      await record(req, actor, "PRODUCT_ACTION_REQUEST_CREATED", row, { approval_required: row.approvalRequired, risk: row.risk });
+      }, (createdRow) => auditEntry(req, actor, "PRODUCT_ACTION_REQUEST_CREATED", createdRow,
+        { approval_required: createdRow.approvalRequired, risk: createdRow.risk }));
       return view(row, now());
     },
 
@@ -161,11 +185,15 @@ function createActionRequestService({ store, pic, governance, access, audit, now
       return rows.map((row) => view(row, now()));
     },
 
-    async get({ actor, id }) {
+    async get({ actor, id, req }) {
       const row = await load(id);
       const g = governed(row.productId);
       if (row.requesterId !== String(actor.id) && !access.grantsAllow(await access.effectiveGrants(actor, g.module), g.module, row.section, "VIEW")) {
         throw fail(404, "NOT_FOUND", "Action request not found");
+      }
+      if (req && row.status === "EXECUTING" && row.requesterId === String(actor.id)) {
+        const result = await pic.readOperation(req, row.productId, row.command.command_id).catch(() => null);
+        if (result) return view(await recordExecutionOutcome({ req, actor, row, result, readback: true }), now());
       }
       return view(row, now());
     },
@@ -184,9 +212,9 @@ function createActionRequestService({ store, pic, governance, access, audit, now
       const data = approved
         ? { status: "APPROVED", approverId: String(actor.id), decidedAt: new Date(at), approvalExpiresAt: new Date(at + DAY_MS), decisionNote }
         : { status: "REJECTED", approverId: String(actor.id), decidedAt: new Date(at), decisionNote };
-      if ((await store.transition(row.id, "PENDING", data)) !== 1) throw fail(409, "REQUEST_NOT_PENDING", "This request has already been decided");
       const updated = { ...row, ...data };
-      await record(req, actor, approved ? "PRODUCT_ACTION_REQUEST_APPROVED" : "PRODUCT_ACTION_REQUEST_REJECTED", updated, { requester_id: row.requesterId });
+      const entry = auditEntry(req, actor, approved ? "PRODUCT_ACTION_REQUEST_APPROVED" : "PRODUCT_ACTION_REQUEST_REJECTED", updated, { requester_id: row.requesterId });
+      if ((await store.transition(row.id, "PENDING", data, entry)) !== 1) throw fail(409, "REQUEST_NOT_PENDING", "This request has already been decided");
       return view(updated, now());
     },
 
@@ -194,9 +222,11 @@ function createActionRequestService({ store, pic, governance, access, audit, now
       const row = await load(id);
       if (row.requesterId !== String(actor.id)) throw fail(403, "REQUESTER_ONLY", "Only the requester can cancel this request");
       if (row.status !== "PENDING" && row.status !== "APPROVED") throw fail(409, "REQUEST_NOT_CANCELLABLE", "This request can no longer be cancelled");
-      if ((await store.transition(row.id, row.status, { status: "CANCELLED" })) !== 1) throw fail(409, "REQUEST_NOT_CANCELLABLE", "This request can no longer be cancelled");
       const updated = { ...row, status: "CANCELLED" };
-      await record(req, actor, "PRODUCT_ACTION_REQUEST_CANCELLED", updated);
+      if ((await store.transition(row.id, row.status, { status: "CANCELLED" },
+        auditEntry(req, actor, "PRODUCT_ACTION_REQUEST_CANCELLED", updated))) !== 1) {
+        throw fail(409, "REQUEST_NOT_CANCELLABLE", "This request can no longer be cancelled");
+      }
       return view(updated, now());
     },
 
@@ -213,7 +243,8 @@ function createActionRequestService({ store, pic, governance, access, audit, now
       const claims = await pic.governanceFor(req, row.productId);
       if (!Array.isArray(claims.sections) || !claims.sections.some((s) => s.s === row.section && s.m === "EDIT")) throw fail(403, "SECTION_EDIT_REQUIRED", "You need EDIT on this section to execute");
       // Single use: only one caller can move APPROVED -> EXECUTING.
-      if ((await store.transition(row.id, "APPROVED", { status: "EXECUTING", executedAt: new Date(at) })) !== 1) throw fail(409, "APPROVAL_ALREADY_USED", "This approval has already been used");
+      const dispatch = { status: "EXECUTING", executedAt: new Date(at), operationId: row.command.command_id };
+      if ((await store.transition(row.id, "APPROVED", dispatch)) !== 1) throw fail(409, "APPROVAL_ALREADY_USED", "This approval has already been used");
       const approval = {
         id: row.id, requester: row.requesterId, approver: row.approverId,
         approved_at: Math.floor(row.decidedAt.getTime() / 1000), expires_at: Math.floor(row.approvalExpiresAt.getTime() / 1000),
@@ -226,17 +257,8 @@ function createActionRequestService({ store, pic, governance, access, audit, now
       } catch (err) {
         failure = { status: err.statusCode || 503, reason: err.code || "PRODUCT_INTEGRATION_UNAVAILABLE" };
       }
-      const ok = result && result.status >= 200 && result.status < 300 && !(result.json && result.json.error);
-      const reason = failure ? failure.reason : (!ok && result.json && result.json.error ? String(result.json.error.reason || result.json.error.code || "REFUSED") : null);
-      const operation = result && result.json && result.json.result ? (result.json.result.operation_id || result.json.result.operationId || null) : null;
-      const data = {
-        status: ok ? "EXECUTED" : "EXECUTION_FAILED", executionHttpStatus: failure ? failure.status : result.status,
-        executionReason: reason ? reason.slice(0, 128) : null, operationId: operation ? String(operation).slice(0, 128) : row.command.command_id,
-      };
-      await store.transition(row.id, "EXECUTING", data);
-      const updated = { ...row, status: "EXECUTING", executedAt: new Date(at), ...data };
-      await record(req, actor, ok ? "PRODUCT_ACTION_REQUEST_EXECUTED" : "PRODUCT_ACTION_REQUEST_EXECUTION_FAILED", updated, { approver_id: row.approverId, http_status: data.executionHttpStatus, reason: data.executionReason });
-      return { request: view(updated, now()), product_status: data.executionHttpStatus, product_response: result ? result.json : null };
+      const updated = await recordExecutionOutcome({ req, actor, row: { ...row, ...dispatch }, result, failure });
+      return { request: view(updated, now()), product_status: updated.executionHttpStatus, product_response: result ? result.json : null };
     },
   };
 }

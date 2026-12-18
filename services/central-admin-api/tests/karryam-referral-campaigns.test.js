@@ -282,18 +282,29 @@ function memoryCampaignStore() {
   };
 }
 
-function memoryRequestStore() {
+function memoryRequestStore(audits) {
   const rows = new Map();
   return {
     rows,
-    create: async (data) => { const row = { id: randomUUID(), approverId: null, decidedAt: null, approvalExpiresAt: null, executedAt: null, decisionNote: null, ...data }; rows.set(row.id, row); return { ...row }; },
+    create: async (data, auditFor) => {
+      const row = { id: randomUUID(), approverId: null, decidedAt: null, approvalExpiresAt: null, executedAt: null, decisionNote: null, ...data };
+      if (auditFor) audits.push(auditFor(row));
+      rows.set(row.id, row);
+      return { ...row };
+    },
     findById: async (id) => (rows.has(id) ? { ...rows.get(id) } : null),
     list: async () => [...rows.values()],
-    transition: async (id, from, data) => { const row = rows.get(id); if (!row || row.status !== from) return 0; Object.assign(row, data); return 1; },
+    transition: async (id, from, data, auditEntry) => {
+      const row = rows.get(id);
+      if (!row || row.status !== from) return 0;
+      if (auditEntry) audits.push(auditEntry);
+      Object.assign(row, data);
+      return 1;
+    },
   };
 }
 
-function fixture({ submit, read, scope = SCOPE } = {}) {
+function fixture({ submit, read, readOperation, scope = SCOPE } = {}) {
   let clock = Date.UTC(2026, 11, 5, 9, 0, 0);
   const audits = [];
   const submissions = [];
@@ -303,21 +314,23 @@ function fixture({ submit, read, scope = SCOPE } = {}) {
     commandRequirement: async (_req, _p, capabilityId) => ({ status: 200, json: { result: { capability_id: capabilityId, hq_approval_required: true, risk: "R3", contract_revision: 9 } } }),
     submitOperation: async (req, productId, cmd, claims) => {
       submissions.push({ actor: req.adminUser.id, productId, cmd, claims });
-      return submit ? submit(cmd, claims) : { status: 200, json: { success: true, result: { operation_id: cmd.command_id, status: "EXECUTING" } } };
+      return submit ? submit(cmd, claims) : { status: 200, json: { success: true, result: {
+        operation_id: cmd.command_id, capability_id: cmd.capability_id, status: "EXECUTING", executed: false, outcome_known: false,
+      } } };
     },
+    readOperation,
     readResource: async (req, productId, capabilityId, collectionId, query, id) => {
       reads.push({ productId, capabilityId, collectionId, id, query });
       return read ? read(collectionId, id) : { status: 404, json: { success: false, error: { code: "NOT_FOUND", reason: "NOT_FOUND" } } };
     },
   };
   const actionRequests = createActionRequestService({
-    store: memoryRequestStore(), pic, governance,
+    store: memoryRequestStore(audits), pic, governance,
     access: {
       effectiveGrants: (user, module) => access.effectiveGrants(fakePrisma, user, { module }),
       grantsAllow: access.grantsAllow,
       departmentRole: async (user) => access.departmentRole(user, await access.explicitGrants(fakePrisma, user)),
     },
-    audit: async (entry) => audits.push(entry),
     now: () => clock,
   });
   const store = memoryCampaignStore();
@@ -418,7 +431,16 @@ test("push: Karryam cannot clear text once set; terms verified locally; scope mu
 });
 
 test("push (approval): activation becomes a product action request; an independent Marketing leader approves; the requester executes with the approval claim", async () => {
-  const f = fixture();
+  const f = fixture({
+    readOperation: async (_req, productId, operationId) => {
+      assert.equal(productId, "karryam");
+      const { cmd } = f.submissions[0];
+      assert.equal(operationId, cmd.command_id);
+      return { status: 200, json: { success: true, result: {
+        operation_id: operationId, capability_id: cmd.capability_id, status: "SUCCEEDED", executed: true, outcome_known: true,
+      } } };
+    },
+  });
   const marketer = staff("mkt-1");
   const lead = staff("mkt-lead", { isTeamLead: true });
   const otherStaff = staff("mkt-2");
@@ -440,7 +462,10 @@ test("push (approval): activation becomes a product action request; an independe
   const approved = await f.actionRequests.decide({ actor: lead, req: reqOf(lead), id, decision: "APPROVE" });
   assert.equal(approved.status, "APPROVED");
   const executed = await f.actionRequests.execute({ actor: marketer, req: reqOf(marketer), id });
-  assert.equal(executed.request.status, "EXECUTED");
+  assert.equal(executed.request.status, "EXECUTING");
+  const settled = await f.actionRequests.get({ actor: marketer, req: reqOf(marketer), id });
+  assert.equal(settled.status, "EXECUTED");
+  assert.equal(f.submissions.length, 1);
   const sent = f.submissions.at(-1);
   assert.equal(sent.claims.approval.approver, "mkt-lead");
   assert.equal(sent.claims.approval.section, "referral");

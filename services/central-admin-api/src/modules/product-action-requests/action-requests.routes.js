@@ -4,7 +4,7 @@
 //
 //   POST   /                 create (EDIT on the product section)
 //   GET    /?product_id=     list requests visible to the caller
-//   GET    /:id              one request
+//   GET    /:id              one request (?refresh=1 reads the owner receipt with recent MFA)
 //   POST   /:id/approve      decide (independent leader, recent MFA)
 //   POST   /:id/reject       decide (independent leader, recent MFA)
 //   POST   /:id/cancel       requester withdraws a pending/approved request
@@ -40,7 +40,8 @@ function createActionRequestRouter({ service, readiness, authenticate, requireAu
   });
   router.post("/", handle((req) => service.create({ actor: req.adminUser, req, body: req.body || {} })));
   router.get("/", handle((req) => service.list({ actor: req.adminUser, query: req.query || {} })));
-  router.get("/:id", handle((req) => service.get({ actor: req.adminUser, id: req.params.id })));
+  router.get("/:id", (req, res, next) => req.query.refresh === "1" ? recentMfa(req, res, next) : next(),
+    handle((req) => service.get({ actor: req.adminUser, req: req.query.refresh === "1" ? req : undefined, id: req.params.id })));
   router.post("/:id/approve", recentMfa, handle((req) => service.decide({ actor: req.adminUser, req, id: req.params.id, decision: "APPROVE", note: req.body && req.body.note })));
   router.post("/:id/reject", recentMfa, handle((req) => service.decide({ actor: req.adminUser, req, id: req.params.id, decision: "REJECT", note: req.body && req.body.note })));
   router.post("/:id/cancel", handle((req) => service.cancel({ actor: req.adminUser, req, id: req.params.id })));

@@ -143,14 +143,25 @@ function memoryInboxStore() {
   };
 }
 
-function memoryRequestStore() {
+function memoryRequestStore(audits) {
   const rows = new Map();
   return {
     rows,
-    create: async (data) => { const row = { id: randomUUID(), approverId: null, decidedAt: null, approvalExpiresAt: null, executedAt: null, decisionNote: null, ...data }; rows.set(row.id, row); return { ...row }; },
+    create: async (data, auditFor) => {
+      const row = { id: randomUUID(), approverId: null, decidedAt: null, approvalExpiresAt: null, executedAt: null, decisionNote: null, ...data };
+      if (auditFor) audits.push(auditFor(row));
+      rows.set(row.id, row);
+      return { ...row };
+    },
     findById: async (id) => (rows.has(id) ? { ...rows.get(id) } : null),
     list: async () => [],
-    transition: async (id, from, data) => { const row = rows.get(id); if (!row || row.status !== from) return 0; Object.assign(row, data); return 1; },
+    transition: async (id, from, data, auditEntry) => {
+      const row = rows.get(id);
+      if (!row || row.status !== from) return 0;
+      if (auditEntry) audits.push(auditEntry);
+      Object.assign(row, data);
+      return 1;
+    },
   };
 }
 
@@ -181,14 +192,14 @@ function fixture({ requirement = { hq_approval_required: false, risk: "R2" }, un
       return { status: 200, json: { result: { data: { items: collections.families[kind] }, scope: SCOPE } } };
     },
   };
-  const requestStore = memoryRequestStore();
+  const requestStore = memoryRequestStore(audits);
   const accessDeps = {
     effectiveGrants: (user, module) => access.effectiveGrants(fakePrisma, user, { module }),
     grantsAllow: access.grantsAllow,
     departmentRole: async (user) => access.departmentRole(user, await access.explicitGrants(fakePrisma, user)),
   };
   const audit = async (entry) => audits.push(entry);
-  const actionRequests = createActionRequestService({ store: requestStore, pic, governance, access: accessDeps, audit, now: () => clock });
+  const actionRequests = createActionRequestService({ store: requestStore, pic, governance, access: accessDeps, now: () => clock });
   const store = memoryInboxStore();
   const service = createInboxService({ store, pic, actionRequests, governance, access: accessDeps, audit, env: {}, now: () => clock });
   return { service, store, requestStore, actionRequests, audits, reads, submissions, collections, advance: (ms) => { clock += ms; } };

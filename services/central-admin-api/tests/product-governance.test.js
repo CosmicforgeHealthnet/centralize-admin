@@ -195,29 +195,43 @@ test("gateway: governed products carry the sections claim; others do not; direct
 
 // ── Product action requests ──────────────────────────────────────────────
 
-function memoryStore() {
+function memoryStore(audits) {
   const rows = new Map();
   return {
     rows,
-    create: async (data) => { const row = { id: randomUUID(), approverId: null, decidedAt: null, approvalExpiresAt: null, executedAt: null, decisionNote: null, ...data }; rows.set(row.id, row); return { ...row }; },
+    create: async (data, auditFor) => {
+      const row = { id: randomUUID(), approverId: null, decidedAt: null, approvalExpiresAt: null, executedAt: null, decisionNote: null, ...data };
+      if (auditFor) audits.push(auditFor(row));
+      rows.set(row.id, row);
+      return { ...row };
+    },
     findById: async (id) => (rows.has(id) ? { ...rows.get(id) } : null),
     list: async ({ productId, status, sections, requesterId }) => [...rows.values()].filter((r) => r.productId === productId && (!status || r.status === status) && (r.requesterId === requesterId || sections.includes(r.section))).map((r) => ({ ...r })),
-    transition: async (id, from, data) => { const row = rows.get(id); if (!row || row.status !== from) return 0; Object.assign(row, data); return 1; },
+    transition: async (id, from, data, auditEntry) => {
+      const row = rows.get(id);
+      if (!row || row.status !== from) return 0;
+      if (auditEntry) audits.push(auditEntry);
+      Object.assign(row, data);
+      return 1;
+    },
   };
 }
 
-function serviceFixture({ requirement = { hq_approval_required: true, risk: "R3", contract_revision: 4 }, submit } = {}) {
+function serviceFixture({ requirement = { hq_approval_required: true, risk: "R3", contract_revision: 4 }, submit, readOperation } = {}) {
   let clock = Date.UTC(2026, 11, 5, 9, 0, 0);
-  const store = memoryStore();
   const audits = [];
+  const store = memoryStore(audits);
   const submissions = [];
   const pic = {
     governanceFor: async (req, productId) => ({ sections: await sectionsFor(fakePrisma, req.adminUser, productId) }),
     commandRequirement: async (_req, _p, capabilityId) => (capabilityId === "karryam.unknown" ? { status: 404, json: { success: false, error: { code: "NOT_FOUND", reason: "UNKNOWN_CAPABILITY" } } } : { status: 200, json: { result: { capability_id: capabilityId, ...requirement } } }),
     submitOperation: async (req, productId, cmd, claims) => {
       submissions.push({ actor: req.adminUser.id, productId, cmd, claims });
-      return submit ? submit(cmd, claims) : { status: 200, json: { success: true, result: { operation_id: cmd.command_id, status: "ACCEPTED" } } };
+      return submit ? submit(cmd, claims) : { status: 200, json: { success: true, result: {
+        operation_id: cmd.command_id, capability_id: cmd.capability_id, status: "SUCCEEDED", executed: true, outcome_known: true,
+      } } };
     },
+    readOperation: readOperation || (async () => ({ status: 404 })),
   };
   const service = createActionRequestService({
     store, pic, governance,
@@ -226,7 +240,6 @@ function serviceFixture({ requirement = { hq_approval_required: true, risk: "R3"
       grantsAllow: access.grantsAllow,
       departmentRole: async (user) => access.departmentRole(user, await access.explicitGrants(fakePrisma, user)),
     },
-    audit: async (entry) => audits.push(entry),
     now: () => clock,
   });
   return { service, store, audits, submissions, advance: (ms) => { clock += ms; } };
@@ -373,11 +386,43 @@ test("execute: a product refusal or transport failure still consumes the approva
     const r = await create(f, requester);
     await f.service.decide({ actor: approver, req: req(approver), id: r.id, decision: "APPROVE" });
     const out = await f.service.execute({ actor: requester, req: req(requester), id: r.id });
-    assert.equal(out.request.status, "EXECUTION_FAILED");
+    assert.equal(out.request.status, m === "refuse" ? "EXECUTION_FAILED" : "EXECUTING");
     assert.equal(out.request.execution_reason, m === "refuse" ? "HQ_APPROVAL_REQUIRED" : "PRODUCT_INTEGRATION_UNAVAILABLE");
-    assert.equal(f.audits.at(-1).action, "PRODUCT_ACTION_REQUEST_EXECUTION_FAILED");
+    assert.equal(f.audits.at(-1).action, m === "refuse" ? "PRODUCT_ACTION_REQUEST_EXECUTION_FAILED" : "PRODUCT_ACTION_REQUEST_APPROVED");
     await assert.rejects(() => f.service.execute({ actor: requester, req: req(requester), id: r.id }), (e) => e.code === "APPROVAL_ALREADY_USED");
   }
+});
+
+test("HTTP success without an authoritative outcome waits for the requester's original operation", async () => {
+  let commandSent;
+  let observed = null;
+  let reads = 0;
+  const f = serviceFixture({
+    submit: (cmd) => {
+      commandSent = cmd;
+      return { status: 200, json: { result: { operation_id: cmd.command_id, capability_id: cmd.capability_id, status: "UNKNOWN_OUTCOME", outcome_known: false } } };
+    },
+    readOperation: async (_req, product, id) => {
+      assert.equal(product, "karryam");
+      assert.equal(id, commandSent.command_id);
+      reads++;
+      return observed ? { status: 200, json: { result: observed } } : { status: 404 };
+    },
+  });
+  const requester = staff("req-readback", { isTeamLead: true });
+  const approver = { id: "sup-readback", tier: "SUPER", status: "ACTIVE", department: null };
+  const r = await create(f, requester);
+  await f.service.decide({ actor: approver, req: req(approver), id: r.id, decision: "APPROVE" });
+  assert.equal((await f.service.execute({ actor: requester, req: req(requester), id: r.id })).request.status, "EXECUTING");
+  await f.service.get({ actor: approver, req: req(approver), id: r.id });
+  assert.equal(reads, 0);
+  assert.equal((await f.service.get({ actor: requester, req: req(requester), id: r.id })).status, "EXECUTING");
+  observed = { operation_id: randomUUID(), capability_id: commandSent.capability_id, status: "SUCCEEDED", outcome_known: true, executed: true };
+  assert.equal((await f.service.get({ actor: requester, req: req(requester), id: r.id })).status, "EXECUTING");
+  observed.operation_id = commandSent.command_id;
+  assert.equal((await f.service.get({ actor: requester, req: req(requester), id: r.id })).status, "EXECUTED");
+  assert.equal(f.submissions.length, 1);
+  assert.equal(f.audits.filter((entry) => entry.action === "PRODUCT_ACTION_REQUEST_EXECUTED").length, 1);
 });
 
 test("list, get and cancel respect section visibility and the requester", async () => {
@@ -394,7 +439,10 @@ test("list, get and cancel respect section visibility and the requester", async 
 
 test("routes: decisions and execution need a recent MFA step-up; the feature answers 503 before its migration", async (t) => {
   const calls = [];
-  const service = new Proxy({}, { get: (_t, name) => async (args) => { calls.push(name); return { name, id: args.id || null }; } });
+  const service = new Proxy({}, { get: (_t, name) => async (args) => {
+    calls.push(name === "get" && args.req ? "refresh" : name);
+    return { name, id: args.id || null };
+  } });
   let ready = true;
   const router = createActionRequestRouter({
     service, readiness: { isReady: async () => ready },
@@ -414,11 +462,15 @@ test("routes: decisions and execution need a recent MFA step-up; the feature ans
   assert.equal(await hit("POST", `/${id}/approve`, false), 403);
   assert.equal(await hit("POST", `/${id}/reject`, false), 403);
   assert.equal(await hit("POST", `/${id}/execute`, false), 403);
+  assert.equal(await hit("GET", `/${id}?refresh=1`, false), 403);
   assert.deepEqual(calls, [], "nothing reaches the service without MFA");
   assert.equal(await hit("POST", `/${id}/approve`, true), 200);
   assert.equal(await hit("POST", `/${id}/execute`, true), 200);
   assert.equal(await hit("POST", "/", false), 200);
   assert.equal(await hit("GET", `/${id}`, false), 200);
+  assert.equal(calls.at(-1), "get");
+  assert.equal(await hit("GET", `/${id}?refresh=1`, true), 200);
+  assert.equal(calls.at(-1), "refresh");
   ready = false;
   assert.equal(await hit("GET", "/", false), 503);
 });
