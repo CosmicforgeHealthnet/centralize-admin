@@ -102,7 +102,7 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
         error={cases.error}
         onRetry={() => cases.refetch()}
         empty={!!cases.data && items.length === 0}
-        emptyMessage="Nothing here. Use Sync to read the latest submissions from the product."
+        emptyMessage="No submissions match this queue."
       >
         <ul className="flex flex-col gap-2 sm:hidden">
           {items.map((c) => (
@@ -379,24 +379,38 @@ function Section({ entry, caseId, onCaseChange }: ProductInboxSectionProps) {
   const productId = entry.product.product_id;
   const queryClient = useQueryClient();
   const scope = useScopeSelection(entry.product.effective_scope, true);
-  const sync = useMutation({
-    mutationFn: () => verificationInbox.sync(productId, {
-      market: scope.value.market ?? undefined, organization: scope.value.organization ?? undefined,
-      zone: scope.value.zone ?? undefined, tenant: scope.value.tenant ?? undefined,
-    }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["verification-inbox", productId] }),
+  const staffId = useAuthStore((s) => s.user?.id);
+  // Only refresh the queue. Opening evidence must not change the version
+  // under a reviewer. Keep this key outside the invalidated mirror prefix.
+  const sync = useQuery({
+    queryKey: ["verification-source", staffId, productId, scope.value],
+    enabled: Boolean(staffId && scope.complete && !caseId),
+    staleTime: 60_000,
+    refetchInterval: (q) => q.state.error && !toProductApiError(q.state.error).retryable ? false : 300_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
+    retry: (count, error) => count < 2 && toProductApiError(error).retryable,
+    retryDelay: (count) => 5000 * 2 ** count,
+    queryFn: async () => {
+      const result = await verificationInbox.sync(productId, {
+        market: scope.value.market ?? undefined, organization: scope.value.organization ?? undefined,
+        zone: scope.value.zone ?? undefined, tenant: scope.value.tenant ?? undefined,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["verification-inbox", productId, "cases"] });
+      return result;
+    },
   });
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <ScopeBar effective={entry.product.effective_scope} value={scope.value} onChange={(dim, v) => scope.set(dim, v)} requireZoneTenant label="Verification scope" />
-        <button type="button" disabled={!scope.complete || sync.isPending} onClick={() => sync.mutate()} className={cn(buttonClass, "bg-primary text-white hover:bg-primary/90")}>
-          <RefreshCw className={cn("h-3.5 w-3.5", sync.isPending && "animate-spin")} aria-hidden="true" /> {sync.isPending ? "Syncing…" : "Sync submissions"}
-        </button>
+        {!caseId && <button type="button" disabled={!staffId || !scope.complete || sync.isFetching} onClick={() => void sync.refetch({ cancelRefetch: false })} className={cn(buttonClass, "bg-primary text-white hover:bg-primary/90")}>
+          <RefreshCw className={cn("h-3.5 w-3.5", sync.isFetching && "animate-spin")} aria-hidden="true" /> {sync.isFetching ? "Syncing…" : "Sync submissions"}
+        </button>}
       </div>
-      {sync.data && <p role="status" className="font-poppins text-[11px] text-muted-foreground">Read {sync.data.observed} records: {sync.data.inserted} new, {sync.data.updated} changed.</p>}
-      {sync.error && <p role="alert" className="font-poppins text-[11px] text-red-600 dark:text-red-400">{errorText(sync.error)}</p>}
+      {!caseId && sync.data && !sync.error && <p role="status" className="font-poppins text-[11px] text-muted-foreground">Submissions checked {sync.data.observed} · {sync.data.inserted} new, {sync.data.updated} changed.</p>}
+      {!caseId && sync.error && <p role="alert" className="font-poppins text-[11px] text-red-600 dark:text-red-400">{errorText(sync.error)}</p>}
       {caseId ? (
         <CaseView productId={productId} id={caseId} onBack={() => onCaseChange(null)} />
       ) : (

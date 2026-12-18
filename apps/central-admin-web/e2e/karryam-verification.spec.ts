@@ -26,8 +26,16 @@ for (const canEdit of [true, false]) {
     api.on("POST", decisions, ok({ decision: { id: "d1", status: "SUBMITTED" } }));
     const readback = base + "/decisions/d1/readback";
     api.on("POST", readback, ok({ decision: { id: "d1", status: "CONFIRMED" } }));
+    api.on("GET", base + "/cases", ok({ items: [item], next_cursor: null }));
+    api.on("POST", base + "/sync", ok({ observed: 1, inserted: 1, updated: 0 }));
+    await gotoWithEntitlements(page, "/dashboard/verification?product=karryam");
+    await expect(page.getByText("Submissions checked 1", { exact: false })).toBeVisible();
+    expect(api.callsTo("POST", base + "/sync")).toHaveLength(1);
+    expect(api.callsTo("POST", base + "/sync")[0].body).toMatchObject({ product_id: "karryam", scope });
+    expect(api.callsTo("POST", decisions)).toHaveLength(0);
     await gotoWithEntitlements(page, "/dashboard/verification?product=karryam&case=" + id);
     await expect(page.getByText("ref-1")).toBeVisible();
+    expect(api.callsTo("POST", base + "/sync")).toHaveLength(1);
     const button = page.getByRole("button", { name: "Approve", exact: true });
     await expect(button).toHaveCount(canEdit ? 1 : 0);
     if (!canEdit) return;
