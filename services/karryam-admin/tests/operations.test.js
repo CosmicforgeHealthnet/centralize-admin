@@ -61,8 +61,10 @@ test("a pricing draft edit settles only after Pricing reads back its matching sa
 
   const saved = { id: "draft-1", version_no: 2, status: "DRAFT", body_hash: "b".repeat(64) };
   h.fake.state.handlers["pricing.policy.draft.update"] = () => ({ result: { success: true, data: saved } });
-  let observed = { ...saved, body_hash: "c".repeat(64) };
-  h.fake.state.handlers["pricing.policy.version.read"] = () => ({ result: { success: true, data: observed } });
+  let observed = null;
+  h.fake.state.handlers["pricing.policy.version.read"] = () => observed
+    ? { result: { success: true, data: observed } }
+    : { status: 503, error: "capability_blocked" };
   const pending = await submit(h, command, { sections, approval });
   const [dispatched, initialRead] = h.fake.state.requests;
   assert.equal(dispatched.capability, "pricing.policy.draft.update");
@@ -73,6 +75,7 @@ test("a pricing draft edit settles only after Pricing reads back its matching sa
   assert.equal(pending.json.result?.status, "UNKNOWN_OUTCOME", JSON.stringify(pending.json));
   assert.equal(pending.json.result.executed, false);
   assert.equal((await submit(h, command, { sections, approval })).json.result.replay, true);
+  observed = { ...saved, body_hash: "c".repeat(64) };
   assert.equal((await read(h, command.command_id, { sections })).json.result.readback.state, "STILL_UNKNOWN");
   observed = saved;
   const confirmed = await read(h, command.command_id, { sections });
