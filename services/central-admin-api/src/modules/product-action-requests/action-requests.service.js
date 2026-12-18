@@ -123,6 +123,31 @@ function createActionRequestService({ store, pic, governance, access, audit, now
     metadata: { product_id: row.productId, section: row.section, capability_id: row.capabilityId, command_digest: row.commandDigest, status: row.status, ...metadata },
   });
 
+  async function recordExecutionOutcome({ req, actor, row, result, failure, readback = false }) {
+    const operation = result?.json?.result;
+    const httpStatus = result?.status ?? failure?.status ?? 503;
+    const bound = httpStatus >= 200 && httpStatus < 300 && operation?.operation_id === row.command.command_id &&
+      operation.capability_id === row.capabilityId && operation.outcome_known === true;
+    const succeeded = bound && operation.status === "SUCCEEDED" && operation.executed === true;
+    const refused = bound && ["FAILED", "REJECTED"].includes(operation.status);
+    // A missing operation during readback does not prove a dispatch failed.
+    const definiteRefusal = !readback && result?.json?.error && httpStatus >= 400 && httpStatus < 500 && ![408, 429].includes(httpStatus);
+    const status = succeeded ? "EXECUTED" : refused || definiteRefusal ? "EXECUTION_FAILED" : "EXECUTING";
+    if (readback && status === "EXECUTING") return row;
+    const reason = succeeded ? null : refused ? operation.reason_code : definiteRefusal
+      ? result.json.error.reason || result.json.error.code : failure?.reason || "AWAITING_OWNER_EVIDENCE";
+    const data = { status, executionHttpStatus: httpStatus, executionReason: reason ? String(reason).slice(0, 128) : null,
+      operationId: row.command.command_id };
+    if ((await store.transition(row.id, "EXECUTING", data)) !== 1) return load(row.id);
+    const updated = { ...row, ...data };
+    if (status !== "EXECUTING") {
+      await record(req, actor, succeeded ? "PRODUCT_ACTION_REQUEST_EXECUTED" : "PRODUCT_ACTION_REQUEST_EXECUTION_FAILED", updated, {
+        approver_id: row.approverId, http_status: httpStatus, reason: data.executionReason, readback,
+      });
+    }
+    return updated;
+  }
+
   return {
     async create({ actor, req, body = {} }) {
       const g = governed(body.product_id);
@@ -161,11 +186,15 @@ function createActionRequestService({ store, pic, governance, access, audit, now
       return rows.map((row) => view(row, now()));
     },
 
-    async get({ actor, id }) {
+    async get({ actor, id, req }) {
       const row = await load(id);
       const g = governed(row.productId);
       if (row.requesterId !== String(actor.id) && !access.grantsAllow(await access.effectiveGrants(actor, g.module), g.module, row.section, "VIEW")) {
         throw fail(404, "NOT_FOUND", "Action request not found");
+      }
+      if (req && row.status === "EXECUTING" && row.requesterId === String(actor.id)) {
+        const result = await pic.readOperation(req, row.productId, row.command.command_id).catch(() => null);
+        if (result) return view(await recordExecutionOutcome({ req, actor, row, result, readback: true }), now());
       }
       return view(row, now());
     },
@@ -226,17 +255,8 @@ function createActionRequestService({ store, pic, governance, access, audit, now
       } catch (err) {
         failure = { status: err.statusCode || 503, reason: err.code || "PRODUCT_INTEGRATION_UNAVAILABLE" };
       }
-      const ok = result && result.status >= 200 && result.status < 300 && !(result.json && result.json.error);
-      const reason = failure ? failure.reason : (!ok && result.json && result.json.error ? String(result.json.error.reason || result.json.error.code || "REFUSED") : null);
-      const operation = result && result.json && result.json.result ? (result.json.result.operation_id || result.json.result.operationId || null) : null;
-      const data = {
-        status: ok ? "EXECUTED" : "EXECUTION_FAILED", executionHttpStatus: failure ? failure.status : result.status,
-        executionReason: reason ? reason.slice(0, 128) : null, operationId: operation ? String(operation).slice(0, 128) : row.command.command_id,
-      };
-      await store.transition(row.id, "EXECUTING", data);
-      const updated = { ...row, status: "EXECUTING", executedAt: new Date(at), ...data };
-      await record(req, actor, ok ? "PRODUCT_ACTION_REQUEST_EXECUTED" : "PRODUCT_ACTION_REQUEST_EXECUTION_FAILED", updated, { approver_id: row.approverId, http_status: data.executionHttpStatus, reason: data.executionReason });
-      return { request: view(updated, now()), product_status: data.executionHttpStatus, product_response: result ? result.json : null };
+      const updated = await recordExecutionOutcome({ req, actor, row: { ...row, status: "EXECUTING", executedAt: new Date(at) }, result, failure });
+      return { request: view(updated, now()), product_status: updated.executionHttpStatus, product_response: result ? result.json : null };
     },
   };
 }

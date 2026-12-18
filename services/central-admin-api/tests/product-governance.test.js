@@ -206,7 +206,7 @@ function memoryStore() {
   };
 }
 
-function serviceFixture({ requirement = { hq_approval_required: true, risk: "R3", contract_revision: 4 }, submit } = {}) {
+function serviceFixture({ requirement = { hq_approval_required: true, risk: "R3", contract_revision: 4 }, submit, readOperation } = {}) {
   let clock = Date.UTC(2026, 11, 5, 9, 0, 0);
   const store = memoryStore();
   const audits = [];
@@ -216,8 +216,11 @@ function serviceFixture({ requirement = { hq_approval_required: true, risk: "R3"
     commandRequirement: async (_req, _p, capabilityId) => (capabilityId === "karryam.unknown" ? { status: 404, json: { success: false, error: { code: "NOT_FOUND", reason: "UNKNOWN_CAPABILITY" } } } : { status: 200, json: { result: { capability_id: capabilityId, ...requirement } } }),
     submitOperation: async (req, productId, cmd, claims) => {
       submissions.push({ actor: req.adminUser.id, productId, cmd, claims });
-      return submit ? submit(cmd, claims) : { status: 200, json: { success: true, result: { operation_id: cmd.command_id, status: "ACCEPTED" } } };
+      return submit ? submit(cmd, claims) : { status: 200, json: { success: true, result: {
+        operation_id: cmd.command_id, capability_id: cmd.capability_id, status: "SUCCEEDED", executed: true, outcome_known: true,
+      } } };
     },
+    readOperation: readOperation || (async () => ({ status: 404 })),
   };
   const service = createActionRequestService({
     store, pic, governance,
@@ -373,11 +376,43 @@ test("execute: a product refusal or transport failure still consumes the approva
     const r = await create(f, requester);
     await f.service.decide({ actor: approver, req: req(approver), id: r.id, decision: "APPROVE" });
     const out = await f.service.execute({ actor: requester, req: req(requester), id: r.id });
-    assert.equal(out.request.status, "EXECUTION_FAILED");
+    assert.equal(out.request.status, m === "refuse" ? "EXECUTION_FAILED" : "EXECUTING");
     assert.equal(out.request.execution_reason, m === "refuse" ? "HQ_APPROVAL_REQUIRED" : "PRODUCT_INTEGRATION_UNAVAILABLE");
-    assert.equal(f.audits.at(-1).action, "PRODUCT_ACTION_REQUEST_EXECUTION_FAILED");
+    assert.equal(f.audits.at(-1).action, m === "refuse" ? "PRODUCT_ACTION_REQUEST_EXECUTION_FAILED" : "PRODUCT_ACTION_REQUEST_APPROVED");
     await assert.rejects(() => f.service.execute({ actor: requester, req: req(requester), id: r.id }), (e) => e.code === "APPROVAL_ALREADY_USED");
   }
+});
+
+test("HTTP success without an authoritative outcome waits for the requester's original operation", async () => {
+  let commandSent;
+  let observed = null;
+  let reads = 0;
+  const f = serviceFixture({
+    submit: (cmd) => {
+      commandSent = cmd;
+      return { status: 200, json: { result: { operation_id: cmd.command_id, capability_id: cmd.capability_id, status: "UNKNOWN_OUTCOME", outcome_known: false } } };
+    },
+    readOperation: async (_req, product, id) => {
+      assert.equal(product, "karryam");
+      assert.equal(id, commandSent.command_id);
+      reads++;
+      return observed ? { status: 200, json: { result: observed } } : { status: 404 };
+    },
+  });
+  const requester = staff("req-readback", { isTeamLead: true });
+  const approver = { id: "sup-readback", tier: "SUPER", status: "ACTIVE", department: null };
+  const r = await create(f, requester);
+  await f.service.decide({ actor: approver, req: req(approver), id: r.id, decision: "APPROVE" });
+  assert.equal((await f.service.execute({ actor: requester, req: req(requester), id: r.id })).request.status, "EXECUTING");
+  await f.service.get({ actor: approver, req: req(approver), id: r.id });
+  assert.equal(reads, 0);
+  assert.equal((await f.service.get({ actor: requester, req: req(requester), id: r.id })).status, "EXECUTING");
+  observed = { operation_id: randomUUID(), capability_id: commandSent.capability_id, status: "SUCCEEDED", outcome_known: true, executed: true };
+  assert.equal((await f.service.get({ actor: requester, req: req(requester), id: r.id })).status, "EXECUTING");
+  observed.operation_id = commandSent.command_id;
+  assert.equal((await f.service.get({ actor: requester, req: req(requester), id: r.id })).status, "EXECUTED");
+  assert.equal(f.submissions.length, 1);
+  assert.equal(f.audits.filter((entry) => entry.action === "PRODUCT_ACTION_REQUEST_EXECUTED").length, 1);
 });
 
 test("list, get and cancel respect section visibility and the requester", async () => {

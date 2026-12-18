@@ -40,7 +40,7 @@ function createActionRequestRouter({ service, readiness, authenticate, requireAu
   });
   router.post("/", handle((req) => service.create({ actor: req.adminUser, req, body: req.body || {} })));
   router.get("/", handle((req) => service.list({ actor: req.adminUser, query: req.query || {} })));
-  router.get("/:id", handle((req) => service.get({ actor: req.adminUser, id: req.params.id })));
+  router.get("/:id", handle((req) => service.get({ actor: req.adminUser, id: req.params.id, req })));
   router.post("/:id/approve", recentMfa, handle((req) => service.decide({ actor: req.adminUser, req, id: req.params.id, decision: "APPROVE", note: req.body && req.body.note })));
   router.post("/:id/reject", recentMfa, handle((req) => service.decide({ actor: req.adminUser, req, id: req.params.id, decision: "REJECT", note: req.body && req.body.note })));
   router.post("/:id/cancel", handle((req) => service.cancel({ actor: req.adminUser, req, id: req.params.id })));
