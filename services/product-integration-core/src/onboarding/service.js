@@ -12,6 +12,7 @@ const { T, withTx } = require("../db");
 const { recordAudit } = require("../audit");
 const { authorizeStaff } = require("../authz");
 const { resolveEndpoint, clientFor, EndpointError } = require("../registry/endpoints");
+const { allowsDirectEnable } = require("../config/operations");
 const SM = require("./state-machine");
 const Operator = require("./operator");
 const policy = require("../registry/sync-policy");
@@ -620,9 +621,8 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
     },
 
     // Product-level switch for governed command forwarding (Section 11.3).
-    // Enabling needs integration.approve by someone other than the person
-    // who requested the registration or activated it, evidence, the
-    // current revision and an ENABLED product without unresolved drift.
+    // Direct enable only relaxes separation from the requester/activator.
+    // Permission, evidence, revision, lifecycle and drift checks always apply.
     // Disabling is an immediate stop (integration.suspend, reason code).
     // It never makes a capability executable by itself: the Product Admin
     // and its source still decide every command.
@@ -637,7 +637,8 @@ function createOnboarding({ pool, endpoints, trustStore, environment, now = Date
         if (enabled) {
           if (row.lifecycle_status !== "ENABLED") throw new OnboardingError("PRODUCT_NOT_ENABLED", 409);
           assertNoUnresolvedDrift(row);
-          if (!I.requireIndependentActor(subject.staffId, [row.requested_by, row.activated_by])) throw new SM.TransitionError("INDEPENDENT_APPROVER_REQUIRED", 403);
+          const direct = !operatorMode() && allowsDirectEnable(environment, row.product_id);
+          if (!direct && !I.requireIndependentActor(subject.staffId, [row.requested_by, row.activated_by])) throw new SM.TransitionError("INDEPENDENT_APPROVER_REQUIRED", 403);
         }
         if (row.operations_enabled === enabled) return { id, operations_enabled: enabled, revision: row.revision, changed: false };
         const { rows: [updated] } = await client.query(`UPDATE ${T}hq_product_admins SET operations_enabled = $2, revision = revision + 1 WHERE id = $1 AND revision = $3 RETURNING revision`, [id, enabled, expected_revision]);
