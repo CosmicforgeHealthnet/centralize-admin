@@ -229,3 +229,23 @@ Example (staging, order 39 `20261205_product_action_requests.sql`): run
 confirm; when it passes, run `migrate-apply` with the same inputs and confirm
 `APPLY_STAGING_MAIL_CHANGES`. The running staging image must already contain
 the files (deployed by the staging release), or preflight refuses.
+
+### Existing staging verification tables
+
+Leave `reconcile_verification` off for a new installation. After the staging
+DB owner reviews the diagnostic, the opt-in flag on the existing preflight
+and apply operations permits a complete collision for orders 39 and/or 40.
+Preflight identifies candidates only. Partial inbox tables, unrelated collisions
+and a broken ledger prefix still fail. Confirm the full pending range, including
+any earlier unrelated changes, before running apply.
+
+Apply restores the backup and checks the pinned DDL in temporary tables on
+the restored copy first. It repeats the checks under table locks on staging.
+The comparison covers ordered columns, types, defaults, nullability, constraints,
+FK targets, index definitions and predicates, audit enum members and trigger
+state. Any mismatch stops the transaction. A match adds a separate dated
+receipt in public.ca_verified_baselines with run ID and manifest hash. The
+original ledger and business rows are untouched by this comparison. The
+staging runner consults both evidence sources on later runs. Normal migrations
+still use the original ledger. Never use reconciliation to adopt a partially
+applied schema or to infer that a data migration ran.

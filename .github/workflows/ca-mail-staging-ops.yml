@@ -43,6 +43,8 @@ on:
       - .github/workflows/ca-mail-staging-ops.yml
       - .github/scripts/ca-mail-staging-ops.sh
       - .github/scripts/ca-manual-migration-window.py
+      - .github/scripts/ca-verification-reconcile.py
+      - .github/scripts/tests/ca-verification-reconcile.test.js
       - .github/scripts/tests/ca-manual-migration-window-test.sh
       - services/central-admin-api/prisma/manual-migrations/manifest.json
   workflow_dispatch:
@@ -57,6 +59,10 @@ on:
         type: choice
         options: [staging, production]
         default: staging
+      reconcile_verification:
+        description: "Staging only, after diagnostic review. Verify existing 39/40 tables against pinned DDL on restore and target."
+        type: boolean
+        default: false
       migrate_through:
         description: "migrate-preflight/apply: last manifest order to include (blank = last on staging, 37 on production)"
         required: false
@@ -79,6 +85,15 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ca_reconcile_test
+          POSTGRES_PASSWORD: disposable
+        ports:
+          - 5432/tcp
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 4s --health-retries 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -89,6 +104,17 @@ jobs:
           bash .github/scripts/tests/ca-manual-migration-window-test.sh
           bash -n infrastructure/product-admin/release/install-staging-capability.sh
           sha256sum .github/scripts/ca-mail-staging-ops.sh infrastructure/product-admin/release/install-staging-capability.sh
+
+      - name: Exercise exact verification baseline and reject drift on disposable PostgreSQL
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGDATABASE: ca_reconcile_test
+          PGUSER: postgres
+          PGPASSWORD: disposable
+        run: |
+          npm ci --prefix services/central-admin-api --omit=dev --ignore-scripts --no-audit
+          NODE_PATH="$PWD/services/central-admin-api/node_modules" node --test .github/scripts/tests/ca-verification-reconcile.test.js
 
   run:
     name: Mail ${{ inputs.operation }} (${{ inputs.target }})
@@ -193,7 +219,7 @@ jobs:
             f="infrastructure/mail/recovery/$t.pub"
             if [[ -f "$f" ]]; then cp "$f" "$staged/recovery-$t.pub"; fi
           done
-          tar -czf "$bundle" -C .github/scripts ca-mail-staging-ops.sh ca-manual-migration-window.py ca-host-ops.sh ca-mail-env-install.sh ca-mail-diagnose.js ca-marketing-access-diagnose.js -C "$GITHUB_WORKSPACE/services/central-admin-api/prisma/manual-migrations" manifest.json -C "$GITHUB_WORKSPACE/infrastructure/mail/nginx" ca-mail-upload-limits.conf.tpl -C "$GITHUB_WORKSPACE/infrastructure/mail/clamav" clamd.conf freshclam.conf -C "$staged" .
+          tar -czf "$bundle" -C .github/scripts ca-mail-staging-ops.sh ca-manual-migration-window.py ca-verification-reconcile.py ca-host-ops.sh ca-mail-env-install.sh ca-mail-diagnose.js ca-marketing-access-diagnose.js -C "$GITHUB_WORKSPACE/services/central-admin-api/prisma/manual-migrations" manifest.json -C "$GITHUB_WORKSPACE/infrastructure/mail/nginx" ca-mail-upload-limits.conf.tpl -C "$GITHUB_WORKSPACE/infrastructure/mail/clamav" clamd.conf freshclam.conf -C "$staged" .
           sha="$(sha256sum "$bundle" | cut -d' ' -f1)"
           echo "BUNDLE_SHA256=$sha" >> "$GITHUB_ENV"
           d="\$HOME/.ca-mail-staging/$sha"
@@ -254,10 +280,12 @@ jobs:
           OP: ${{ inputs.operation }}
           TARGET: ${{ inputs.target }}
           THROUGH: ${{ inputs.migrate_through }}
+          RECONCILE: ${{ inputs.reconcile_verification }}
           SSHPASS: ${{ secrets.PROD_PASSWORD }}
         run: |
           set -euo pipefail
           [[ -z "$THROUGH" || "$THROUGH" =~ ^[0-9]{1,4}$ ]]
+          [[ "$RECONCILE" != true || ( "$TARGET" == staging && "$GITHUB_REF" == refs/heads/staging && "$OP" == migrate-* ) ]] || exit 1
           ssh="$RUNNER_TEMP/ssh"
           d="\$HOME/.ca-mail-staging/$BUNDLE_SHA256"
           run="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -267,7 +295,7 @@ jobs:
             *) cmd="bash $d/ca-mail-staging-ops.sh --$OP"
                if [[ "$TARGET" == production ]]; then cmd="$cmd --target=production"; fi ;;
           esac
-          "$ssh" "cd $d && setsid nohup bash -c 'CA_MAIL_BUNDLE_DIR=$d CA_MIGRATE_THROUGH=$THROUGH $cmd > $d/run-$run.out 2>&1; echo \$? > $d/run-$run.rc' < /dev/null > /dev/null 2>&1 & echo started"
+          "$ssh" "cd $d && setsid nohup bash -c 'CA_MAIL_BUNDLE_DIR=$d CA_MIGRATE_THROUGH=$THROUGH CA_RECONCILE_VERIFICATION=$RECONCILE $cmd > $d/run-$run.out 2>&1; echo \$? > $d/run-$run.rc' < /dev/null > /dev/null 2>&1 & echo started"
           shown=0; : > run.out
           for _ in $(seq 1 250); do
             sleep 10

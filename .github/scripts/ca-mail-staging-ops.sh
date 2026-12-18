@@ -111,6 +111,7 @@ case "${1:-}" in
     unset window ;;
 esac
 readonly -a MIGRATIONS
+BASELINE_ORDERS=''
 PENDING_FROM=''   # set by migrate_preflight: first window order without a ledger row
 readonly MIGRATION_COUNT="${#MIGRATIONS[@]}"
 if (( MIGRATION_COUNT )); then
@@ -284,6 +285,15 @@ check_files() { # every window file present in the image with the manifest check
   return "$bad"
 }
 
+# Separate evidence for verified pre-existing staging tables. The migration
+# ledger itself is never backfilled. Duplicate receipts are an error.
+history_source() {
+  local db="$1"
+  if [[ "$target" == staging && "$(psql_db "$db" -c "SELECT to_regclass('public.ca_verified_baselines') IS NOT NULL")" == t ]]; then
+    echo "(SELECT file,sha256 FROM public.$LEDGER UNION ALL SELECT file,sha256 FROM public.ca_verified_baselines WHERE method='exact-postgresql-schema-v1' AND file IN ('20261205_product_action_requests.sql','20261206_hq_verification_inbox.sql')) AS known"
+  else echo "public.$LEDGER"; fi
+}
+
 ledger_rows() { # database -> number of ledger rows for the window (or 'no-ledger')
   local db="$1" files
   files="$(for e in "${MIGRATIONS[@]}"; do read -r _ f _ <<<"$e"; printf "'%s'," "$f"; done)"
@@ -292,7 +302,7 @@ SELECT to_regclass('public.$LEDGER') IS NOT NULL;
 SQL
 )" != t ]]; then echo no-ledger; return; fi
   psql_db "$db" <<SQL
-SELECT count(*) FROM public.$LEDGER WHERE file IN (${files%,});
+SELECT count(*) FROM $(history_source "$db") WHERE file IN (${files%,});
 SQL
 }
 
@@ -325,16 +335,22 @@ print("SELECT \x27TABLE \x27 || c.relname FROM pg_class c JOIN pg_namespace n ON
 }
 
 apply_all() { # database -> applies the pending window files in order, one transaction per file incl. its ledger row
-  local db="$1" entry order file sha
+  local db="$1" entry order file sha receipt
   psql_db "$db" <<SQL >/dev/null
 CREATE TABLE IF NOT EXISTS public.$LEDGER (file TEXT PRIMARY KEY, sha256 TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);
 SQL
   for entry in "${MIGRATIONS[@]}"; do
     read -r order file sha <<<"$entry"
     if [[ "$(psql_db "$db" -v "f=$file" <<SQL
-SELECT count(*) FROM public.$LEDGER WHERE file = :'f';
+SELECT count(*) FROM $(history_source "$db") WHERE file = :'f';
 SQL
 )" == 1 ]]; then echo "  $db order $order already recorded; skipped"; continue; fi
+    if [[ "$target" == staging && " $BASELINE_ORDERS " == *" $order "* ]]; then
+      receipt="$(migration_sql "$file" | python3 -I "$BUNDLE_DIR/ca-verification-reconcile.py" "$file" "$sha" "$RUN_ID")" || return 1
+      psql_db "$db" --single-transaction <<<"$receipt" >/dev/null || return 1
+      echo "  $db order $order verified existing schema (separate baseline receipt)"
+      continue
+    fi
     { migration_sql "$file"; printf "\nINSERT INTO public.%s (file, sha256) VALUES ('%s', '%s');\n" "$LEDGER" "$file" "$sha"; } \
       | psql_db "$db" --single-transaction >/dev/null \
       || { echo "  $db order $order ($file) FAILED; its transaction was rolled back" >&2; return 1; }
@@ -356,7 +372,7 @@ recorded_mismatches() { # database -> window files whose ledger checksum differs
   for entry in "${MIGRATIONS[@]}"; do
     read -r _ file sha <<<"$entry"
     got="$(psql_db "$db" -v "f=$file" <<SQL
-SELECT coalesce(max(sha256), '') FROM public.$LEDGER WHERE file = :'f';
+SELECT coalesce(max(sha256), '') FROM $(history_source "$db") WHERE file = :'f';
 SQL
 )"
     [[ -z "$got" || "$got" == "$sha" ]] || printf '%s ' "$file"
@@ -368,7 +384,7 @@ first_pending() { # database -> order of the first window file without a ledger 
   for entry in "${MIGRATIONS[@]}"; do
     read -r order file _ <<<"$entry"
     count="$(psql_db "$db" -v "f=$file" <<SQL
-SELECT count(*) FROM public.$LEDGER WHERE file = :'f';
+SELECT count(*) FROM $(history_source "$db") WHERE file = :'f';
 SQL
 )"
     if [[ "$count" == 0 ]]; then [[ -n "$pending" ]] || pending="$order"
@@ -418,8 +434,20 @@ migrate_preflight() {
   PENDING_FROM="$from"
   info "pending: orders $from-${RANGE#*-} ($(( ${RANGE#*-} - from + 1 )) files)"
   local hits; hits="$(collisions "$DEST" "$from")"
-  if [[ -n "$hits" ]]; then fail "objects created by pending orders $from+ already exist in $DEST (partial state): $(tr '\n' ',' <<<"$hits")"; return 1; fi
-  pass "none of the $(created_objects "$from" | wc -l) tables/types created by pending orders $from+ exist yet in $DEST (no collision)"
+  if [[ -n "$hits" ]]; then
+    if [[ "$target" != staging || "${CA_RECONCILE_VERIFICATION:-false}" != true ]]; then
+      fail "objects created by pending orders $from+ already exist in $DEST (partial state): $(tr '\n' ',' <<<"$hits")"; return 1
+    fi
+    case "$hits" in
+      'TABLE product_action_requests') BASELINE_ORDERS=39 ;;
+      $'TABLE hq_verification_cases\nTABLE hq_verification_decisions') BASELINE_ORDERS=40 ;;
+      $'TABLE hq_verification_cases\nTABLE hq_verification_decisions\nTABLE product_action_requests') BASELINE_ORDERS='39 40' ;;
+      *) fail 'partial or unrelated collision; manual review required'; return 1 ;;
+    esac
+    info "candidate existing schemas $BASELINE_ORDERS; exact equivalence mandatory in restore rehearsal and on target"
+  else
+    pass "none of the $(created_objects "$from" | wc -l) tables/types created by pending orders $from+ exist yet in $DEST (no collision)"
+  fi
   info "Mail flags in the running $target app: $(mail_flags)"
   verify_app 3 && pass "$target app: Prisma on cosmicforge_admin, AdminUser, health, synthetic login 401" || { fail "$target app does not verify"; return 1; }
 }
@@ -446,7 +474,7 @@ SQL
   apply_all "$scratch" || { fail 'rehearsal on the restored copy failed; cosmicforge_admin was NOT changed'; return 1; }
   verify_applied "$scratch" || { fail 'rehearsal verification failed; cosmicforge_admin was NOT changed'; return 1; }
   # Every pre-existing table keeps its row count (the ledger itself gains one row per applied file).
-  grep -v "^public\.$LEDGER|" "$run_dir/source-counts.txt" > "$run_dir/existing-counts.txt" || true
+  grep -Ev "^public\.($LEDGER|ca_verified_baselines)\|" "$run_dir/source-counts.txt" > "$run_dir/existing-counts.txt" || true
   table_counts "$scratch" | sort | grep -Fxf "$run_dir/existing-counts.txt" > "$run_dir/rehearsal-kept.txt" || true
   cmp -s "$run_dir/rehearsal-kept.txt" "$run_dir/existing-counts.txt" || { fail 'rehearsal changed existing table row counts; cosmicforge_admin was NOT changed'; return 1; }
   pass "rehearsal: orders $PENDING_FROM-${RANGE#*-} applied to the restored copy, $RANGE verified, every existing table row count unchanged"
