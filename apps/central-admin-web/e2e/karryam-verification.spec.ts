@@ -1,0 +1,47 @@
+import { test, expect, signIn, defaultMocks, ok, gotoWithEntitlements, SUPER_USER } from "./fixtures";
+import { productsReply, envelope, cfmeetCapabilities } from "./product-fixtures";
+
+for (const canEdit of [true, false]) {
+  const scenario = canEdit ? "requires confirmation and reads back the direct decision" : "shows evidence without decision buttons";
+  test("Karryam verification inbox " + scenario, async ({ page, api }) => {
+    await signIn(page, SUPER_USER);
+    defaultMocks(api, SUPER_USER);
+    const id = "case-fixture";
+    const base = "/api/verification/inbox";
+    const decisions = base + "/cases/" + id + "/decisions";
+    const scope = { market: "NG", organization: "karryam", zone: "lagos", tenant: "tenant" };
+    api.on("GET", "/api/products", productsReply([{
+      product_id: "karryam", display_name: "Karryam", available: true, lifecycle_status: "ENABLED",
+      effective_scope: Object.fromEntries(Object.entries(scope).map(([k, v]) => [k, [v]])), role: "verification.reviewer",
+    }]));
+    api.on("GET", "/api/products/karryam/capabilities", envelope({
+      capabilities: [{ ...cfmeetCapabilities().capabilities[0], id: "karryam.verification.read" }],
+    }, { product_id: "karryam" }));
+    const item = {
+      id, product_id: "karryam", subject_type: "TAXI_DRIVER", subject_id: "driver-1", source_service: "taxi",
+      case_kind: "provider-cases", case_reference: "case-1", status: "PENDING_REVIEW", source_version: 3,
+      scope, decidable: canEdit, document_refs: [{ kind: "LICENSE", reference: "ref-1" }],
+    };
+    api.on("GET", base + "/cases/" + id, ok({ case: item, decisions: [] }));
+    api.on("POST", decisions, ok({ decision: { id: "d1", status: "SUBMITTED" } }));
+    const readback = base + "/decisions/d1/readback";
+    api.on("POST", readback, ok({ decision: { id: "d1", status: "CONFIRMED" } }));
+    await gotoWithEntitlements(page, "/dashboard/verification?product=karryam&case=" + id);
+    await expect(page.getByText("ref-1")).toBeVisible();
+    const button = page.getByRole("button", { name: "Approve", exact: true });
+    await expect(button).toHaveCount(canEdit ? 1 : 0);
+    if (!canEdit) return;
+
+    await button.click();
+    await page.locator("textarea").fill("Evidence reviewed");
+    page.once("dialog", dialog => dialog.dismiss());
+    await button.last().click();
+    expect(api.callsTo("POST", decisions)).toHaveLength(0);
+    page.once("dialog", dialog => dialog.accept());
+    await button.last().click();
+    await expect.poll(() => api.callsTo("POST", readback).length).toBe(1);
+    expect(api.callsTo("POST", decisions)).toHaveLength(1);
+    expect(api.callsTo("POST", decisions)[0].body).toMatchObject({ action: "APPROVE", expected_version: 3 });
+    expect(api.callsTo("POST", /product-action-requests/)).toHaveLength(0);
+  });
+}

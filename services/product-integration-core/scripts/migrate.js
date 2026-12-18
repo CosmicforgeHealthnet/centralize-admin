@@ -1,6 +1,6 @@
 "use strict";
 
-// Usage: PIC_MIGRATION_DATABASE_URL=... [PIC_RUNTIME_ROLE=pic_runtime] node scripts/migrate.js [--preview]
+// Usage: PIC_MIGRATION_DATABASE_URL=... [PIC_RUNTIME_ROLE=pic_runtime] node scripts/migrate.js [--preview | --compatible-only]
 // Uses the migration credential only. The runtime role must already exist
 // (provisioned by an operator); this script never creates roles or
 // passwords. --preview is a read-only preflight that changes nothing.
@@ -22,7 +22,7 @@ async function main() {
       if (!result.ok) process.exitCode = 2;
       return;
     }
-    const results = await migrate(client, { runtimeRole: process.env.PIC_RUNTIME_ROLE || null, log: (e) => console.log(JSON.stringify(e)) });
+    const results = await migrate(client, { compatibleOnly: process.argv.includes("--compatible-only"), runtimeRole: process.env.PIC_RUNTIME_ROLE || null, log: (e) => console.log(JSON.stringify(e)) });
     console.log(JSON.stringify({ event: "migrations_complete", results }));
   } finally {
     await client.end();

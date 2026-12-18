@@ -88,11 +88,24 @@ async function applyRuntimeGrants(client, role) {
   }
 }
 
-async function migrate(client, { runtimeRole = null, dir = MIGRATIONS_DIR, log = () => {} } = {}) {
+// Only the audited 005 -> 006 transition is compatible with both app
+// versions. It preserves all existing rows and grants. Recheck the exact
+// bytes and ledger under the lock, even after a successful host preview.
+function compatibleUpgrade(recorded, pending) {
+  return pending.length === 0 || (recorded.length === 5 && pending.length === 1 &&
+    pending[0].version.startsWith("006_") &&
+    pending[0].checksum === "444d52938d5798581c98a6e08d44b164a99c8b8a1384d07bb19be6b716c3384c");
+}
+
+async function migrate(client, { compatibleOnly = false, runtimeRole = null, dir = MIGRATIONS_DIR, log = () => {} } = {}) {
   if (runtimeRole !== null && !ROLE.test(runtimeRole)) throw new Error("runtime_role_invalid");
   const migrations = listMigrations(dir);
   await client.query("SELECT pg_advisory_lock($1)", [LOCK_KEY]);
   try {
+    if (compatibleOnly) {
+      const plan = await previewFiles(client, runtimeRole, migrations);
+      if (!plan.automatic_compatible) throw new Error("AUTOMATIC_MIGRATION_NOT_COMPATIBLE");
+    }
     if (runtimeRole) {
       const { rows: [me] } = await client.query("SELECT current_user AS u");
       if (me.u === runtimeRole) throw new Error("runtime_role_rejected:RUNTIME_ROLE_IS_MIGRATION_ROLE");
@@ -113,6 +126,7 @@ async function migrate(client, { runtimeRole = null, dir = MIGRATIONS_DIR, log =
       }
       await client.query("BEGIN");
       try {
+        if (compatibleOnly) await client.query("SET LOCAL lock_timeout = '5s'");
         await client.query(m.sql);
         await client.query(`INSERT INTO ${LEDGER} (version, checksum) VALUES ($1, $2)`, [m.version, m.checksum]);
         await client.query("COMMIT");
@@ -135,7 +149,10 @@ async function migrate(client, { runtimeRole = null, dir = MIGRATIONS_DIR, log =
 
 /** Read-only preflight in a READ ONLY transaction that is rolled back. */
 async function preview(client, { runtimeRole = null, dir = MIGRATIONS_DIR } = {}) {
-  const migrations = listMigrations(dir);
+  return previewFiles(client, runtimeRole, listMigrations(dir));
+}
+
+async function previewFiles(client, runtimeRole, migrations) {
   await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
   try {
     const { rows: [server] } = await client.query("SELECT current_setting('server_version_num')::int AS version, current_user AS role");
@@ -169,6 +186,7 @@ async function preview(client, { runtimeRole = null, dir = MIGRATIONS_DIR } = {}
       schema: SCHEMA, server_version_num: server.version, migration_role: server.role,
       applied: recorded.map((r) => ({ version: r.version, checksum: r.checksum, applied_at: r.applied_at.toISOString() })),
       pending, changed, row_estimates: estimates, required_extensions: [], runtime,
+      automatic_compatible: errors.length === 0 && compatibleUpgrade(recorded, pending),
       backup_required: pending.length > 0,
       requirements: pending.length ? ["PRE_MIGRATION_BACKUP_VERIFIED_RESTORABLE", "RUN_WITH_MIGRATION_CREDENTIAL_ONLY", "APPLICATION_IMAGE_COMPATIBLE_WITH_BOTH_SCHEMAS"] : [],
       errors, warnings, ok: errors.length === 0,

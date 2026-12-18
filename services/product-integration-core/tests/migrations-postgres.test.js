@@ -128,3 +128,22 @@ test("backup and restore of the registry schema preserves data, ledger and appen
     await target.drop();
   }
 });
+
+test("automatic upgrade from 005 accepts only the pinned certification migration", { skip }, async (t) => {
+  const { preview } = require("../src/db/migrate");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pic-upgrade-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const files = listMigrations();
+  for (const m of files.slice(0, 5)) fs.writeFileSync(path.join(dir, m.file), m.sql);
+  const ctx = await db.createDisposableDatabase({ migrationsDir: dir });
+  t.after(() => ctx.drop());
+  const opts = { runtimeRole: ctx.runtimeRole, dir, compatibleOnly: true };
+  const upgrade = files[5];
+  fs.writeFileSync(path.join(dir, upgrade.file), upgrade.sql + "\n-- changed");
+  assert.equal((await preview(ctx.migClient, opts)).automatic_compatible, false);
+  await assert.rejects(migrate(ctx.migClient, opts), /AUTOMATIC_MIGRATION_NOT_COMPATIBLE/);
+  fs.writeFileSync(path.join(dir, upgrade.file), upgrade.sql);
+  assert.equal((await preview(ctx.migClient, opts)).automatic_compatible, true);
+  assert.equal((await migrate(ctx.migClient, opts))[5].status, "APPLIED");
+  assert.deepEqual((await preview(ctx.migClient, opts)).pending, []);
+});
