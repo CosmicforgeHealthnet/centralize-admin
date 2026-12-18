@@ -334,6 +334,17 @@ print("SELECT \x27TABLE \x27 || c.relname FROM pg_class c JOIN pg_namespace n ON
     | psql_db "$db"
 }
 
+check_original_schemas() {
+  local db="$1" entry order file sha
+  for entry in "${MIGRATIONS[@]}"; do
+    read -r order file sha <<<"$entry"
+    [[ " $BASELINE_ORDERS " == *" $order "* ]] || continue
+    migration_sql "$file" | python3 -I "$BUNDLE_DIR/ca-verification-reconcile.py" "$file" "$sha" "$RUN_ID" check \
+      | psql_db "$db" --single-transaction >/dev/null || return 1
+    echo "  $db order $order original definitions verified before target apply"
+  done
+}
+
 apply_all() { # database -> applies the pending window files in order, one transaction per file incl. its ledger row
   local db="$1" entry order file sha receipt
   psql_db "$db" <<SQL >/dev/null
@@ -346,7 +357,9 @@ SELECT count(*) FROM $(history_source "$db") WHERE file = :'f';
 SQL
 )" == 1 ]]; then echo "  $db order $order already recorded; skipped"; continue; fi
     if [[ "$target" == staging && " $BASELINE_ORDERS " == *" $order "* ]]; then
-      receipt="$(migration_sql "$file" | python3 -I "$BUNDLE_DIR/ca-verification-reconcile.py" "$file" "$sha" "$RUN_ID")" || return 1
+      local comparison=target
+      if [[ "$db" == "$scratch" && "$db" != "$DEST" ]]; then comparison=restore; fi
+      receipt="$(migration_sql "$file" | python3 -I "$BUNDLE_DIR/ca-verification-reconcile.py" "$file" "$sha" "$RUN_ID" "$comparison")" || return 1
       psql_db "$db" --single-transaction <<<"$receipt" >/dev/null || return 1
       echo "  $db order $order verified existing schema (separate baseline receipt)"
       continue
@@ -509,6 +522,11 @@ SQL
   cmp -s "$run_dir/rehearsal-kept.txt" "$run_dir/existing-counts.txt" || { fail 'rehearsal changed existing table row counts; cosmicforge_admin was NOT changed'; return 1; }
   pass "rehearsal: orders $PENDING_FROM-${RANGE#*-} applied to the restored copy, $RANGE verified, every existing table row count unchanged"
   drop_scratch
+  # Before even order 38, require strict original DDL on the target. Each
+  # receipt repeats the locked check in its own transaction at apply time.
+  if [[ "$target" == staging && -n "$BASELINE_ORDERS" ]]; then
+    check_original_schemas "$DEST" || { fail 'original target schema mismatch, no target changes'; return 1; }
+  fi
   # Real apply.
   apply_all "$DEST" || { fail "apply stopped; files before the failing one are committed and recorded in the ledger. Rollback scripts: docs/sql/*-rollback.sql. Backup: $run_dir/$DEST.dump"; return 1; }
   verify_applied "$DEST" || { fail "verification after apply failed; backup: $run_dir/$DEST.dump"; return 1; }

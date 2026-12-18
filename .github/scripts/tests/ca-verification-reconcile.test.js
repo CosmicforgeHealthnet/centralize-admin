@@ -23,6 +23,8 @@ test("staging verification baseline verifies every object without marking migrat
   }
   for (const [i,change] of [
     [0,"ALTER TABLE product_action_requests DROP COLUMN reason"],
+    [0,"ALTER TABLE product_action_requests ALTER COLUMN created_at TYPE timestamptz(3)"],
+    [1,"ALTER TABLE hq_verification_cases ALTER COLUMN row_version SET DEFAULT 2"],
     [0,'ALTER TABLE product_action_requests DROP CONSTRAINT "CHK_product_action_requests_independent"'],
     [1,'DROP INDEX "UQ_hq_verification_decisions_open"'],
     [1,"ALTER TABLE hq_verification_cases ADD COLUMN unreviewed boolean"],

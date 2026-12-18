@@ -18,15 +18,6 @@ docker() {
   fi
   command docker "$@"
 }
-staging_snapshot_backup
-grep -Fxq 'public.live_records|1' "$run_dir/source-counts.txt"
-[[ "$(table_counts "$DEST")" == 'public.live_records|2' ]]
-psql_db postgres -c 'CREATE DATABASE restore_test'
-docker exec -i "$DB" pg_restore -U postgres --exit-on-error --single-transaction -d restore_test < "$run_dir/$DEST.dump"
-table_counts restore_test | sort > "$run_dir/restore"
-cmp "$run_dir/source-counts.txt" "$run_dir/restore"
-echo 'PASS accurate staging backup with concurrent insert'
-
 # Rehearse the observed 38-43 window on a disposable restore with both
 # unrecorded table groups. Then run it again without reconciliation enabled.
 BUNDLE_DIR=$(dirname "$ops")
@@ -39,16 +30,31 @@ RANGE=38-43
 RUN_ID=20261218T100000Z-1
 LEDGER=social_manual_migrations
 BASELINE_ORDERS='39 40'
-psql_db restore_test <<'SQL'
+psql_db "$DEST" <<'SQL'
 CREATE TYPE "AuditAction" AS ENUM ('TEST');
 CREATE TYPE "Department" AS ENUM ('TEST');
 SQL
 for i in 1 2; do
   read -r order file sha <<<"${MIGRATIONS[i]}"
-  migration_sql "$file" | psql_db restore_test --single-transaction >/dev/null
+  migration_sql "$file" | psql_db "$DEST" --single-transaction >/dev/null
 done
+staging_snapshot_backup
+grep -Fxq 'public.live_records|1' "$run_dir/source-counts.txt"
+table_counts "$DEST" | grep -Fx 'public.live_records|2'
+psql_db postgres -c 'CREATE DATABASE restore_test'
+docker exec -i "$DB" pg_restore -U postgres --exit-on-error --single-transaction -d restore_test < "$run_dir/$DEST.dump"
+table_counts restore_test | sort > "$run_dir/restore"
+cmp "$run_dir/source-counts.txt" "$run_dir/restore"
+echo 'PASS accurate staging backup with concurrent insert'
+
+scratch=restore_test
 apply_all restore_test
 verify_applied restore_test
+psql_db "$DEST" -c 'CREATE TABLE public.social_manual_migrations(file text primary key, sha256 text, applied_at timestamptz)'
+check_original_schemas "$DEST"
+[[ "$(psql_db "$DEST" -c "SELECT to_regclass('public.ca_verified_baselines') IS NULL")" == t ]]
+apply_all "$DEST"
+verify_applied "$DEST"
 BASELINE_ORDERS=''
 apply_all restore_test
 verify_applied restore_test

@@ -36,7 +36,32 @@ $$;
 """
 
 
-def generate(file, checksum, run, body):
+# pg_dump emits PostgreSQL's deparsed definitions. On restore, for example,
+# ARRAY[...]::text[] can become ARRAY[element::text,...]. Reparse ONLY the
+# pinned temporary reference objects on the scratch database. No broad text
+# substitutions or relaxation of the target comparison.
+RESTORED_REFERENCE = """
+DO $restore$
+DECLARE ref record;
+BEGIN
+ FOR ref IN SELECT conrelid::regclass AS parent, conname, pg_get_constraintdef(oid) AS ddl
+            FROM pg_constraint WHERE connamespace=pg_my_temp_schema() AND contype='c' LOOP
+   EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I, ADD CONSTRAINT %I %s',
+                  ref.parent, ref.conname, ref.conname, ref.ddl);
+ END LOOP;
+ FOR ref IN SELECT indexrelid::regclass AS idx, pg_get_indexdef(indexrelid) AS ddl
+            FROM pg_index JOIN pg_class ON oid=indrelid
+            WHERE relnamespace=pg_my_temp_schema() AND indpred IS NOT NULL LOOP
+   EXECUTE format('DROP INDEX %s', ref.idx);
+   EXECUTE ref.ddl;
+ END LOOP;
+END $restore$;
+"""
+
+
+def generate(file, checksum, run, body, mode="target"):
+    if mode not in ("target", "restore", "check"):
+        raise ValueError("invalid verification mode")
     pinned, tables = FILES[file]
     body = body.replace("\r\n", "\n")
     if (checksum != pinned or hashlib.sha256(body.encode()).hexdigest() != pinned
@@ -54,6 +79,7 @@ SET LOCAL search_path=pg_catalog,pg_temp;
 LOCK TABLE {names} IN SHARE UPDATE EXCLUSIVE MODE;
 LOCK TABLE public.social_manual_migrations IN SHARE ROW EXCLUSIVE MODE;
 {shadow}
+{RESTORED_REFERENCE if mode == "restore" else ""}
 {FINGERPRINT}
 DO $check$
 DECLARE n text; actual oid; expected jsonb;
@@ -77,13 +103,16 @@ BEGIN
  END LOOP;
 END $check$;
 SET LOCAL search_path=pg_catalog,pg_temp;
+""" + ("" if mode == "check" else f"""
 CREATE TABLE IF NOT EXISTS public.ca_verified_baselines (
  file text PRIMARY KEY, sha256 text NOT NULL, verified_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  verified_by text NOT NULL DEFAULT current_user, run_id text NOT NULL, method text NOT NULL);
 INSERT INTO public.ca_verified_baselines(file,sha256,run_id,method)
  VALUES ('{file}','{pinned}','{run}','exact-postgresql-schema-v1');
-"""
+""")
 
 
 if __name__ == "__main__":
-    print(generate(*sys.argv[1:], sys.stdin.read()))
+    if len(sys.argv) not in (4, 5):
+        raise ValueError("invalid arguments")
+    print(generate(*sys.argv[1:4], sys.stdin.read(), *sys.argv[4:]))
