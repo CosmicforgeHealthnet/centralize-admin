@@ -634,6 +634,13 @@
       "branches": 93
     },
     {
+      "path": "services/product-integration-core/src/config/operations.js",
+      "category": "owner_delegation",
+      "purpose": "Staging staff lifecycle boundary and exact verification approval policy migration",
+      "lines": 100,
+      "branches": 95
+    },
+    {
       "path": "services/product-integration-core/src/onboarding/operator.js",
       "category": "owner_delegation",
       "purpose": "Root-only signed staging operator delegation, exact pilot scope, short expiry, revocation and OPERATOR audit identity",

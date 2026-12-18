@@ -68,6 +68,10 @@ test("only the exact legacy list can migrate, still requiring review and MFA", (
   after.capabilities[1].requires_recent_mfa = false;
   assert.equal(compare().decision, "BREAKING");
   after.capabilities[1].requires_recent_mfa = true;
+  // An unrelated removal must still block activation in the same revision.
+  const removed = after.capabilities.shift();
+  assert.equal(compare().decision, "BREAKING");
+  after.capabilities.unshift(removed);
   before.capabilities[1].approval_actions.push("OTHER");
   assert.equal(compare().decision, "BREAKING");
 });
