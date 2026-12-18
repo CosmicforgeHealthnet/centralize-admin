@@ -336,7 +336,7 @@ function CaseView({ productId, id, onBack }: { productId: string; id: string; on
               </dl>
             </div>
 
-            {c.case_kind === "provider-cases" ? (
+            {c.case_kind === "provider-cases" || c.case_kind === "vendor-cases" ? (
               <CaseDocuments productId={productId} item={c} />
             ) : (
               <section aria-label="Documents" className="flex flex-col gap-2">
