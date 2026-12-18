@@ -19,10 +19,50 @@ const TYPES = Object.freeze({
 const MAX_TTL_SECONDS = 60;
 const OPAQUE = /^[A-Za-z0-9][A-Za-z0-9._:@-]{0,127}$/;
 const COMMON_CLAIMS = ["iss", "aud", "sub", "sid", "iat", "exp", "jti", "auth_time", "mfa_at", "bnd"];
+// Optional HQ-governance claims (Karryam admin-bridge build plan, C3):
+//   sections  the staff member's effective HQ grants for the product's HQ
+//             module, compact form [{"s":"<section>","m":"VIEW"|"EDIT"}]
+//   approval  an HQ product action approval bound to one command digest
+//             (operation.submit only).
+// Both are optional: tokens without them (CF Meet, HealthNet, ...) are
+// byte-for-byte unchanged and verify exactly as before.
+const GOVERNANCE_CLAIMS = ["sections", "approval"];
 const CLAIMS = Object.freeze({
-  [TYPES.HQ]: [...COMMON_CLAIMS, "tier", "dept"],
-  [TYPES.PRODUCT]: [...COMMON_CLAIMS, "product_id", "action", "dataset_id", "scope", "role", "grant_id"],
+  [TYPES.HQ]: [...COMMON_CLAIMS, "tier", "dept", ...GOVERNANCE_CLAIMS],
+  [TYPES.PRODUCT]: [...COMMON_CLAIMS, "product_id", "action", "dataset_id", "scope", "role", "grant_id", ...GOVERNANCE_CLAIMS],
 });
+const SECTION = /^[a-z][a-z0-9_-]{0,63}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const DIGEST = /^sha256:[0-9a-f]{64}$/;
+const APPROVAL_KEYS = ["id", "requester", "approver", "approved_at", "expires_at", "command_digest", "section"];
+const MAX_SECTIONS = 64;
+const MAX_APPROVAL_SECONDS = 86400;
+
+// Shape of the optional governance claims. Semantic checks that need the
+// request (requester == sub, digest == body) belong to the verifier's caller.
+function validSections(value) {
+  if (!Array.isArray(value) || value.length > MAX_SECTIONS) return false;
+  const seen = new Set();
+  for (const entry of value) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+    const keys = Object.keys(entry);
+    if (keys.length !== 2 || !keys.includes("s") || !keys.includes("m")) return false;
+    if (!SECTION.test(String(entry.s)) || !["VIEW", "EDIT"].includes(entry.m) || seen.has(entry.s)) return false;
+    seen.add(entry.s);
+  }
+  return true;
+}
+
+function validApproval(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  if (keys.length !== APPROVAL_KEYS.length || !APPROVAL_KEYS.every((k) => keys.includes(k))) return false;
+  if (!UUID.test(String(value.id)) || !OPAQUE.test(String(value.requester)) || !OPAQUE.test(String(value.approver))) return false;
+  if (value.requester === value.approver) return false;
+  if (!Number.isInteger(value.approved_at) || !Number.isInteger(value.expires_at) || value.approved_at <= 0) return false;
+  if (value.expires_at <= value.approved_at || value.expires_at > value.approved_at + MAX_APPROVAL_SECONDS) return false;
+  return DIGEST.test(String(value.command_digest)) && SECTION.test(String(value.section));
+}
 
 class DelegationError extends Error {
   constructor(reason) {
@@ -54,6 +94,9 @@ function signDelegation(claims, { key, kid, typ, now = Date.now(), ttlSeconds = 
   const iat = Math.floor(now / 1000);
   const body = { jti: randomUUID(), iat, exp: iat + ttlSeconds, mfa_at: null, ...claims };
   for (const key of Object.keys(body)) if (!CLAIMS[typ].includes(key)) throw new DelegationError("CLAIM_NOT_ALLOWED:" + key);
+  for (const key of GOVERNANCE_CLAIMS) if (body[key] === undefined) delete body[key];
+  if (body.sections !== undefined && !validSections(body.sections)) throw new DelegationError("SECTIONS_INVALID");
+  if (body.approval !== undefined && !validApproval(body.approval)) throw new DelegationError("APPROVAL_INVALID");
   const header = b64(JSON.stringify({ alg: "HS256", typ, kid }));
   const payload = b64(JSON.stringify(body));
   const signature = createHmac("sha256", keyBytes(key)).update(header + "." + payload).digest("base64url");
@@ -71,7 +114,8 @@ function parseSegment(segment) {
 }
 
 /**
- * Verifies a delegation token. `keys` maps kid -> { key: Buffer, notAfter? }.
+ * Verifies a delegation token. `keys` maps kid -> { key: Buffer, notAfter?, revoked? }.
+ * A revoked key ID (emergency revocation) is refused even before expiry.
  * `binding` must be the server-computed requestBinding of the actual request.
  * Replay (jti) protection is the caller's responsibility (durable store).
  */
@@ -86,6 +130,7 @@ function verifyDelegation(token, { keys, typ, issuer, audience, binding, now = D
   }
   const entry = keys && Object.prototype.hasOwnProperty.call(keys, header.kid) ? keys[header.kid] : null;
   if (!entry) throw new DelegationError("KEY_UNKNOWN");
+  if (entry.revoked === true) throw new DelegationError("KEY_REVOKED");
   if (entry.notAfter && Date.parse(entry.notAfter) <= now) throw new DelegationError("KEY_EXPIRED");
   const expected = createHmac("sha256", keyBytes(entry)).update(rawHeader + "." + rawPayload).digest();
   const supplied = Buffer.from(rawSignature, "base64url");
@@ -105,7 +150,9 @@ function verifyDelegation(token, { keys, typ, issuer, audience, binding, now = D
   if (claims.mfa_at !== null && (!Number.isInteger(claims.mfa_at) || claims.mfa_at > claims.iat + 5)) throw new DelegationError("MFA_TIME_INVALID");
   if (typeof claims.bnd !== "string" || !/^[0-9a-f]{64}$/.test(claims.bnd)) throw new DelegationError("BINDING_MISSING");
   if (!binding || claims.bnd !== binding) throw new DelegationError("BINDING_MISMATCH");
+  if (claims.sections !== undefined && !validSections(claims.sections)) throw new DelegationError("SECTIONS_INVALID");
+  if (claims.approval !== undefined && !validApproval(claims.approval)) throw new DelegationError("APPROVAL_INVALID");
   return claims;
 }
 
-module.exports = { TYPES, MAX_TTL_SECONDS, DelegationError, requestBinding, signDelegation, verifyDelegation };
+module.exports = { TYPES, MAX_TTL_SECONDS, MAX_APPROVAL_SECONDS, DelegationError, validSections, validApproval, requestBinding, signDelegation, verifyDelegation };

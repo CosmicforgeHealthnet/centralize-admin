@@ -21,7 +21,7 @@ function withDatabase(url, database, user, password) {
   return u.toString();
 }
 
-async function createDisposableDatabase({ migrateNow = true } = {}) {
+async function createDisposableDatabase({ migrateNow = true, migrationsDir } = {}) {
   const suffix = randomBytes(5).toString("hex");
   const database = "pic_test_" + suffix;
   const migrator = "pic_mig_" + suffix;
@@ -42,12 +42,15 @@ async function createDisposableDatabase({ migrateNow = true } = {}) {
   const migClient = new Client({ connectionString: migrationUrl });
   await migClient.connect();
   await migClient.query("REVOKE CREATE ON SCHEMA public FROM PUBLIC");
-  if (migrateNow) await migrate(migClient, { runtimeRole: runtime });
+  if (migrateNow) await migrate(migClient, { runtimeRole: runtime, ...(migrationsDir ? { dir: migrationsDir } : {}) });
   const pool = new Pool({ connectionString: runtimeUrl, max: 8 });
 
   async function drop() {
     await pool.end().catch(() => {});
     await migClient.end().catch(() => {});
+    // PIC_TEST_KEEP_DATABASES=true leaves the disposable database and roles
+    // in place (for shared local clusters where tests must never DROP).
+    if (process.env.PIC_TEST_KEEP_DATABASES === "true") return;
     const c = new Client({ connectionString: ADMIN_URL });
     await c.connect();
     await c.query(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1`, [database]);
@@ -57,7 +60,7 @@ async function createDisposableDatabase({ migrateNow = true } = {}) {
     await c.end();
   }
 
-  return { database, pool, migClient, runtimeRole: runtime, migrationUrl, runtimeUrl, drop };
+  return { database, pool, migClient, runtimeRole: runtime, migrator, password, migrationUrl, runtimeUrl, drop };
 }
 
 module.exports = { available, createDisposableDatabase, ADMIN_URL };

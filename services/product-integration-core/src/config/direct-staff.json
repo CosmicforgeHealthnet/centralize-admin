@@ -1,0 +1,15 @@
+{
+  "product": "karryam",
+  "capability": "karryam.verification.command.submit",
+  "legacy": [
+    "APPROVE",
+    "APPROVE_CASE",
+    "APPROVE_ORGANIZATION",
+    "REJECT_CASE",
+    "REJECT_ORGANIZATION",
+    "REOPEN_CASE",
+    "SUSPEND",
+    "SUSPEND_CASE",
+    "SUSPEND_ORGANIZATION"
+  ]
+}

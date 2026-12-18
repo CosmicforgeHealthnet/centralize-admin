@@ -62,7 +62,9 @@ function createServiceClient({ target, auth, timeoutMs = DEFAULT_TIMEOUT_MS, max
   if (!auth || !Buffer.isBuffer(auth.key)) throw new ServiceClientError("AUTH_REQUIRED", "FATAL");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 30000) throw new ServiceClientError("TIMEOUT_INVALID", "FATAL");
 
-  function request({ method = "GET", path, query, body, correlationId, delegation }) {
+  // binary: a file endpoint. A 200 may carry one of `binary.types` (bytes are
+  // returned as `body`); any other answer must still be a JSON envelope.
+  function request({ method = "GET", path, query, body, correlationId, delegation, binary = null }) {
     method = String(method).toUpperCase();
     if (!["GET", "POST"].includes(method)) return Promise.reject(new ServiceClientError("METHOD_REFUSED", "FATAL"));
     let uri;
@@ -71,7 +73,7 @@ function createServiceClient({ target, auth, timeoutMs = DEFAULT_TIMEOUT_MS, max
     const payload = body === undefined ? Buffer.alloc(0) : Buffer.from(JSON.stringify(body));
     if (payload.length > MAX_REQUEST_BYTES) return Promise.reject(new ServiceClientError("REQUEST_TOO_LARGE", "FATAL"));
     const headers = {
-      Accept: "application/json",
+      Accept: binary ? [...binary.types, "application/json"].join(", ") : "application/json",
       Host: target.hostHeader,
       "X-Correlation-Id": corr,
       ...signServiceRequest({ serviceId: auth.serviceId, keyId: auth.keyId, key: auth.key, method, uri, body: payload, now: now() }),
@@ -123,12 +125,15 @@ function createServiceClient({ target, auth, timeoutMs = DEFAULT_TIMEOUT_MS, max
           return finish(reject, new ServiceClientError("REDIRECT_REFUSED", "FATAL"));
         }
         const type = String(res.headers["content-type"] || "");
-        if (!/^application\/json(?:;|$)/i.test(type)) {
+        const fileType = type.split(";")[0].trim().toLowerCase();
+        const isFile = Boolean(binary) && status === 200 && binary.types.includes(fileType);
+        if (!isFile && !/^application\/json(?:;|$)/i.test(type)) {
           res.resume();
           return finish(reject, new ServiceClientError("CONTENT_TYPE_REFUSED", status >= 500 ? "RETRYABLE" : "FATAL"));
         }
+        const limit = isFile ? binary.maxBytes : maxResponseBytes;
         const declared = Number(res.headers["content-length"] || 0);
-        if (declared > maxResponseBytes) {
+        if (declared > limit) {
           res.destroy();
           return finish(reject, new ServiceClientError("RESPONSE_TOO_LARGE", "FATAL"));
         }
@@ -136,7 +141,7 @@ function createServiceClient({ target, auth, timeoutMs = DEFAULT_TIMEOUT_MS, max
         let size = 0;
         res.on("data", (chunk) => {
           size += chunk.length;
-          if (size > maxResponseBytes) {
+          if (size > limit) {
             res.destroy();
             finish(reject, new ServiceClientError("RESPONSE_TOO_LARGE", "FATAL"));
             return;
@@ -145,6 +150,7 @@ function createServiceClient({ target, auth, timeoutMs = DEFAULT_TIMEOUT_MS, max
         });
         res.on("error", (err) => finish(reject, new ServiceClientError("RESPONSE_ABORTED", classifyTransportError(err, method, true))));
         res.on("end", () => {
+          if (isFile) return finish(resolve, { status, retry: classifyStatus(status), json: null, body: Buffer.concat(chunks), contentType: fileType, correlationId: corr });
           let json;
           try { json = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
           catch { return finish(reject, new ServiceClientError("RESPONSE_NOT_JSON", "FATAL")); }

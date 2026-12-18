@@ -14,7 +14,9 @@ function gatewayError(status, code, message) {
   return new ApiError(status, message, [{ code, retryable: status === 503 }]);
 }
 
-function callPic(transport, { method, path, body, headers = {}, timeoutMs = TIMEOUT_MS, maxResponseBytes = MAX_RESPONSE_BYTES }) {
+// files: { types, maxBytes } for a document-content route: a 200 with one of
+// those types resolves { status, file: { body, contentType } }.
+function callPic(transport, { method, path, body, headers = {}, timeoutMs = TIMEOUT_MS, maxResponseBytes = MAX_RESPONSE_BYTES, files = null }) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const finish = (fn, value) => { if (!settled) { settled = true; clearTimeout(timer); fn(value); } };
@@ -31,10 +33,13 @@ function callPic(transport, { method, path, body, headers = {}, timeoutMs = TIME
           res.resume();
           return finish(reject, gatewayError(502, "PRODUCT_INTEGRATION_REDIRECT_REFUSED", "Product integration returned a redirect"));
         }
-        if (!/^application\/json(?:;|$)/i.test(String(res.headers["content-type"] || ""))) {
+        const fileType = String(res.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+        const isFile = Boolean(files) && status === 200 && files.types.includes(fileType);
+        if (!isFile && !/^application\/json(?:;|$)/i.test(String(res.headers["content-type"] || ""))) {
           res.resume();
           return finish(reject, gatewayError(502, "PRODUCT_INTEGRATION_INVALID_RESPONSE", "Product integration returned an invalid response"));
         }
+        if (isFile) maxResponseBytes = files.maxBytes;
         if (Number(res.headers["content-length"] || 0) > maxResponseBytes) {
           res.destroy();
           return finish(reject, gatewayError(502, "PRODUCT_INTEGRATION_RESPONSE_TOO_LARGE", "Product integration response is too large"));
@@ -52,6 +57,7 @@ function callPic(transport, { method, path, body, headers = {}, timeoutMs = TIME
         });
         res.on("error", () => finish(reject, gatewayError(503, "PRODUCT_INTEGRATION_UNAVAILABLE", "Product integration is unavailable")));
         res.on("end", () => {
+          if (isFile) return finish(resolve, { status, file: { body: Buffer.concat(chunks), contentType: fileType } });
           try {
             finish(resolve, { status, json: JSON.parse(Buffer.concat(chunks).toString("utf8")) });
           } catch {

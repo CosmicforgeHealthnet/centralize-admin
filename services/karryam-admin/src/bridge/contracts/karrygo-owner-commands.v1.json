@@ -1,0 +1,522 @@
+{
+ "contract": "karryam.owner-command-dictionaries.v1",
+ "source": "KarryGo shared/go/admincommand (ActionSpec.RequiresApproval)",
+ "source_files_hash": "sha256 of the file with line endings normalized to LF",
+ "source_files": {
+  "shared/go/admincommand/notification.go": "fceec3ef71943a1b2f1088ffac75c20ab8c3f31c2a49c1e08cfe82487eb99c65",
+  "shared/go/admincommand/partner.go": "f13b3041b9a6b5526f9f249521b31b9043bce7716f910fb61d586ef5c565eb0a",
+  "shared/go/admincommand/referral.go": "ab8c8be61c1edbefebdedb9d87cb0f11b0bb6a724f41ae15219f6864d25b6566",
+  "shared/go/admincommand/specs.go": "34865ecf5736dd281b9990d6d6acab98374628423a70589e44906db810fb6a7a",
+  "shared/go/admincommand/support.go": "e49f8ef5489f1178f0933c6bfdf7e9c589fcca3931e753c3fa0a641bba05ef23",
+  "shared/go/admincommand/vendor.go": "a11e82024c2f07b6f2189595aec9f46b316b048a3ec21cf247e1daa20528c765",
+  "shared/go/admincommand/verification.go": "3edbee60a6999a3d0c9c1668fedff1ed58ceb6c02aab8ac4bab840b6386c5441",
+  "shared/go/admincommand/wallet.go": "c362d3fceadcb9cd62b958675a2fb9d2cbf6b784f6df34c199d5cb67cdc40e6e"
+ },
+ "approval_field": "params.body.action",
+ "domains": {
+  "customer": {
+   "submit_capability": "customer.command.submit",
+   "contract": "customer.admin-command.v1",
+   "actions": {
+    "ACCEPT_PRIVACY_REQUEST": {
+     "requires_approval": false
+    },
+    "COMPLETE_REMEDIATION": {
+     "requires_approval": false
+    },
+    "FULFIL_PRIVACY_REQUEST": {
+     "requires_approval": false
+    },
+    "LIFT_RESTRICTION": {
+     "requires_approval": false
+    },
+    "OPEN_PRIVACY_REQUEST": {
+     "requires_approval": false
+    },
+    "RECORD_SUPPORT_DECISION": {
+     "requires_approval": false
+    },
+    "REJECT_PRIVACY_REQUEST": {
+     "requires_approval": false
+    },
+    "REQUIRE_REMEDIATION": {
+     "requires_approval": false
+    },
+    "RESTRICT_ACCOUNT": {
+     "requires_approval": false
+    }
+   }
+  },
+  "dispatch": {
+   "submit_capability": "dispatch.command.submit",
+   "contract": "dispatch.admin-command.v1",
+   "actions": {
+    "CANCEL_BOOKING": {
+     "requires_approval": false
+    },
+    "ESCALATE_INCIDENT_RECOVERY": {
+     "requires_approval": false
+    },
+    "REINSTATE_RIDER": {
+     "requires_approval": false
+    },
+    "REQUEST_DELIVERY_REPLAN": {
+     "requires_approval": false
+    },
+    "REQUEST_REASSIGNMENT": {
+     "requires_approval": false
+    },
+    "RETRY_INCIDENT_RECOVERY": {
+     "requires_approval": false
+    },
+    "RETRY_RETURN_ASSIGNMENT": {
+     "requires_approval": false
+    },
+    "SUSPEND_RIDER": {
+     "requires_approval": false
+    }
+   }
+  },
+  "fleet": {
+   "submit_capability": "fleet.command.submit",
+   "contract": "fleet.admin-command.v1",
+   "actions": {
+    "CLOSE_INVESTIGATION": {
+     "requires_approval": false
+    },
+    "LIFT_ORGANIZATION_RESTRICTION": {
+     "requires_approval": false
+    },
+    "OPEN_INVESTIGATION": {
+     "requires_approval": false
+    },
+    "RECORD_FINDING": {
+     "requires_approval": false
+    },
+    "REINSTATE_MEMBERSHIP": {
+     "requires_approval": false
+    },
+    "REQUEST_AUDIT_EXPORT": {
+     "requires_approval": false
+    },
+    "RESTRICT_ORGANIZATION": {
+     "requires_approval": false
+    },
+    "SUSPEND_MEMBERSHIP": {
+     "requires_approval": false
+    }
+   }
+  },
+  "hauling": {
+   "submit_capability": "hauling.command.submit",
+   "contract": "hauling.admin-command.v1",
+   "actions": {
+    "ATTACH_INSPECTION_EVIDENCE": {
+     "requires_approval": false
+    },
+    "CANCEL_BOOKING": {
+     "requires_approval": false
+    },
+    "COMPLETE_CARGO_REMEDIATION": {
+     "requires_approval": false
+    },
+    "CONCLUDE_INSPECTION": {
+     "requires_approval": false
+    },
+    "LIFT_PROVIDER_RESTRICTION": {
+     "requires_approval": false
+    },
+    "LIFT_TRUCK_RESTRICTION": {
+     "requires_approval": false
+    },
+    "LINK_LEGACY_INSPECTION_REFERENCE": {
+     "requires_approval": false
+    },
+    "RECORD_CARGO_SUITABILITY": {
+     "requires_approval": false
+    },
+    "RECORD_INSPECTION": {
+     "requires_approval": false
+    },
+    "REQUEST_RECOVERY_REPLACEMENT": {
+     "requires_approval": false
+    },
+    "RESTRICT_PROVIDER": {
+     "requires_approval": false
+    },
+    "RESTRICT_TRUCK": {
+     "requires_approval": false
+    }
+   }
+  },
+  "notification": {
+   "submit_capability": "notification.command.submit",
+   "contract": "notification.admin-command.v1",
+   "actions": {
+    "DISABLE_TEMPLATE": {
+     "requires_approval": false
+    },
+    "ENABLE_TEMPLATE": {
+     "requires_approval": false
+    },
+    "RESEND_MESSAGE": {
+     "requires_approval": false
+    },
+    "UPSERT_TEMPLATE": {
+     "requires_approval": false
+    }
+   }
+  },
+  "partner": {
+   "submit_capability": "partner.command.submit",
+   "contract": "partner.admin-command.v1",
+   "actions": {
+    "REINSTATE_PARTNER": {
+     "requires_approval": false
+    },
+    "REVOKE_PARTNER_KEY": {
+     "requires_approval": false
+    },
+    "SUSPEND_PARTNER": {
+     "requires_approval": false
+    }
+   }
+  },
+  "referral": {
+   "submit_capability": "referral.command.submit",
+   "contract": "referral.admin-command.v1",
+   "actions": {
+    "ACTIVATE_CAMPAIGN": {
+     "requires_approval": false
+    },
+    "BLOCK_PERSON": {
+     "requires_approval": false
+    },
+    "CANCEL_CAMPAIGN": {
+     "requires_approval": false
+    },
+    "CLEAR_PERSON": {
+     "requires_approval": false
+    },
+    "CLEAR_REFERRAL": {
+     "requires_approval": false
+    },
+    "CREATE_CAMPAIGN_DRAFT": {
+     "requires_approval": false
+    },
+    "DISQUALIFY_REFERRAL": {
+     "requires_approval": false
+    },
+    "END_CAMPAIGN": {
+     "requires_approval": false
+    },
+    "FREEZE_PERSON": {
+     "requires_approval": false
+    },
+    "FREEZE_REFERRAL": {
+     "requires_approval": false
+    },
+    "INCREASE_CAMPAIGN_BUDGET": {
+     "requires_approval": false
+    },
+    "PAUSE_CAMPAIGN": {
+     "requires_approval": false
+    },
+    "PUBLISH_CAMPAIGN_TERMS": {
+     "requires_approval": false
+    },
+    "RESOLVE_FRAUD_FLAG": {
+     "requires_approval": false
+    },
+    "RESUME_CAMPAIGN": {
+     "requires_approval": false
+    },
+    "REVERSE_REWARD": {
+     "requires_approval": false
+    },
+    "SCHEDULE_CAMPAIGN": {
+     "requires_approval": false
+    },
+    "UPDATE_CAMPAIGN_DRAFT": {
+     "requires_approval": false
+    }
+   }
+  },
+  "support": {
+   "submit_capability": "support.command.submit",
+   "contract": "support.admin-command.v1",
+   "actions": {
+    "ASSIGN_CASE": {
+     "requires_approval": false
+    },
+    "ATTACH_EVIDENCE": {
+     "requires_approval": false
+    },
+    "CLOSE_CASE": {
+     "requires_approval": false
+    },
+    "CREATE_HELP_ARTICLE": {
+     "requires_approval": false
+    },
+    "CREATE_HELP_CATEGORY": {
+     "requires_approval": false
+    },
+    "ESCALATE_CASE": {
+     "requires_approval": false
+    },
+    "ESCALATE_SOS": {
+     "requires_approval": false
+    },
+    "PUBLISH_HELP_ARTICLE": {
+     "requires_approval": false
+    },
+    "RECORD_DISPUTE_REMEDY": {
+     "requires_approval": false
+    },
+    "REPLY_TO_CASE": {
+     "requires_approval": false
+    },
+    "RESOLVE_DISPUTE": {
+     "requires_approval": false
+    },
+    "RESTORE_HELP_CATEGORY": {
+     "requires_approval": false
+    },
+    "RETIRE_HELP_CATEGORY": {
+     "requires_approval": false
+    },
+    "TRANSITION_CASE": {
+     "requires_approval": false
+    },
+    "UNPUBLISH_HELP_ARTICLE": {
+     "requires_approval": false
+    },
+    "UPDATE_HELP_ARTICLE": {
+     "requires_approval": false
+    },
+    "UPDATE_HELP_CATEGORY": {
+     "requires_approval": false
+    }
+   }
+  },
+  "taxi": {
+   "submit_capability": "taxi.command.submit",
+   "contract": "taxi.admin-command.v1",
+   "actions": {
+    "CANCEL_BOOKING": {
+     "requires_approval": false
+    },
+    "CLOSE_INCIDENT": {
+     "requires_approval": false
+    },
+    "LIFT_PROVIDER_RESTRICTION": {
+     "requires_approval": false
+    },
+    "LIFT_VEHICLE_RESTRICTION": {
+     "requires_approval": false
+    },
+    "OPEN_INCIDENT": {
+     "requires_approval": false
+    },
+    "RECORD_DOCUMENT_DECISION": {
+     "requires_approval": false
+    },
+    "REQUEST_REVERIFICATION": {
+     "requires_approval": false
+    },
+    "RESOLVE_INCIDENT": {
+     "requires_approval": false
+    },
+    "RESTRICT_PROVIDER": {
+     "requires_approval": false
+    },
+    "RESTRICT_VEHICLE": {
+     "requires_approval": false
+    },
+    "START_REMEDIATION": {
+     "requires_approval": false
+    }
+   }
+  },
+  "vendor": {
+   "submit_capability": "vendor.command.submit",
+   "contract": "vendor.admin-command.v1",
+   "actions": {
+    "BLOCK_PRODUCTION": {
+     "requires_approval": false
+    },
+    "CLOSE_INVESTIGATION": {
+     "requires_approval": false
+    },
+    "DECIDE_SELLER_APPEAL": {
+     "requires_approval": false
+    },
+    "ESCALATE_INVESTIGATION": {
+     "requires_approval": false
+    },
+    "OPEN_INVESTIGATION": {
+     "requires_approval": false
+    },
+    "PAUSE_BRANCH": {
+     "requires_approval": false
+    },
+    "PAUSE_MERCHANT": {
+     "requires_approval": false
+    },
+    "PROCESS_APPROVED_SUBSTITUTION": {
+     "requires_approval": false
+    },
+    "RECORD_FINDING": {
+     "requires_approval": false
+    },
+    "RECORD_SELLER_APPEAL": {
+     "requires_approval": false
+    },
+    "REINSTATE_VENDOR_STAFF_ACCESS": {
+     "requires_approval": false
+    },
+    "REOPEN_BRANCH": {
+     "requires_approval": false
+    },
+    "REOPEN_MERCHANT": {
+     "requires_approval": false
+    },
+    "REPORT_PRODUCTION_DELAY": {
+     "requires_approval": false
+    },
+    "RESCHEDULE_CAPACITY": {
+     "requires_approval": false
+    },
+    "RESTORE_LISTING": {
+     "requires_approval": false
+    },
+    "RESUME_PRODUCTION": {
+     "requires_approval": false
+    },
+    "SUSPEND_VENDOR_STAFF_ACCESS": {
+     "requires_approval": false
+    },
+    "TAKE_DOWN_LISTING": {
+     "requires_approval": false
+    }
+   }
+  },
+  "verification": {
+   "submit_capability": "verification.command.submit",
+   "contract": "verification.admin-command.v1",
+   "actions": {
+    "APPROVE": {
+     "requires_approval": false
+    },
+    "APPROVE_CASE": {
+     "requires_approval": false
+    },
+    "APPROVE_ORGANIZATION": {
+     "requires_approval": false
+    },
+    "REJECT": {
+     "requires_approval": false
+    },
+    "REJECT_CASE": {
+     "requires_approval": false
+    },
+    "REJECT_ORGANIZATION": {
+     "requires_approval": false
+    },
+    "REOPEN_CASE": {
+     "requires_approval": false
+    },
+    "REQUEST_MORE_INFO": {
+     "requires_approval": false
+    },
+    "REQUEST_ORGANIZATION_CHANGES": {
+     "requires_approval": false
+    },
+    "REQUEST_REMEDIATION": {
+     "requires_approval": false
+    },
+    "START_ORGANIZATION_REVIEW": {
+     "requires_approval": false
+    },
+    "START_REVIEW": {
+     "requires_approval": false
+    },
+    "SUSPEND": {
+     "requires_approval": false
+    },
+    "SUSPEND_CASE": {
+     "requires_approval": false
+    },
+    "SUSPEND_ORGANIZATION": {
+     "requires_approval": false
+    }
+   }
+  },
+  "wallet": {
+   "submit_capability": "wallet.command.submit",
+   "contract": "wallet.admin-command.v1",
+   "actions": {
+    "ACTIVATE_ACCOUNT": {
+     "requires_approval": false
+    },
+    "ADJUST_WALLET": {
+     "requires_approval": false
+    },
+    "APPROVE_PROVIDER_WITHDRAWAL": {
+     "requires_approval": false
+    },
+    "APPROVE_REFUND": {
+     "requires_approval": false
+    },
+    "APPROVE_REVERSAL": {
+     "requires_approval": false
+    },
+    "APPROVE_SETTLEMENT": {
+     "requires_approval": false
+    },
+    "CLOSE_FINANCIAL_INVESTIGATION": {
+     "requires_approval": false
+    },
+    "ESCALATE_FINANCIAL_INVESTIGATION": {
+     "requires_approval": false
+    },
+    "OPEN_FINANCIAL_INVESTIGATION": {
+     "requires_approval": false
+    },
+    "RECORD_FINANCIAL_FINDING": {
+     "requires_approval": false
+    },
+    "REJECT_PROVIDER_WITHDRAWAL": {
+     "requires_approval": false
+    },
+    "REJECT_REVERSAL": {
+     "requires_approval": false
+    },
+    "REQUEST_REFUND": {
+     "requires_approval": false
+    },
+    "REQUEST_REVERSAL": {
+     "requires_approval": false
+    },
+    "REQUEST_SETTLEMENT": {
+     "requires_approval": false
+    },
+    "RESET_TRANSACTION_PIN": {
+     "requires_approval": false
+    },
+    "RESTRICT_ACCOUNT": {
+     "requires_approval": false
+    },
+    "RESTRICT_WALLET": {
+     "requires_approval": false
+    },
+    "SUSPEND_ACCOUNT": {
+     "requires_approval": false
+    },
+    "UNRESTRICT_WALLET": {
+     "requires_approval": false
+    }
+   }
+  }
+ }
+}

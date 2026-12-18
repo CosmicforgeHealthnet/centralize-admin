@@ -6,7 +6,7 @@
 
 const fs = require("node:fs");
 const net = require("node:net");
-const { buildEndpoints, buildTrustStore } = require("../registry/endpoints");
+const { buildEndpoints, buildTrustStore, bindTrustStoreSources } = require("../registry/endpoints");
 
 const ENVIRONMENTS = ["test", "development", "staging", "production"];
 
@@ -18,10 +18,16 @@ class ConfigError extends Error {
   }
 }
 
-function readJsonFile(env, name) {
+function readConfigFile(env, name) {
   const file = env[name];
   if (!file || !file.startsWith("/") || file.includes("..")) throw new ConfigError(name + "_REQUIRED");
-  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { throw new ConfigError(name + "_UNREADABLE"); }
+  let bytes;
+  try { bytes = fs.readFileSync(file); } catch { throw new ConfigError(name + "_UNREADABLE"); }
+  try { return { file, bytes, json: JSON.parse(bytes.toString("utf8")) }; } catch { throw new ConfigError(name + "_UNREADABLE"); }
+}
+
+function readJsonFile(env, name) {
+  return readConfigFile(env, name).json;
 }
 
 function isPrivateBind(host) {
@@ -63,16 +69,27 @@ function loadConfig(env = process.env) {
   if (allowInsecureLoopback && !["test", "development"].includes(environment)) throw new ConfigError("INSECURE_LOOPBACK_FORBIDDEN_IN_" + environment.toUpperCase());
 
   const endpoints = buildEndpoints(readJsonFile(env, "PIC_ENDPOINTS_FILE"), { environment, allowInsecureLoopback });
-  const trustStore = buildTrustStore(readJsonFile(env, "PIC_TRUSTED_SIGNERS_FILE"), { environment });
+  // The trust store is bound to the exact bytes it was built from: if the
+  // operator changes it (revocation, rotation), this process fails closed
+  // until it is restarted with the new trust (see bindTrustStoreSources).
+  const trustSource = readConfigFile(env, "PIC_TRUSTED_SIGNERS_FILE");
+  const trustSources = [{ file: trustSource.file, bytes: trustSource.bytes }];
+  let trustStore;
+  try { trustStore = buildTrustStore(trustSource.json, { environment, sources: trustSources }); } catch (err) { throw new ConfigError(err.reason || "PIC_TRUSTED_SIGNERS_FILE_INVALID"); }
+  const recheck = Number(env.PIC_TRUST_STORE_RECHECK_SECONDS || 5);
+  if (!Number.isInteger(recheck) || recheck < 1 || recheck > 60) throw new ConfigError("PIC_TRUST_STORE_RECHECK_INVALID");
+  bindTrustStoreSources(trustStore, trustSources, { recheckMs: recheck * 1000 });
   const hqKeysJson = readJsonFile(env, "PIC_HQ_DELEGATION_KEYS_FILE");
   const hqDelegationKeys = {};
   for (const [kid, entry] of Object.entries(hqKeysJson.keys || {})) {
     const key = Buffer.from(String(entry.key_b64url || ""), "base64url");
     if (key.length < 32) throw new ConfigError("HQ_DELEGATION_KEY_TOO_SHORT");
     if (!entry.not_after || !(Date.parse(entry.not_after) > Date.now())) throw new ConfigError("HQ_DELEGATION_KEY_EXPIRY_REQUIRED");
-    hqDelegationKeys[kid] = { key, notAfter: entry.not_after };
+    hqDelegationKeys[kid] = { key, notAfter: entry.not_after, revoked: entry.revoked === true };
   }
-  if (Object.keys(hqDelegationKeys).length === 0) throw new ConfigError("HQ_DELEGATION_KEYS_REQUIRED");
+  // Emergency revocation keeps the kid listed (so its tokens are refused as
+  // KEY_REVOKED) but at least one unrevoked key must remain.
+  if (Object.values(hqDelegationKeys).filter((k) => !k.revoked).length === 0) throw new ConfigError("HQ_DELEGATION_KEYS_REQUIRED");
   for (const endpoint of endpoints.values()) {
     for (const hq of Object.values(hqDelegationKeys)) {
       if (hq.key.equals(endpoint.auth.key) || hq.key.equals(endpoint.delegation.key)) throw new ConfigError("KEY_REUSE_ACROSS_BOUNDARIES");
@@ -87,8 +104,13 @@ function loadConfig(env = process.env) {
   const workerId = env.PIC_WORKER_ID || null;
   if (workerId !== null && !/^[a-z0-9][a-z0-9.-]{2,63}$/.test(workerId)) throw new ConfigError("PIC_WORKER_ID_INVALID");
 
+  // Products whose commands HQ governs with sections and approvals even if a
+  // caller omitted the sections claim (fail closed). Comma-separated ids.
+  const hqGovernedProducts = String(env.PIC_HQ_GOVERNED_PRODUCTS || "").split(",").map((v) => v.trim()).filter(Boolean);
+  if (hqGovernedProducts.some((id) => !/^[a-z][a-z0-9-]{1,31}$/.test(id))) throw new ConfigError("PIC_HQ_GOVERNED_PRODUCTS_INVALID");
+
   return {
-    enabled: true, listen, environment, databaseUrl: env.PIC_DATABASE_URL, endpoints, trustStore, hqDelegationKeys,
+    enabled: true, listen, environment, databaseUrl: env.PIC_DATABASE_URL, endpoints, trustStore, hqDelegationKeys, hqGovernedProducts,
     sync: { enabled: syncEnabled, intervalSeconds: interval, leaseSeconds: lease, workerId },
     allowInsecureLoopback,
   };

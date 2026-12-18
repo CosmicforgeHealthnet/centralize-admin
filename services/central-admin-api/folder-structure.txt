@@ -100,7 +100,6 @@
 │   │   ├── admin.seed.js
 │   │   ├── prod.seed.js
 │   │   └── staging.seed.js
-│   ├── dispatch.schema.prisma
 │   ├── main.schema.prisma
 │   └── schema.prisma
 ├── scripts
@@ -156,7 +155,6 @@
 │   │   │   ├── schema.prisma
 │   │   │   ├── wasm-edge-light-loader.mjs
 │   │   │   └── wasm-worker-loader.mjs
-│   │   ├── dispatch-client
 │   │   │   ├── runtime
 │   │   │   │   ├── client.d.ts
 │   │   │   │   ├── client.js
@@ -312,12 +310,6 @@
 │   │   │   ├── hrm.routes.js
 │   │   │   ├── hrm.utils.js
 │   │   │   └── index.js
-│   │   ├── karrygo
-│   │   │   └── dispatch
-│   │   │       ├── dispatch.controller.js
-│   │   │       ├── dispatch.routes.js
-│   │   │       ├── dispatch.service.js
-│   │   │       └── index.js
 │   │   ├── logistics
 │   │   │   ├── index.js
 │   │   │   ├── logistics.controller.js
@@ -787,7 +779,6 @@
 │   │   ├── config
 │   │   │   ├── cloudinary.js
 │   │   │   ├── database.js
-│   │   │   ├── dispatchDatabase.js
 │   │   │   ├── google.strategy.js
 │   │   │   ├── mailer.js
 │   │   │   └── mainDatabase.js
@@ -879,7 +870,6 @@
 ├── package.json
 ├── prisma.config.ts
 ├── prisma.dev.config.ts
-├── prisma.dispatch.config.ts
 ├── prisma.main.config.ts
 ├── prisma.prod.config.ts
 └── README.md

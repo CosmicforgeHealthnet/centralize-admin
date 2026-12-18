@@ -22,6 +22,7 @@ const {
   departmentRole,
   explicitGrants,
   inheritedGrants,
+  tierGrants,
   isRoleGrant,
   managerSection,
 } = require("../../../shared/auth/effective-access");
@@ -367,6 +368,7 @@ class AccountsService {
       role: accountRole(user, explicit),
       departmentRole: departmentRole(user, explicit),
       inherited: inheritedGrants(user, explicit),
+      tierGrants: tierGrants(user),
       manual,
       emailMarketing,
     };
@@ -683,7 +685,7 @@ class AccountsService {
   // explicit grants (source MANUAL).
   async getMyGrants(actor) {
     const manual = await explicitGrants(prisma, actor);
-    const grants = [...inheritedGrants(actor, manual), ...manual].map(({ module, section, mode, expiresAt, source }) => ({ module, section, mode, expiresAt, source }));
+    const grants = [...inheritedGrants(actor, manual), ...tierGrants(actor), ...manual].map(({ module, section, mode, expiresAt, source }) => ({ module, section, mode, expiresAt, source }));
     return { tier: actor.tier, department: actor.department || null, role: accountRole(actor, manual), isTeamLead: Boolean(actor.isTeamLead), grants };
   }
 

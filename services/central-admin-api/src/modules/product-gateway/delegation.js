@@ -15,7 +15,10 @@ const TYP = "cf-hq-delegation+jwt";
 const ISSUER = "central-admin-api";
 const AUDIENCE = "product-integration-core";
 const TTL_SECONDS = 30;
-const ALLOWED_CLAIMS = new Set(["iss", "aud", "sub", "sid", "iat", "exp", "jti", "auth_time", "mfa_at", "bnd", "tier", "dept"]);
+// sections/approval: HQ governance claims (Karryam admin-bridge build plan
+// C3), attached only for products governed by HQ sections; other products'
+// tokens are unchanged.
+const ALLOWED_CLAIMS = new Set(["iss", "aud", "sub", "sid", "iat", "exp", "jti", "auth_time", "mfa_at", "bnd", "tier", "dept", "sections", "approval"]);
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const b64 = (value) => Buffer.from(value).toString("base64url");
