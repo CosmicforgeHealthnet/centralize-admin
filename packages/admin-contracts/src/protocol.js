@@ -91,6 +91,11 @@ const ENDPOINTS = Object.freeze({
   // collection, one resource of it, or one product report.
   resourceList: Object.freeze({ method: "GET", path: "/resources/{capabilityId}/{collectionId}", auth: "service+delegation", since: "1.1" }),
   resourceGet: Object.freeze({ method: "GET", path: "/resources/{capabilityId}/{collectionId}/{resourceId}", auth: "service+delegation", since: "1.1" }),
+  // The file behind one resource (e.g. a verification document): the same
+  // checks as resourceGet; answers with the file bytes (images or PDF) or a
+  // standard error envelope. Additive within 1.1: a Product Admin without
+  // it answers 404.
+  resourceContent: Object.freeze({ method: "GET", path: "/resources/{capabilityId}/{collectionId}/{resourceId}/content", auth: "service+delegation", since: "1.1", binary: true }),
   reportGet: Object.freeze({ method: "GET", path: "/reports/{reportId}", auth: "service+delegation", since: "1.1" }),
 });
 
@@ -100,6 +105,9 @@ const ENDPOINTS = Object.freeze({
 // collection, e.g. a user's sessions) are optional and additive: a Product
 // Admin whose source contract has no such parameter refuses them.
 const RESOURCE_QUERY = Object.freeze(["market", "organization", "zone", "tenant", "purpose", "start", "end", "limit", "continuation", "q", "parent"]);
+// File types a resourceContent answer may carry, and its size cap.
+const CONTENT_TYPES = Object.freeze(["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"]);
+const MAX_CONTENT_BYTES = 25 * 1024 * 1024;
 const REPORT_QUERY = Object.freeze(["market", "organization", "zone", "tenant", "purpose", "start", "end", "timezone", "authority", "product_code"]);
 const READ_QUERY_SCHEMAS = Object.freeze({
   market: { type: "string", pattern: PATTERNS.scopeValue },
@@ -170,6 +178,6 @@ module.exports = {
   ENVIRONMENTS, CAPABILITY_STATES, USABLE_CAPABILITY_STATES, CAPABILITY_KINDS, RISK_LEVELS,
   FRESHNESS, COVERAGE, PRIVACY_CLASSES, HQ_SYNCABLE_PRIVACY, SCOPE_DIMENSIONS, GRAINS,
   AGGREGATIONS, DATASET_READINESS, EVENT_FAMILY_STATUS, PROJECTIONS, VALUE_STATES, FIELD_TYPES,
-  ERROR_CODES, ENDPOINTS, endpointPath, matchEndpoint, isSupportedProtocol,
+  ERROR_CODES, ENDPOINTS, endpointPath, matchEndpoint, isSupportedProtocol, CONTENT_TYPES, MAX_CONTENT_BYTES,
   RESOURCE_QUERY, REPORT_QUERY, READ_QUERY_SCHEMAS, endpointSupported,
 };

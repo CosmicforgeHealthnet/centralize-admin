@@ -132,7 +132,10 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
     }
   }
 
-  async function callOnce(capabilityId, { staff, query = {}, pathParams = {}, body } = {}) {
+  // content: the file behind one record of a READ capability
+  // (<record path>/content), e.g. a verification document. Same capability,
+  // permissions and scope; the answer is an image or PDF.
+  async function callOnce(capabilityId, { staff, query = {}, pathParams = {}, body, content = false } = {}) {
     let cap;
     let uri;
     let bytes = Buffer.alloc(0);
@@ -142,6 +145,11 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
       // never sent: HQ approvals replace them.
       if (cap.kind === "RETIRED") throw new R.ContractError("APPROVAL_MOVED_TO_HQ");
       uri = R.buildUri(cap, { query, pathParams, now: nowMs() });
+      if (content) {
+        if (cap.method !== "GET" || !cap.path_params.length || body !== undefined) throw new R.ContractError("CONTENT_NOT_OFFERED");
+        const [path, qs] = uri.split("?");
+        uri = path + "/content" + (qs ? "?" + qs : "");
+      }
       if (cap.request_body) {
         if (!R.validateBody(cap, body).valid) throw new R.ContractError("REQUEST_BODY_INVALID");
         bytes = Buffer.from(JSON.stringify(body));
@@ -165,7 +173,7 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
       throw new BridgeError("REQUEST_REFUSED", { reason: "STAFF_SCOPE_MUST_EQUAL_REQUEST_SCOPE" });
     }
     const mutating = cap.kind === "COMMAND" || cap.kind === "RETRIEVAL" || cap.kind === "SYNC" && cap.method !== "GET";
-    const binary = cap.success_media && cap.success_media !== "application/json";
+    const binary = content || (cap.success_media && cap.success_media !== "application/json");
     const evidenceId = cap.id === "media.case.content.read" ? body.media_object_id : null;
     count("requests_total");
     let res;
@@ -181,6 +189,10 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
       res.type = type;
     }
     if (!res.isJson) {
+      if (content && res.status === 200) {
+        count("success_total");
+        return { capability: cap, binary: res.bytes, contentType: res.type, status: res.status };
+      }
       if (res.status !== cap.success_status) throw new BridgeError(mutating ? "UNKNOWN_OUTCOME" : "CONTRACT_MISMATCH", { status: res.status });
       count("success_total");
       return { capability: cap, binary: res.bytes, contentType: res.type, status: res.status };

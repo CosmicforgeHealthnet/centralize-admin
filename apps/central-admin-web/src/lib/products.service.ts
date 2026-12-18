@@ -453,6 +453,35 @@ export function getResource<TData = unknown>(
   });
 }
 
+/**
+ * GET /{p}/resources/{capability}/{collection}/{id}/content — the file behind
+ * one resource (a verification document): an image or PDF, never cached.
+ */
+export async function getResourceContent(
+  productId: string,
+  capabilityId: string,
+  collectionId: string,
+  resourceId: string,
+  query: ResourceDetailQuery,
+  options: ProductRequestOptions = {},
+): Promise<Blob> {
+  try {
+    const res = await api.get<Blob>(`${resourcePath(productId, capabilityId, collectionId)}/${seg(resourceId, OPAQUE, "resource id")}/content`, {
+      params: cleanQuery(query),
+      responseType: "blob",
+      signal: options.signal,
+    });
+    return res.data;
+  } catch (err) {
+    // Errors arrive as a JSON body inside the blob.
+    const response = (err as { response?: { data?: unknown } }).response;
+    if (response && response.data instanceof Blob) {
+      try { response.data = JSON.parse(await response.data.text()); } catch { /* keep the raw error */ }
+    }
+    throw toProductApiError(err);
+  }
+}
+
 /** GET /{p}/reports/{report} — one scoped product report. */
 export function getReport<TResult = unknown>(productId: string, reportId: string, query: ReportQuery, options: ProductRequestOptions = {}) {
   return envelopeRequest<TResult>({

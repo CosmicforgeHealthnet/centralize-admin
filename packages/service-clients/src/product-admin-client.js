@@ -17,8 +17,10 @@ function createProductAdminClient({ productId, target, auth, timeoutMs, maxRespo
     if (!endpoint) throw new ServiceClientError("ENDPOINT_UNKNOWN", "FATAL");
     let path;
     try { path = C.endpointPath(endpointId, params); } catch { throw new ServiceClientError("PATH_PARAM_INVALID", "FATAL"); }
-    const response = await client.request({ method: endpoint.method, path, query, body, correlationId, delegation });
+    const binary = endpoint.binary ? { types: C.CONTENT_TYPES, maxBytes: C.MAX_CONTENT_BYTES } : null;
+    const response = await client.request({ method: endpoint.method, path, query, body, correlationId, delegation, binary });
     if (endpointId === "healthLive" || endpointId === "healthReady") return response;
+    if (response.body && response.json === null) return response;
     const check = C.validateEnvelope(response.json, { productId });
     if (!check.valid) throw new ServiceClientError("ENVELOPE_INVALID", "FATAL", check.errors.slice(0, 5));
     return response;
@@ -42,6 +44,8 @@ function createProductAdminClient({ productId, target, auth, timeoutMs, maxRespo
     // Protocol 1.1 scoped reads.
     listResources: (capabilityId, collectionId, query, o = {}) => call("resourceList", { ...o, query, params: { capabilityId, collectionId } }),
     getResource: (capabilityId, collectionId, resourceId, query, o = {}) => call("resourceGet", { ...o, query, params: { capabilityId, collectionId, resourceId } }),
+    // The file behind one resource: { status, body, contentType } or an error envelope.
+    getResourceContent: (capabilityId, collectionId, resourceId, query, o = {}) => call("resourceContent", { ...o, query, params: { capabilityId, collectionId, resourceId } }),
     getReport: (reportId, query, o = {}) => call("reportGet", { ...o, query, params: { reportId } }),
   });
 }

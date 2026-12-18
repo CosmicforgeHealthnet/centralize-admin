@@ -123,7 +123,7 @@ function createReads({ config, bridgeClient, continuation, audit, accessLog, now
     }
   }
 
-  async function read(ctx, { list }) {
+  async function read(ctx, { list, content = false }) {
     if (!ctx.delegation || ctx.delegation.action !== "resource.read") throw new P("FORBIDDEN", "DELEGATION_ACTION_MISMATCH");
     const module = moduleFor(ctx.params.capabilityId);
     if (!module) throw new P("NOT_FOUND", "UNKNOWN_CAPABILITY");
@@ -185,12 +185,23 @@ function createReads({ config, bridgeClient, continuation, audit, accessLog, now
 
     let res;
     try {
-      res = await bridgeClient.call(cap.id, { staff, query, pathParams, body });
+      res = await bridgeClient.call(cap.id, { staff, query, pathParams, body, ...(content ? { content: true } : {}) });
     } catch (err) {
       const mapped = protocolMapping(err);
       logger({ event: "bridge_read_failed", bridge_capability: cap.id, category: err.category || "UNKNOWN", correlation_id: ctx.correlationId });
       await record(ctx, cap, module, scope, q.purpose, "READ_" + (err.category || "FAILED").slice(0, 40), null).catch(() => {});
       throw new P(mapped.code, mapped.reason, { retryable: mapped.retryable });
+    }
+    if (content) {
+      // A document file: only images and PDFs, audited like the record read.
+      if (!res.binary || !contracts.CONTENT_TYPES.includes(res.contentType)) {
+        await record(ctx, cap, module, scope, q.purpose, "CONTENT_TYPE_REFUSED", null).catch(() => {});
+        throw new P("CONTRACT_MISMATCH", "CONTENT_TYPE_REFUSED");
+      }
+      try { await record(ctx, cap, module, scope, q.purpose, "CONTENT_AUTHORIZED", 1); } catch {
+        throw new P("UNAVAILABLE", "AUDIT_UNAVAILABLE", { retryable: true });
+      }
+      return { file: { body: res.binary, contentType: res.contentType } };
     }
     if (scanForbidden(res.result)) {
       await record(ctx, cap, module, scope, q.purpose, "READ_SUPPRESSED_SENSITIVE", null).catch(() => {});
@@ -223,7 +234,11 @@ function createReads({ config, bridgeClient, continuation, audit, accessLog, now
     };
   }
 
-  return { list: (ctx) => read(ctx, { list: true }), get: (ctx) => read(ctx, { list: false }) };
+  return {
+    list: (ctx) => read(ctx, { list: true }),
+    get: (ctx) => read(ctx, { list: false }),
+    content: (ctx) => read(ctx, { list: false, content: true }),
+  };
 }
 
 module.exports = { createReads, parseReadQuery, scanForbidden, FORBIDDEN_FIELD };

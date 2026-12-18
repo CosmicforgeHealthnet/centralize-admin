@@ -67,6 +67,7 @@ function createApp({ pool, endpoints, trustStore, hqDelegationKeys, environment,
     ["GET", new RegExp("^" + BASE + "/products/" + PRODUCT + "/events/status$"), (c, m) => products.eventsStatus(c.subject, m[1], c).then(env)],
     ["GET", new RegExp("^" + BASE + "/products/" + PRODUCT + "/resources/" + OPAQUE + "/" + OPAQUE + "$"), (c, m) => products.resource(c.subject, m[1], m[2], m[3], null, c.query, c).then(env)],
     ["GET", new RegExp("^" + BASE + "/products/" + PRODUCT + "/resources/" + OPAQUE + "/" + OPAQUE + "/" + OPAQUE + "$"), (c, m) => products.resource(c.subject, m[1], m[2], m[3], m[4], c.query, c).then(env)],
+    ["GET", new RegExp("^" + BASE + "/products/" + PRODUCT + "/resources/" + OPAQUE + "/" + OPAQUE + "/" + OPAQUE + "/content$"), (c, m) => products.resource(c.subject, m[1], m[2], m[3], m[4], c.query, c, { content: true }).then((r) => (r.file ? r : env(r)))],
     ["GET", new RegExp("^" + BASE + "/products/" + PRODUCT + "/reports/" + OPAQUE + "$"), (c, m) => products.report(c.subject, m[1], m[2], c.query, c).then(env)],
     ["GET", new RegExp("^" + BASE + "/products/" + PRODUCT + "/operations/" + OPAQUE + "$"), (c, m) => products.operation(c.subject, m[1], m[2], c).then(env)],
     ["POST", new RegExp("^" + BASE + "/products/" + PRODUCT + "/operations$"), (c, m) => products.submitOperation(c.subject, m[1], c.body, c).then(env)],
@@ -205,6 +206,12 @@ function createApp({ pool, endpoints, trustStore, hqDelegationKeys, environment,
       }
       await verifyApproval(subject, parsed, req.method === "POST" && /\/operations$/.test(url.pathname) && url.pathname.startsWith(BASE + "/products/"));
       const result = await matched[2]({ subject, body: parsed, query: url.searchParams, correlationId }, matched[1].exec(url.pathname));
+      if (result.file) {
+        // A document file from the product: passed through, never stored.
+        status = 200;
+        res.writeHead(200, { "Content-Type": result.file.contentType, "Content-Length": String(result.file.body.length), "Content-Disposition": "inline", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Correlation-Id": correlationId });
+        return res.end(result.file.body);
+      }
       if (result.body && result.body.error) outcome = { ...outcome, code: result.body.error.code || "ERROR", reason: result.body.error.reason || null };
       return send(result.status, result.body);
     } catch (err) {

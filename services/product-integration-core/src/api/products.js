@@ -157,10 +157,12 @@ function createProducts({ pool, endpoints, environment, trustStore = false, now 
     try {
       res = endpointId === "resourceList" ? await client.listResources(params.capabilityId, params.collectionId, query, { delegation: token, correlationId: ctx.correlationId })
         : endpointId === "resourceGet" ? await client.getResource(params.capabilityId, params.collectionId, params.resourceId, query, { delegation: token, correlationId: ctx.correlationId })
+        : endpointId === "resourceContent" ? await client.getResourceContent(params.capabilityId, params.collectionId, params.resourceId, query, { delegation: token, correlationId: ctx.correlationId })
           : await client.getReport(params.reportId, query, { delegation: token, correlationId: ctx.correlationId });
     } catch {
       throw new ProductError("UNAVAILABLE", "PRODUCT_ADMIN_UNREACHABLE");
     }
+    if (res.json === null && res.body) return { status: res.status, file: { body: res.body, contentType: res.contentType } };
     return { status: res.status, body: res.json };
   }
 
@@ -328,8 +330,11 @@ function createProducts({ pool, endpoints, environment, trustStore = false, now 
     // grant, recent MFA and requested scope, then delegates exactly that
     // scope for this one request. The Product Admin re-checks everything
     // and is the only component that talks to its source.
-    async resource(subject, productId, capabilityId, collectionId, resourceId, query, ctx) {
-      const endpointId = resourceId === null ? "resourceList" : "resourceGet";
+    // content: the file behind one resource (resourceContent), with the same
+    // capability, scope and delegation checks as reading the resource.
+    async resource(subject, productId, capabilityId, collectionId, resourceId, query, ctx, { content = false } = {}) {
+      const endpointId = content ? "resourceContent" : resourceId === null ? "resourceList" : "resourceGet";
+      if (content && resourceId === null) throw new ProductError("INVALID_REQUEST", "RESOURCE_REQUIRED");
       const { row, contract } = await enabledRegistration(productId);
       if (!C.endpointSupported(endpointId, { major: contract.protocol_major, minor: contract.protocol_minor })) throw new ProductError("UNAVAILABLE", "PROTOCOL_FEATURE_UNSUPPORTED");
       const cap = contract.catalog.capabilities.find((c) => c.id === capabilityId);

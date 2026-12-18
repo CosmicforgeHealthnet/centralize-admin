@@ -233,6 +233,7 @@ function createHandlers({ config, catalog, manifest, bridgeClient, operations, o
 
     resourceList: (ctx) => reads.list(ctx),
     resourceGet: (ctx) => reads.get(ctx),
+    resourceContent: (ctx) => reads.content(ctx),
     reportGet: (ctx) => reports.get(ctx),
   };
 }

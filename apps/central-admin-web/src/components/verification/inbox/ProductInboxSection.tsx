@@ -12,6 +12,7 @@ import { ArrowLeft, FileCheck2, RefreshCw } from "lucide-react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Meta, TimeText } from "@/components/approvals/ApprovalCard";
 import PickList from "@/components/ui/pick-list";
+import CaseDocuments from "./CaseDocuments";
 import ScopeBar from "@/components/approvals/ScopeBar";
 import { MfaStepUpProvider } from "@/components/products/MfaStepUp";
 import ProductDataState, { RefreshButton } from "@/components/products/ProductDataState";
@@ -335,23 +336,27 @@ function CaseView({ productId, id, onBack }: { productId: string; id: string; on
               </dl>
             </div>
 
-            <section aria-label="Documents" className="flex flex-col gap-2">
-              <h3 className="font-poppins text-[13px] font-semibold text-foreground">Documents</h3>
-              {c.documents_incomplete && <p role="alert" className="rounded-md bg-amber-100 p-2 font-poppins text-[12px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Some document references could not be loaded. Refresh before deciding.</p>}
-              {(c.document_refs ?? []).length === 0 ? (
-                <p className="font-poppins text-[12px] text-muted-foreground">No documents were listed for this case.</p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {(c.document_refs ?? []).map((d, i) => (
-                    <li key={`${d.kind}-${d.reference ?? i}`} className="flex items-center gap-2 rounded-md border border-border p-2 font-poppins text-[12px]">
-                      <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                      <span className="text-foreground">{humanize(d.kind.replace(/^count:/, ""))}</span>
-                      <span className="break-all font-mono text-[11px] text-muted-foreground">{typeof d.count === "number" ? d.count : d.reference}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            {c.case_kind === "provider-cases" ? (
+              <CaseDocuments productId={productId} item={c} />
+            ) : (
+              <section aria-label="Documents" className="flex flex-col gap-2">
+                <h3 className="font-poppins text-[13px] font-semibold text-foreground">Documents</h3>
+                {c.documents_incomplete && <p role="alert" className="rounded-md bg-amber-100 p-2 font-poppins text-[12px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Some document references could not be loaded. Refresh before deciding.</p>}
+                {(c.document_refs ?? []).length === 0 ? (
+                  <p className="font-poppins text-[12px] text-muted-foreground">No documents were listed for this case.</p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {(c.document_refs ?? []).map((d, i) => (
+                      <li key={`${d.kind}-${d.reference ?? i}`} className="flex items-center gap-2 rounded-md border border-border p-2 font-poppins text-[12px]">
+                        <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        <span className="text-foreground">{humanize(d.kind.replace(/^count:/, ""))}</span>
+                        <span className="break-all font-mono text-[11px] text-muted-foreground">{typeof d.count === "number" ? d.count : d.reference}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
 
             <section aria-label="Decision" className="flex flex-col gap-2">
               <h3 className="font-poppins text-[13px] font-semibold text-foreground">Decision</h3>

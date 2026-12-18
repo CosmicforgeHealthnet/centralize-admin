@@ -160,6 +160,13 @@ function createProductAdminHandler(options) {
       }
 
       const result = await fn(ctx);
+      if (result && result.file && C.ENDPOINTS[endpointId] && C.ENDPOINTS[endpointId].binary) {
+        const { body: bytes, contentType } = result.file;
+        if (!Buffer.isBuffer(bytes) || !C.CONTENT_TYPES.includes(contentType) || bytes.length > C.MAX_CONTENT_BYTES) throw new C.ProtocolError("INTERNAL", "INVALID_RESPONSE_SUPPRESSED");
+        status = 200;
+        res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": contentType, "Content-Length": String(bytes.length), "Content-Disposition": "inline", "X-Request-Id": requestId, "X-Correlation-Id": correlationId });
+        return res.end(bytes);
+      }
       if (endpointId === "healthLive" || endpointId === "healthReady") return send(result.status || 200, result.body);
       if (result.body && result.body.error) outcome = { ...outcome, code: result.body.error.code || null, reason: result.body.error.reason || null };
       const check = C.validateEnvelope(result.body, { productId, now: now() });

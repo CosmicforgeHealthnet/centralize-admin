@@ -44,6 +44,8 @@ const SPECIAL_VALUES = { continuation: /^[A-Za-z0-9_-]{16,2048}$/, timezone: /^[
 const MFA_WINDOW_MS = 5 * 60 * 1000;
 
 const re = (source) => new RegExp("^" + source + "$");
+// Document files a product may return through the content route.
+const DOCUMENT_FILES = Object.freeze({ types: ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"], maxBytes: 25 * 1024 * 1024 });
 const TRANSITIONS = "verify-identity|validate-contract|review-policy|certify-staging|approve|reject|suspend|revoke|resume-review|health-check|sync";
 
 // [method, pattern relative to the mount, allowsQuery, options]
@@ -57,6 +59,9 @@ const PRODUCT_ROUTES = [
   ["GET", re(`/${PRODUCT}/metrics/${OPAQUE}`), METRIC_QUERY_KEYS],
   ["GET", re(`/${PRODUCT}/resources/${OPAQUE}/${OPAQUE}`), RESOURCE_QUERY_KEYS],
   ["GET", re(`/${PRODUCT}/resources/${OPAQUE}/${OPAQUE}/${OPAQUE}`), RESOURCE_QUERY_KEYS],
+  // The file behind one resource (a verification document): same checks as
+  // the resource read; the answer is the image or PDF itself.
+  ["GET", re(`/${PRODUCT}/resources/${OPAQUE}/${OPAQUE}/${OPAQUE}/content`), RESOURCE_QUERY_KEYS, { file: true }],
   ["GET", re(`/${PRODUCT}/reports/${OPAQUE}`), REPORT_QUERY_KEYS],
   ["GET", re(`/${PRODUCT}/events/status`), false],
   ["GET", re(`/${PRODUCT}/operations/${OPAQUE}`), false],
@@ -171,17 +176,17 @@ function claimsFor(req, now) {
 function createForwarder({ config, readKey, transport, now, call }) {
   // One PIC call as the signed-in staff member. extraClaims: HQ governance
   // claims (sections, approval). Returns { status, json }.
-  async function invoke(req, { method, target, body = Buffer.alloc(0), extraClaims = {} }) {
+  async function invoke(req, { method, target, body = Buffer.alloc(0), extraClaims = {}, files = null }) {
     if (!config.enabled) throw fail(503, "PRODUCT_INTEGRATION_DISABLED", "Product integration is disabled");
     if (!config.configured || !transport) throw fail(503, "PRODUCT_INTEGRATION_NOT_CONFIGURED", "Product integration is not configured");
     const key = await readKey();
     if (!key) throw fail(503, "PRODUCT_INTEGRATION_NOT_CONFIGURED", "Product integration is not configured");
     const timestamp = now();
     const token = signHqDelegation({ claims: { ...claimsFor(req, timestamp), ...extraClaims, bnd: requestBinding(method, target, body) }, key, kid: config.kid, now: timestamp });
-    const headers = { Accept: "application/json", "X-CF-HQ-Delegation": token };
+    const headers = { Accept: files ? [...files.types, "application/json"].join(", ") : "application/json", "X-CF-HQ-Delegation": token };
     if (req.correlationId) headers["X-Correlation-Id"] = req.correlationId;
     if (body.length) headers["Content-Type"] = "application/json";
-    return call(transport, { method, path: target, body, headers });
+    return call(transport, { method, path: target, body, headers, ...(files ? { files } : {}) });
   }
   // override: { method, query } forwards a POST .../search as the equivalent GET read.
   async function forward(req, res, picPath, allowsQuery, override = null, extraClaims = {}) {
@@ -193,8 +198,12 @@ function createForwarder({ config, readKey, transport, now, call }) {
     const body = method === "POST" ? Buffer.from(JSON.stringify(req.body && typeof req.body === "object" ? req.body : {})) : Buffer.alloc(0);
     // Governance claims are resolved only once the route and query are valid.
     const claims = typeof extraClaims === "function" ? await extraClaims() : extraClaims;
-    const result = await invoke(req, { method, target, body, extraClaims: claims });
+    const result = await invoke(req, { method, target, body, extraClaims: claims, files: override && override.files ? override.files : null });
     res.set("Cache-Control", "no-store");
+    if (result.file) {
+      res.set({ "Content-Type": result.file.contentType, "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff" });
+      return res.status(200).send(result.file.body);
+    }
     return res.status(result.status).json(result.json);
   }
   return { invoke, forward };
@@ -202,7 +211,7 @@ function createForwarder({ config, readKey, transport, now, call }) {
 
 function match(routes, method, relative) {
   const hit = routes.find(([m, pattern]) => m === method && pattern.test(relative));
-  return hit ? { allowsQuery: hit[2], recentMfa: Boolean(hit[3] && hit[3].recentMfa), searchBody: Boolean(hit[3] && hit[3].searchBody) } : null;
+  return hit ? { allowsQuery: hit[2], recentMfa: Boolean(hit[3] && hit[3].recentMfa), searchBody: Boolean(hit[3] && hit[3].searchBody), file: Boolean(hit[3] && hit[3].file) } : null;
 }
 
 /**
@@ -256,6 +265,7 @@ function createProductGateway(deps = {}) {
         return result;
       }
       if (hit.searchBody) return await forward(req, res, "/products" + relative.replace(/\/search$/, ""), false, { method: "GET", query: searchBodyQuery(req.body) }, extra);
+      if (hit.file) return await forward(req, res, "/products" + relative, false, { method: "GET", query: metricQuery(req, hit.allowsQuery), files: DOCUMENT_FILES }, extra);
       return await forward(req, res, "/products" + (relative === "/" ? "" : relative), hit.allowsQuery, null, extra);
     } catch (err) {
       return next(err);
