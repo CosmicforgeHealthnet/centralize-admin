@@ -29,6 +29,10 @@ const DAY_MS = 24 * 3600 * 1000;
 const PAGE_LIMIT = 100;
 const MAX_PAGES = 20;
 const PURPOSE = "verification_inbox";
+// A product serves at most 31 days per windowed read (Karryam's Admin
+// refuses longer windows as TIME_WINDOW_INVALID), so longer spans are read
+// as consecutive windows of this size.
+const WINDOW_DAYS = 30;
 // A unified-collection refusal that means "not served here": fall back to
 // the case family collections. Anything else (scope, grant, outage) stops.
 const FALLBACK_REASON = /^(?:UNKNOWN_COLLECTION|UNKNOWN_CAPABILITY|COLLECTION_NOT_FOUND|NOT_FOUND|SOURCE_[A-Z_]+|CAPABILITY_[A-Z_]+|NO_READABLE_SOURCE_CAPABILITY)$/;
@@ -115,7 +119,7 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
     const scope = caseView(row).scope;
     if (!req || !Object.values(scope).every(Boolean)) return null;
     const at = now();
-    const query = { ...scope, purpose: PURPOSE, start: new Date(at - 90 * DAY_MS).toISOString(), end: new Date(at).toISOString() };
+    const query = { ...scope, purpose: PURPOSE, start: new Date(at - WINDOW_DAYS * DAY_MS).toISOString(), end: new Date(at).toISOString() };
     const res = outcomeOf(await pic.readResource(req, row.productId, source.readCapability,
       source.details[row.caseKind], query, row.caseReference).catch(() => null));
     if (!res.ok || !Object.entries(scope).every(([k, v]) => res.result?.scope?.[k] === v)) return null;
@@ -173,6 +177,35 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
     const s = result && result.scope && typeof result.scope === "object" ? result.scope : {};
     const pick = (dim) => (typeof s[dim] === "string" && SCOPE_VALUE.test(s[dim]) ? s[dim] : requested[dim]);
     return { market: pick("market"), organization: pick("organization"), zone: pick("zone"), tenant: pick("tenant") };
+  }
+
+  // Reads `days` back from `at` as consecutive windows the product accepts,
+  // newest first, merging the items. Stops at the first refused window.
+  async function readWindows(req, productId, source, collection, base, at, days) {
+    const items = [];
+    let scope = null;
+    let pages = 0;
+    let truncated = false;
+    const seen = new Set();
+    for (let back = 0; back < days; back += WINDOW_DAYS) {
+      const end = at - back * DAY_MS;
+      const start = at - Math.min(back + WINDOW_DAYS, days) * DAY_MS;
+      const res = await readAll(req, productId, source, collection,
+        { ...base, start: new Date(start).toISOString(), end: new Date(end).toISOString() });
+      if (!res.ok) return { ...res, items, pages: pages + res.pages };
+      // A record on a window boundary can come back twice: keep one.
+      for (const item of res.items) {
+        const key = JSON.stringify(item);
+        if (!seen.has(key)) {
+          seen.add(key);
+          items.push(item);
+        }
+      }
+      pages += res.pages;
+      scope = scope || res.scope;
+      truncated = truncated || res.truncated;
+    }
+    return { ok: true, items, pages, scope, truncated };
   }
 
   async function readAll(req, productId, source, collection, query) {
@@ -299,10 +332,8 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       const source = S.sourceFor(row.productId);
       if (req && row.caseKind === "provider-cases" && source.providerDocuments && item.scope.zone && item.scope.tenant) {
         const at = now();
-        const docs = await readAll(req, row.productId, source, source.providerDocuments, {
-          ...item.scope, purpose: PURPOSE, start: new Date(at - 90 * DAY_MS).toISOString(),
-          end: new Date(at).toISOString(), limit: PAGE_LIMIT,
-        }).catch(() => null);
+        const docs = await readWindows(req, row.productId, source, source.providerDocuments,
+          { ...item.scope, purpose: PURPOSE, limit: PAGE_LIMIT }, at, 90).catch(() => null);
         const exact = docs?.ok && Object.entries(item.scope).every(([k, v]) => docs.scope[k] === v);
         item.documents_incomplete = !exact || docs.truncated;
         if (exact) {
@@ -333,16 +364,17 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       const windowDays = body.window_days === undefined ? 30 : Number(body.window_days);
       if (!Number.isInteger(windowDays) || windowDays < 1 || windowDays > 90) throw fail(400, "VALIDATION_FAILED", "window_days must be 1-90");
       const at = now();
-      const query = { ...scope, purpose: PURPOSE, start: new Date(at - windowDays * DAY_MS).toISOString(), end: new Date(at).toISOString(), limit: PAGE_LIMIT };
+      const query = { ...scope, purpose: PURPOSE, limit: PAGE_LIMIT };
+      const read = (collection) => readWindows(req, productId, source, collection, query, at, windowDays);
 
       // 1. The unified case collection; else every case family.
       const reads = [];
       let mode = "UNIFIED";
-      const unified = await readAll(req, productId, source, source.unified, query);
+      const unified = await read(source.unified);
       if (unified.ok) reads.push({ collection: source.unified, kind: null, ...unified });
       else if (unified.status === 404 || FALLBACK_REASON.test(unified.reason || "")) {
         mode = "FAMILIES";
-        for (const [kind, collection] of Object.entries(source.families)) reads.push({ collection, kind, ...(await readAll(req, productId, source, collection, query)) });
+        for (const [kind, collection] of Object.entries(source.families)) reads.push({ collection, kind, ...(await read(collection)) });
       } else {
         throw fail(unified.status >= 400 && unified.status < 600 ? unified.status : 502, unified.reason || "PRODUCT_READ_REFUSED", "The product refused the verification case read");
       }
@@ -369,7 +401,7 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       // newest state came through the feed.
       let outcomes = "NOT_READ";
       if (source.outcomes) {
-        const feed = await readAll(req, productId, source, source.outcomes, query);
+        const feed = await read(source.outcomes);
         outcomes = feed.ok ? "READ" : "UNAVAILABLE:" + (feed.reason || feed.status);
         if (feed.ok) {
           for (const item of feed.items) {
@@ -475,7 +507,7 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       if (detail) {
         const at = now();
         const scope = { market: row.scopeMarket, organization: row.scopeOrganization, ...(row.scopeZone ? { zone: row.scopeZone } : {}), ...(row.scopeTenant ? { tenant: row.scopeTenant } : {}) };
-        const query = { ...scope, purpose: PURPOSE, start: new Date(at - 90 * DAY_MS).toISOString(), end: new Date(at).toISOString() };
+        const query = { ...scope, purpose: PURPOSE, start: new Date(at - WINDOW_DAYS * DAY_MS).toISOString(), end: new Date(at).toISOString() };
         const res = outcomeOf(await pic.readResource(req, d.productId, source.readCapability, detail, query, row.caseReference).catch((err) => ({ status: err.statusCode || 503, json: { error: { reason: "PRODUCT_INTEGRATION_UNAVAILABLE" } } })));
         const scopeMatches = res.ok && Object.entries(scope).every(([dimension, value]) => res.result?.scope?.[dimension] === value);
         const data = scopeMatches ? res.result.data : null;

@@ -261,6 +261,18 @@ test("sync: unified collection, exact scope and window, idempotent, never older;
   await assert.rejects(() => f.service.sync({ actor: viewer, req: req(viewer), body: { product_id: "cfmeet", scope: SCOPE } }), (e) => e.code === "PRODUCT_NOT_GOVERNED");
 });
 
+test("sync: a 90-day span is read as windows the product accepts (at most 31 days each)", async () => {
+  const f = fixture();
+  f.collections.unified.push(item({ reference: "case-w", version: 1 }));
+  await f.service.sync({ actor: viewer, req: req(viewer), body: { product_id: "karryam", scope: SCOPE, window_days: 90 } });
+  const windows = f.reads.filter((r) => r.collection === KARRYAM.unified).map((r) => r.query);
+  assert.equal(windows.length, 3);
+  for (const q of windows) assert.ok(Date.parse(q.end) - Date.parse(q.start) <= 31 * 24 * 3600 * 1000);
+  // Newest first, back to back, covering the whole span.
+  for (let i = 1; i < windows.length; i += 1) assert.equal(windows[i].end, windows[i - 1].start);
+  assert.equal(Date.parse(windows[0].end) - Date.parse(windows.at(-1).start), 90 * 24 * 3600 * 1000);
+});
+
 test("sync: falls back to case families when the unified collection is not served; stops on a real refusal", async () => {
   const f = fixture({ unified: "missing", families: { "vendor-cases": "fail" } });
   f.collections.families["provider-cases"].push(item({ reference: "p1", unified: false }));
