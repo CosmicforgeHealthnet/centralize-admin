@@ -20,6 +20,14 @@ const ApiError = require("../../../shared/utils/ApiError");
 const { digestOf } = require("../../product-gateway/command-digest");
 const { approvalRequiredFor } = require("../../product-action-requests/action-requests.service");
 const S = require("./sources");
+const logger = require("../../../shared/utils/logger");
+
+// The line of a Prisma error that says what was refused (it is the last
+// non-empty line), without the values around it.
+function prismaReason(err) {
+  const lines = String((err && err.message) || "").split(String.fromCharCode(10)).map((l) => l.trim()).filter(Boolean);
+  return (lines[lines.length - 1] || (err && err.code) || "UNKNOWN").slice(0, 300);
+}
 const { buildDecisionCommand, CommandError } = require("./command");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -381,14 +389,26 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       if (!reads.some((r) => r.ok)) throw fail(502, "PRODUCT_READ_REFUSED", "No verification case collection could be read", { reasons: reads.map((r) => ({ collection: r.collection, reason: r.reason })) });
 
       // 2. Upsert observed cases and reconcile their decisions.
-      const counts = { observed: 0, inserted: 0, updated: 0, unchanged: 0, stale: 0, skipped: 0, decisions_confirmed: 0 };
+      const counts = { observed: 0, inserted: 0, updated: 0, unchanged: 0, stale: 0, skipped: 0, failed: 0, decisions_confirmed: 0 };
       const observedAt = new Date(at);
       for (const r of reads.filter((x) => x.ok)) {
         for (const item of r.items) {
           const fields = S.normalizeItem(productId, source, item, r.kind);
           if (!fields) { counts.skipped += 1; continue; }
           counts.observed += 1;
-          const outcome = await store.upsertObserved(productId, fields, r.scope || scope, `resource:${r.collection}`.slice(0, 160), observedAt);
+          // One record the store cannot take must not hide every other case:
+          // count it, log why, and carry on.
+          let outcome;
+          try {
+            outcome = await store.upsertObserved(productId, fields, r.scope || scope, `resource:${r.collection}`.slice(0, 160), observedAt);
+          } catch (err) {
+            if (!(err && (err.code === "P2023" || err.code === "P2020" || err.name === "PrismaClientValidationError"))) throw err;
+            counts.failed += 1;
+            logger.warn?.("verification_inbox_case_not_stored", {
+              product_id: productId, case_kind: fields.caseKind, subject_type: fields.subjectType, reason: prismaReason(err),
+            });
+            continue;
+          }
           counts[outcome.toLowerCase()] += 1;
           if (outcome !== "STALE") {
             const row = await store.findCaseByKey(productId, fields.caseKind, fields.caseReference);
