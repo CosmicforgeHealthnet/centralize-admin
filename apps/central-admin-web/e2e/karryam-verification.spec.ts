@@ -36,7 +36,10 @@ for (const canEdit of [true, false]) {
     api.on("GET", base + "/cases", ok({ items: [item], next_cursor: null }));
     api.on("POST", base + "/sync", ok({ observed: 1, inserted: 1, updated: 0 }));
     await gotoWithEntitlements(page, "/dashboard/verification?product=karryam");
-    await expect(page.getByText("Submissions checked 1", { exact: false })).toBeVisible();
+    // The queue reads the product by itself and lists the driver, waiting for review.
+    await expect(page.getByText("Up to date as of", { exact: false })).toBeVisible();
+    await expect(page.getByText("Taxi driver").filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText("Needs review").filter({ visible: true }).first()).toBeVisible();
     expect(api.callsTo("POST", base + "/sync")).toHaveLength(1);
     expect(api.callsTo("POST", base + "/sync")[0].body).toMatchObject({ product_id: "karryam", scope });
     expect(api.callsTo("POST", decisions)).toHaveLength(0);
@@ -44,17 +47,19 @@ for (const canEdit of [true, false]) {
     await expect(page.getByText("Driver's licence")).toBeVisible();
     await expect(page.getByRole("button", { name: "View" })).toHaveCount(1);
     expect(api.callsTo("POST", base + "/sync")).toHaveLength(1);
-    const button = page.getByRole("button", { name: "Approve", exact: true });
+    const button = page.getByRole("button", { name: /^Approve/ });
     await expect(button).toHaveCount(canEdit ? 1 : 0);
     if (!canEdit) return;
 
+    // Continue only shows what will be sent; Back sends nothing.
     await button.click();
     await page.locator("textarea").fill("Evidence reviewed");
-    page.once("dialog", dialog => dialog.dismiss());
-    await button.last().click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByRole("alertdialog", { name: "Confirm decision" })).toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     expect(api.callsTo("POST", decisions)).toHaveLength(0);
-    page.once("dialog", dialog => dialog.accept());
-    await button.last().click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Confirm: approve" }).click();
     await expect.poll(() => api.callsTo("POST", readback).length).toBe(1);
     expect(api.callsTo("POST", decisions)).toHaveLength(1);
     expect(api.callsTo("POST", decisions)[0].body).toMatchObject({ action: "APPROVE", expected_version: 3 });
