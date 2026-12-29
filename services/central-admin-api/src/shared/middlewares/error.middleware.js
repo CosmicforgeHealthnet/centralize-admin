@@ -83,7 +83,12 @@ const errorHandler = (err, req, res, next) => {
   // Malformed identifier reached the database (e.g. a non-UUID value for a
   // UUID column): a client error, not a server failure.
   if (err.code === "P2023" || err?.name === "PrismaClientValidationError") {
-    logger.warn?.("Rejected invalid query input", { code: err.code || err.name, correlationId });
+    // The first lines of Prisma's message name the argument that did not fit
+    // (no values beyond that line), so the cause can be fixed from the log.
+    const detail = logger.maskSensitive
+      ? logger.maskSensitive({ message: String(err?.message || "").split(String.fromCharCode(10)).filter((l) => /Argument|Invalid|value|Unable|type/i.test(l)).slice(0, 3).join(" | ").trim().slice(0, 400) })
+      : {};
+    logger.warn?.("Rejected invalid query input", { code: err.code || err.name, correlationId, ...detail });
     return res.status(400).json({ success: false, code: "VALIDATION_ERROR", retryable: false, message: "Invalid request parameters", correlationId });
   }
 
