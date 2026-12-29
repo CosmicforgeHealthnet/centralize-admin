@@ -558,6 +558,17 @@ test("linked personal accounts and vendor parents cannot be decided through alia
   await assert.rejects(f.service.decide({ actor: { ...actor, mainAppUserId: "RIDER-1" }, req: req(actor), id, body: {} }), e => e.code === "SELF_VERIFICATION");
 });
 
+test("store: Needs review, search and oldest-first reach the query", async () => {
+  const { createInboxStore } = require("../src/modules/verification/inbox/inbox.store");
+  const calls = [];
+  const store = createInboxStore({ $queryRaw: async () => [{ ready: true }], hqVerificationCase: { findMany: async (args) => { calls.push(args); return []; } } });
+  await store.listCases({ products: ["karryam"], statusIn: ["PENDING_REVIEW"], search: "vb_98d0", oldestFirst: true });
+  const q = calls[0];
+  assert.deepEqual(q.where.status, { in: ["PENDING_REVIEW"] });
+  assert.equal(q.where.OR.length, 3);
+  assert.deepEqual(q.orderBy[0], { sourceCreatedAt: { sort: "asc", nulls: "last" } });
+});
+
 test("rolling upgrade omits only optional check type until the display migration is present", async () => {
   const { createInboxStore } = require("../src/modules/verification/inbox/inbox.store");
   for (const ready of [false, true]) {

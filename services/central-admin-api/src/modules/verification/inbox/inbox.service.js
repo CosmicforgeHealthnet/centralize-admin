@@ -45,6 +45,9 @@ const WINDOW_DAYS = 30;
 // the case family collections. Anything else (scope, grant, outage) stops.
 const FALLBACK_REASON = /^(?:UNKNOWN_COLLECTION|UNKNOWN_CAPABILITY|COLLECTION_NOT_FOUND|NOT_FOUND|SOURCE_[A-Z_]+|CAPABILITY_[A-Z_]+|NO_READABLE_SOURCE_CAPABILITY)$/;
 const FAILED_PRODUCT_STATUSES = new Set(["FAILED", "REJECTED"]);
+// Case statuses that still wait for a reviewer ("Needs review").
+const OPEN_CASE_STATUSES = Object.freeze(["SUBMITTED", "PENDING", "PENDING_REVIEW", "IN_PROGRESS", "IN_REVIEW", "UNDER_REVIEW", "OPEN", "MORE_INFO_REQUIRED", "MORE_INFO_REQUESTED", "REOPENED", "RESUBMITTED"]);
+const SEARCH = /^[A-Za-z0-9._:@-]{2,64}$/;
 
 const fail = (status, code, message, extra = {}) => new ApiError(status, message, [{ code, retryable: status === 503, ...extra }]);
 
@@ -306,6 +309,9 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
         products: products.map((p) => ({ product_id: p, case_families: Object.keys(S.sourceFor(p).families), decidable_families: S.sourceFor(p).decidableKinds })),
         subject_types: S.SUBJECT_TYPES, actions: S.ACTIONS, second_reviewer_actions: S.HQ_SECOND_REVIEWER_ACTIONS,
         counts: products.length ? (await store.countByStatus(products)).map((r) => ({ product_id: r.productId, status: r.status, count: r._count._all })) : [],
+        open_counts: products.length && store.countOpenBySubject
+          ? (await store.countOpenBySubject(products, OPEN_CASE_STATUSES)).map((r) => ({ product_id: r.productId, subject_type: r.subjectType, count: r._count._all }))
+          : [],
       };
     },
 
@@ -320,10 +326,20 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       if (cursor !== undefined && !UUID.test(cursor)) throw fail(400, "VALIDATION_FAILED", "Invalid cursor");
       const subjectType = filterValue(query.subject_type, "subject_type");
       if (subjectType && !S.SUBJECT_TYPES.includes(subjectType)) throw fail(400, "VALIDATION_FAILED", "Unknown subject_type");
+      const group = query.status_group === undefined ? undefined : String(query.status_group);
+      if (group !== undefined && group !== "open" && group !== "done") throw fail(400, "VALIDATION_FAILED", "status_group must be open or done");
+      const search = query.q === undefined || String(query.q).trim() === "" ? undefined : String(query.q).trim();
+      if (search !== undefined && !SEARCH.test(search)) throw fail(400, "VALIDATION_FAILED", "Search with 2-64 letters, digits or . _ : @ -");
+      const order = query.order === undefined ? undefined : String(query.order);
+      if (order !== undefined && order !== "oldest" && order !== "recent") throw fail(400, "VALIDATION_FAILED", "order must be oldest or recent");
       if (!products.length) return { items: [], next_cursor: null };
       const rows = await store.listCases({
         products, sourceService: filterValue(query.source_service, "source_service"), subjectType,
-        status: query.status ? filterValue(String(query.status).toUpperCase(), "status") : undefined, caseKind: filterValue(query.case_kind, "case_kind"), limit, cursor,
+        status: query.status ? filterValue(String(query.status).toUpperCase(), "status") : undefined,
+        statusIn: group === "open" ? OPEN_CASE_STATUSES : undefined,
+        statusNotIn: group === "done" ? OPEN_CASE_STATUSES : undefined,
+        search, oldestFirst: order === "oldest",
+        caseKind: filterValue(query.case_kind, "case_kind"), limit, cursor,
       });
       const page = rows.slice(0, limit);
       return { items: page.map(caseView), next_cursor: rows.length > limit ? page[page.length - 1].id : null };

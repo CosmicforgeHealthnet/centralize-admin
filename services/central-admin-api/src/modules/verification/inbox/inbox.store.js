@@ -75,18 +75,31 @@ function createInboxStore(client) {
     findCase: async (id) => cases().findUnique({ ...await projection(), where: { id } }),
     findCaseByKey: async (productId, caseKind, caseReference) => cases().findUnique({ ...await projection(), where: { productId_caseKind_caseReference: { productId, caseKind, caseReference } } }),
 
-    listCases: async ({ products, sourceService, subjectType, status, caseKind, limit = 50, cursor }) => cases().findMany({
+    listCases: async ({ products, sourceService, subjectType, status, statusIn, statusNotIn, search, caseKind, oldestFirst = false, limit = 50, cursor }) => cases().findMany({
       ...await projection(),
       where: {
         productId: { in: products },
         ...(sourceService ? { sourceService } : {}),
         ...(subjectType ? { subjectType } : {}),
-        ...(status ? { status } : {}),
+        ...(status ? { status } : statusIn ? { status: { in: statusIn } } : statusNotIn ? { status: { notIn: statusNotIn } } : {}),
         ...(caseKind ? { caseKind } : {}),
+        ...(search ? { OR: [
+          { subjectId: { contains: search, mode: "insensitive" } },
+          { organizationId: { contains: search, mode: "insensitive" } },
+          { caseReference: { contains: search, mode: "insensitive" } },
+        ] } : {}),
       },
-      orderBy: [{ lastObservedAt: "desc" }, { id: "asc" }],
+      // Oldest waiting first is how a review queue is worked through.
+      orderBy: oldestFirst
+        ? [{ sourceCreatedAt: { sort: "asc", nulls: "last" } }, { id: "asc" }]
+        : [{ lastObservedAt: "desc" }, { id: "asc" }],
       take: limit + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    }),
+
+    // Cases still waiting for a decision, per subject type (queue tab counts).
+    countOpenBySubject: (products, openStatuses) => cases().groupBy({
+      by: ["productId", "subjectType"], where: { productId: { in: products }, status: { in: openStatuses } }, _count: { _all: true },
     }),
 
     countByStatus: (products) => cases().groupBy({ by: ["productId", "status"], where: { productId: { in: products } }, _count: { _all: true } }),

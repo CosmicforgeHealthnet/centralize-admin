@@ -69,6 +69,8 @@ export interface InboxMeta {
   actions: InboxAction[];
   second_reviewer_actions: InboxAction[];
   counts: { product_id: string; status: string; count: number }[];
+  /** Cases waiting for a reviewer, per subject type. */
+  open_counts?: { product_id: string; subject_type: string; count: number }[];
 }
 
 export interface InboxSyncSummary {
@@ -94,6 +96,11 @@ export interface InboxListQuery {
   product_id: string;
   subject_type?: string;
   status?: string;
+  /** "open": waiting for a reviewer; "done": decided. */
+  status_group?: "open" | "done";
+  /** Part of a reference (vendor, rider or case id). */
+  q?: string;
+  order?: "oldest" | "recent";
   cursor?: string;
 }
 
@@ -109,7 +116,7 @@ async function call<T>(run: () => Promise<{ data: { data: T } }>): Promise<T> {
 
 export const verificationInbox = {
   meta: () => call<InboxMeta>(() => api.get(`${BASE}/meta`)),
-  list: (q: InboxListQuery) => call<{ items: InboxCase[]; next_cursor: string | null }>(() => api.get(`${BASE}/cases`, { params: { ...q, limit: 50 } })),
+  list: (q: InboxListQuery) => call<{ items: InboxCase[]; next_cursor: string | null }>(() => api.get(`${BASE}/cases`, { params: { ...q, limit: 100 } })),
   get: (id: string) => call<{ case: InboxCase; decisions: InboxDecision[] }>(() => api.get(`${BASE}/cases/${id}`)),
   sync: (productId: string, scope?: Partial<InboxScope>) => call<InboxSyncSummary>(() => api.post(`${BASE}/sync`, { product_id: productId, ...(scope ? { scope } : {}), window_days: 90 })),
   decide: (id: string, body: { expected_version: number | null; action: InboxAction; reason_code: string; note: string; params?: Record<string, string> }) =>
@@ -191,3 +198,48 @@ export function caseTitle(c: Pick<InboxCase, "case_kind" | "subject_type" | "che
 export const subjectName = (type: string) => SUBJECT_LABEL[type]?.replace(/s$/, "") ?? humanize(type);
 
 export const humanize = (code: string) => code.toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** Reasons in plain words, for the decision form and the history. */
+export const REASON_LABEL: Record<string, string> = {
+  DOCUMENTS_VERIFIED: "Documents checked and valid",
+  IDENTITY_CONFIRMED: "Identity confirmed",
+  VEHICLE_CONFIRMED: "Vehicle confirmed",
+  DOCUMENT_MISMATCH: "Documents don't match the details given",
+  DOCUMENT_EXPIRED: "A document has expired",
+  DOCUMENT_REVOKED: "A document is no longer valid",
+  IDENTITY_MISMATCH: "Identity doesn't match",
+  ADDRESS_CONFLICT: "Address doesn't match",
+  INSUFFICIENT_EVIDENCE: "Not enough to go on",
+  COMPLIANCE_LAPSE: "Compliance problem",
+  FRAUD_SIGNAL: "Signs of fraud",
+  OTHER_REVIEWED: "Something else (explain in the note)",
+  APPEAL_RECEIVED: "They appealed",
+};
+export const reasonLabel = (code: string) => REASON_LABEL[code] ?? humanize(code);
+
+/** A case status in reviewer words. */
+export function statusLabel(status: string): string {
+  if (OPEN_STATUSES.has(status)) return status.startsWith("MORE_INFO") ? "Waiting for their reply" : "Needs review";
+  if (ACTIVE_STATUSES.has(status)) return "Verified";
+  return humanize(status);
+}
+
+export const isOpenStatus = (status: string) => OPEN_STATUSES.has(status);
+
+/** A short, readable form of a long reference ("vb_98d035aa"). */
+export function shortRef(ref: string | null | undefined): string {
+  if (!ref) return "";
+  const m = /^([a-z]{1,4}_)?([0-9a-f]{8})[0-9a-f-]{20,}$/i.exec(ref);
+  return m ? `${m[1] ?? ""}${m[2]}` : ref.length > 18 ? `${ref.slice(0, 16)}…` : ref;
+}
+
+/** How long a submission has waited ("Waiting 3 days"), from its submit time. */
+export function waitingDays(iso: string | null | undefined, now = Date.now()): number | null {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? Math.max(0, Math.floor((now - t) / 86_400_000)) : null;
+}
+export function waitingText(days: number | null): string {
+  if (days === null) return "—";
+  if (days === 0) return "Today";
+  return days === 1 ? "1 day" : `${days} days`;
+}
