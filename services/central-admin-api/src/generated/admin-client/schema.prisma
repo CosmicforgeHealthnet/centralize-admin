@@ -5981,6 +5981,7 @@ model HqVerificationCase {
   caseReference     String                   @map("case_reference") @db.VarChar(128)
   sourceService     String                   @map("source_service") @db.VarChar(128)
   subjectType       String                   @map("subject_type") @db.VarChar(64)
+  checkType         String?                  @map("check_type") @db.VarChar(64)
   subjectId         String?                  @map("subject_id") @db.VarChar(128)
   organizationId    String?                  @map("organization_id") @db.VarChar(128)
   status            String                   @db.VarChar(64)
