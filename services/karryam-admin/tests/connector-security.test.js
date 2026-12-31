@@ -314,3 +314,27 @@ test("case evidence requires a private Bridge response bound to the exact reques
   }
   await assert.rejects(client.call(id, { ...request, staff: staff({ permissions: [] }) }), e => e.reason === "SECTION_NOT_GRANTED");
 });
+
+test("record content passes documents and a case's applicant details, nothing else", { skip }, async t => {
+  const { client, fake } = await setup(t);
+  const id = "verification.resources.vendor-cases.detail";
+  const request = { staff: staff(), query: listQuery(), pathParams: { id: "case-1:applicant" }, content: true };
+  const read = (bytes, type) => {
+    fake.state.handlers[id] = ({ req, res, content }) => {
+      assert.equal(content, true);
+      assert.match(req.headers.accept, /application\/vnd\.cosmicforge\.applicant\+json/);
+      res.writeHead(200, { "Content-Type": type, "Content-Length": bytes.length });
+      res.end(bytes);
+      return "HANDLED";
+    };
+    return client.call(id, request);
+  };
+  const applicant = Buffer.from(JSON.stringify([{ label: "Business", value: "Dave Kitchen" }]));
+  const response = await read(applicant, "application/vnd.cosmicforge.applicant+json");
+  assert.deepEqual(response.binary, applicant);
+  assert.equal(response.contentType, "application/vnd.cosmicforge.applicant+json");
+  assert.ok(decodeURIComponent(fake.state.requests.at(-1).url.split("?")[0]).endsWith("/case-1:applicant/content"));
+  for (const type of ["text/html", "application/octet-stream", "image/svg+xml"]) {
+    await assert.rejects(read(Buffer.from("x"), type), e => e.reason === "BRIDGE_CONTENT_TYPE_REFUSED");
+  }
+});

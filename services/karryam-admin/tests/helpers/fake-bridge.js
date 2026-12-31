@@ -164,7 +164,9 @@ async function startFakeBridge({ pki, workloadUri, staffPublicKey, hmacKeys, iss
     req.on("end", async () => {
       const body = Buffer.concat(chunks);
       const url = new URL(req.url, "https://bridge.local");
-      const match = matchRoute(req.method, url.pathname);
+      // "<record>/content": the file behind one record read (same checks).
+      const content = url.pathname.endsWith("/content");
+      const match = matchRoute(req.method, content ? url.pathname.slice(0, -"/content".length) : url.pathname);
       if (!match) return deny(res, 404, "not_found", "ROUTE");
       const { cap } = match;
       const auth = authenticate(req, body, cap, url.searchParams);
@@ -177,7 +179,7 @@ async function startFakeBridge({ pki, workloadUri, staffPublicKey, hmacKeys, iss
       if (state.enabled && !state.enabled.has(cap.id)) return reply(res, 503, null, "capability_blocked");
       if (state.blockedPolicy.has(cap.id)) return reply(res, 503, null, "blocked_policy");
       const handler = state.handlers[cap.id];
-      const custom = handler ? await handler({ cap, query: Object.fromEntries(url.searchParams), body: parsed, params: match.params, req, res }) : undefined;
+      const custom = handler ? await handler({ cap, query: Object.fromEntries(url.searchParams), body: parsed, params: match.params, req, res, content }) : undefined;
       const out = custom === undefined ? defaultResult(cap, url.searchParams, parsed, match.params) : custom;
       if (out === "HANDLED") return undefined;
       if (out.destroy) { req.socket.destroy(); return undefined; }
