@@ -164,9 +164,11 @@ async function startFakeBridge({ pki, workloadUri, staffPublicKey, hmacKeys, iss
     req.on("end", async () => {
       const body = Buffer.concat(chunks);
       const url = new URL(req.url, "https://bridge.local");
-      // "<record>/content": the file behind one record read (same checks).
-      const content = url.pathname.endsWith("/content");
-      const match = matchRoute(req.method, content ? url.pathname.slice(0, -"/content".length) : url.pathname);
+      // "<record>/content": the file behind one record read (same checks),
+      // for routes that are not themselves a content capability.
+      const exact = matchRoute(req.method, url.pathname);
+      const content = !exact && url.pathname.endsWith("/content");
+      const match = exact || (content ? matchRoute(req.method, url.pathname.slice(0, -"/content".length)) : null);
       if (!match) return deny(res, 404, "not_found", "ROUTE");
       const { cap } = match;
       const auth = authenticate(req, body, cap, url.searchParams);
