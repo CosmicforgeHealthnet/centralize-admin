@@ -84,6 +84,21 @@ export interface InboxSyncSummary {
   observed_at: string;
 }
 
+/** What a result check found: the product's operation and the case itself. */
+export interface DecisionReadback {
+  decision: InboxDecision;
+  operation?: { read: boolean; status: string | null; reason: string | null } | null;
+  case_observation?: { read: boolean; status?: string; reason?: string } | null;
+}
+
+/** Where a sent decision stands, in reviewer words. */
+export function readbackOutcome(r: DecisionReadback): { tone: "good" | "wait" | "bad"; text: string } {
+  if (r.decision.status === "CONFIRMED") return { tone: "good", text: "Confirmed. Karryam has applied it." };
+  if (r.decision.status === "FAILED") return { tone: "bad", text: "Karryam refused it." };
+  if (r.operation?.status === "SUCCEEDED") return { tone: "wait", text: "Karryam has applied it. HQ is still confirming the case; check again in a moment." };
+  return { tone: "wait", text: "Sent. Still waiting for Karryam to confirm." };
+}
+
 export interface ActionRequest {
   id: string;
   status: string;
@@ -147,7 +162,7 @@ export const verificationInbox = {
   sync: (productId: string, scope?: Partial<InboxScope>) => call<InboxSyncSummary>(() => api.post(`${BASE}/sync`, { product_id: productId, ...(scope ? { scope } : {}), window_days: 90 })),
   decide: (id: string, body: { expected_version: number | null; action: InboxAction; reason_code: string; note: string; params?: Record<string, string> }) =>
     call<{ decision: InboxDecision; action_request: ActionRequest | null }>(() => api.post(`${BASE}/cases/${id}/decisions`, body)),
-  readback: (decisionId: string) => call<{ decision: InboxDecision }>(() => api.post(`${BASE}/decisions/${decisionId}/readback`)),
+  readback: (decisionId: string) => call<DecisionReadback>(() => api.post(`${BASE}/decisions/${decisionId}/readback`)),
 };
 
 export const SUBJECT_LABEL: Record<string, string> = {

@@ -37,6 +37,7 @@ import {
   profileKey,
   profileKind,
   profileRef,
+  readbackOutcome,
   reasonLabel,
   shortRef,
   sortChecks,
@@ -81,6 +82,17 @@ function Waiting({ days }: { days: number | null }) {
       {waitingText(days)}
     </span>
   );
+}
+
+const NOTICE_TONE = {
+  good: "bg-emerald-50 text-emerald-900 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-900",
+  wait: "bg-amber-50 text-amber-900 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:ring-amber-900",
+  bad: "bg-red-50 text-red-900 ring-red-200 dark:bg-red-950/40 dark:text-red-200 dark:ring-red-900",
+} as const;
+
+/** A result line that stays until the reviewer moves on. */
+function Notice({ tone, children }: { tone: keyof typeof NOTICE_TONE; children: React.ReactNode }) {
+  return <p role="status" className={cn("rounded-lg px-3 py-2 font-poppins text-[13px] ring-1 ring-inset", NOTICE_TONE[tone])}>{children}</p>;
 }
 
 function errorText(err: unknown): string {
@@ -351,9 +363,11 @@ const DECISION_STATUS: Record<string, string> = {
 function DecisionRow({ decision, staffId, onChanged }: { decision: InboxDecision; staffId: string | null; onChanged: () => void }) {
   const { withStepUp } = useMfaStepUp();
   const mine = staffId !== null && decision.requester_id === staffId;
+  const [found, setFound] = useState<ReturnType<typeof readbackOutcome> | null>(null);
   const run = useMutation({
     mutationFn: () => withStepUp(() => verificationInbox.readback(decision.id)),
-    onSuccess: onChanged,
+    onMutate: () => setFound(null),
+    onSuccess: (r) => { setFound(readbackOutcome(r)); onChanged(); },
   });
 
   return (
@@ -370,9 +384,10 @@ function DecisionRow({ decision, staffId, onChanged }: { decision: InboxDecision
       </p>
       {decision.status === "SUBMITTED" && (
         <button type="button" disabled={run.isPending} onClick={() => run.mutate()} className={cn(buttonClass, "mt-1 self-start border border-border text-foreground hover:bg-muted")}>
-          <RefreshCw className="h-4 w-4" aria-hidden="true" /> Check the result
+          <RefreshCw className={cn("h-4 w-4", run.isPending && "animate-spin")} aria-hidden="true" /> {run.isPending ? "Checking…" : "Check the result"}
         </button>
       )}
+      {found && <Notice tone={found.tone}>{found.text}</Notice>}
       {run.error && <p role="alert" className="text-[12px] text-red-700 dark:text-red-300">{errorText(run.error)}</p>}
     </li>
   );
@@ -408,6 +423,7 @@ function DecideForm({ item, who, onDone }: { item: InboxCase; who: string; onDon
   const [expiresOn, setExpiresOn] = useState(inAYear());
   const [appeal, setAppeal] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  const [sent, setSent] = useState<ReturnType<typeof readbackOutcome> | null>(null);
   const needsExpiry = action === "APPROVE" && item.case_kind === "vendor-cases";
   const decide = useMutation({
     mutationFn: () => withStepUp(() => verificationInbox.decide(item.id, {
@@ -420,14 +436,14 @@ function DecideForm({ item, who, onDone }: { item: InboxCase; who: string; onDon
       setReason("");
       setNote("");
       setReviewing(false);
-      if (decision.status === "SUBMITTED") {
-        // A failed observation can be retried without resubmitting the decision.
-        await verificationInbox.readback(decision.id).catch(() => undefined);
-      }
+      // A failed observation can be retried without resubmitting the decision.
+      const r = decision.status === "SUBMITTED" ? await verificationInbox.readback(decision.id).catch(() => null) : null;
+      setSent(readbackOutcome(r ?? { decision }));
       onDone();
     },
   });
 
+  if (sent) return <Notice tone={sent.tone}>{sent.text}</Notice>;
   if (!item.decidable) return <p className="font-poppins text-[13px] text-muted-foreground">You can look at this check but not decide on it.</p>;
   if (!actions.length) return <p className="font-poppins text-[13px] text-muted-foreground">There’s nothing to decide while it’s {statusLabel(item.status).toLowerCase()}.</p>;
 
@@ -533,22 +549,35 @@ function ApproveAll({ cases, who, onDone }: { cases: InboxCase[]; who: string; o
   const [note, setNote] = useState("");
   const [expiresOn, setExpiresOn] = useState(inAYear());
   const [sent, setSent] = useState(0);
+  const [summary, setSummary] = useState<{ tone: "good" | "wait" | "bad"; text: string } | null>(null);
   const needsExpiry = decidable.some((c) => c.case_kind === "vendor-cases");
   const run = useMutation({
     mutationFn: async () => {
       setSent(0);
+      const outcomes: ReturnType<typeof readbackOutcome>[] = [];
       for (const c of decidable) {
         const { decision } = await withStepUp(() => verificationInbox.decide(c.id, {
           expected_version: c.source_version, action: "APPROVE", reason_code: reason, note: note.trim(),
           ...(c.case_kind === "vendor-cases" ? { params: { expires_on: expiresOn } } : {}),
         }));
-        if (decision.status === "SUBMITTED") await verificationInbox.readback(decision.id).catch(() => undefined);
+        const r = decision.status === "SUBMITTED" ? await verificationInbox.readback(decision.id).catch(() => null) : null;
+        outcomes.push(readbackOutcome(r ?? { decision }));
         setSent((n) => n + 1);
       }
+      return outcomes;
     },
-    onSuccess: () => { setOpen(false); setReviewing(false); setNote(""); },
+    onSuccess: (outcomes) => {
+      const n = outcomes.length;
+      const confirmed = outcomes.filter((o) => o.tone === "good").length;
+      const refused = outcomes.filter((o) => o.tone === "bad").length;
+      setSummary(refused ? { tone: "bad", text: `${refused} of ${n} checks were refused by Karryam. See each check below.` }
+        : confirmed === n ? { tone: "good", text: `All ${n} checks approved and confirmed.` }
+        : { tone: "wait", text: `All ${n} checks sent and approved in Karryam. HQ is still confirming ${n - confirmed}; use Check the result on each in a moment.` });
+      setOpen(false); setReviewing(false); setNote("");
+    },
     onSettled: () => onDone(),
   });
+  if (summary) return <Notice tone={summary.tone}>{summary.text}</Notice>;
   if (decidable.length < 2) return null;
   const valid = note.trim().length >= 3 && (!needsExpiry || /^\d{4}-\d{2}-\d{2}$/.test(expiresOn));
 
@@ -706,7 +735,8 @@ function ProfileView({ productId, id, onBack }: { productId: string; id: string;
               )}
             </div>
 
-            {open.length > 1 && <ApproveAll cases={open} who={name} onDone={refresh} />}
+            {/* Stays mounted so its result line survives the refresh. */}
+            <ApproveAll cases={open} who={name} onDone={refresh} />
 
             <section aria-label="Checks" className="flex flex-col gap-3">
               <h3 className="font-poppins text-[15px] font-semibold text-foreground">Checks</h3>
