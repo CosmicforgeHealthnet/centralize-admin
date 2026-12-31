@@ -44,8 +44,9 @@ const SPECIAL_VALUES = { continuation: /^[A-Za-z0-9_-]{16,2048}$/, timezone: /^[
 const MFA_WINDOW_MS = 5 * 60 * 1000;
 
 const re = (source) => new RegExp("^" + source + "$");
-// Document files a product may return through the content route.
-const DOCUMENT_FILES = Object.freeze({ types: ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"], maxBytes: 25 * 1024 * 1024 });
+// Document files a product may return through the content route, and a
+// verification case's applicant details (who it is about).
+const DOCUMENT_FILES = Object.freeze({ types: ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf", "application/vnd.cosmicforge.applicant+json"], maxBytes: 25 * 1024 * 1024 });
 const TRANSITIONS = "verify-identity|validate-contract|review-policy|certify-staging|approve|reject|suspend|revoke|resume-review|health-check|sync";
 
 // [method, pattern relative to the mount, allowsQuery, options]

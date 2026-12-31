@@ -31,7 +31,8 @@ function evidenceType(bytes) {
   return null;
 }
 
-const BINARY_TYPES = /^(?:image\/(?:jpeg|png|webp)|application\/pdf)$/i;
+// Record content: document files, and a verification case's applicant details.
+const BINARY_TYPES = /^(?:image\/(?:jpeg|png|webp|heic)|application\/pdf|application\/vnd\.cosmicforge\.applicant\+json)$/i;
 
 function fingerprintOf(cert) {
   return String(cert && cert.fingerprint256 || "").replace(/:/g, "").toLowerCase();
@@ -68,7 +69,7 @@ function createBridgeClient(bridge, { now = () => Math.floor(Date.now() / 1000),
     });
     headers.Host = hostHeader;
     if (evidenceId) headers.Accept = "application/json, application/octet-stream";
-    else if (binary) headers.Accept = "application/json, image/jpeg, image/png, image/webp, application/pdf";
+    else if (binary) headers.Accept = "application/json, image/jpeg, image/png, image/webp, image/heic, application/pdf, application/vnd.cosmicforge.applicant+json";
     return new Promise((resolve, reject) => {
       let done = false;
       let sent = false;

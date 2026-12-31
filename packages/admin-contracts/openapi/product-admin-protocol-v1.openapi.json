@@ -1668,6 +1668,12 @@
                   "type": "string",
                   "format": "binary"
                 }
+              },
+              "application/vnd.cosmicforge.applicant+json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },

@@ -105,8 +105,11 @@ const ENDPOINTS = Object.freeze({
 // collection, e.g. a user's sessions) are optional and additive: a Product
 // Admin whose source contract has no such parameter refuses them.
 const RESOURCE_QUERY = Object.freeze(["market", "organization", "zone", "tenant", "purpose", "start", "end", "limit", "continuation", "q", "parent"]);
-// File types a resourceContent answer may carry, and its size cap.
-const CONTENT_TYPES = Object.freeze(["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"]);
+// File types a resourceContent answer may carry, and its size cap. The
+// applicant type is who a verification case is about ([{label, value}]),
+// served as "<case>:applicant".
+const APPLICANT_CONTENT_TYPE = "application/vnd.cosmicforge.applicant+json";
+const CONTENT_TYPES = Object.freeze(["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf", APPLICANT_CONTENT_TYPE]);
 const MAX_CONTENT_BYTES = 25 * 1024 * 1024;
 const REPORT_QUERY = Object.freeze(["market", "organization", "zone", "tenant", "purpose", "start", "end", "timezone", "authority", "product_code"]);
 const READ_QUERY_SCHEMAS = Object.freeze({
@@ -178,6 +181,6 @@ module.exports = {
   ENVIRONMENTS, CAPABILITY_STATES, USABLE_CAPABILITY_STATES, CAPABILITY_KINDS, RISK_LEVELS,
   FRESHNESS, COVERAGE, PRIVACY_CLASSES, HQ_SYNCABLE_PRIVACY, SCOPE_DIMENSIONS, GRAINS,
   AGGREGATIONS, DATASET_READINESS, EVENT_FAMILY_STATUS, PROJECTIONS, VALUE_STATES, FIELD_TYPES,
-  ERROR_CODES, ENDPOINTS, endpointPath, matchEndpoint, isSupportedProtocol, CONTENT_TYPES, MAX_CONTENT_BYTES,
+  ERROR_CODES, ENDPOINTS, endpointPath, matchEndpoint, isSupportedProtocol, CONTENT_TYPES, APPLICANT_CONTENT_TYPE, MAX_CONTENT_BYTES,
   RESOURCE_QUERY, REPORT_QUERY, READ_QUERY_SCHEMAS, endpointSupported,
 };

@@ -4,7 +4,7 @@
 // on them. Product receipts confirm each submitted decision.
 
 import api from "@/lib/api";
-import { toProductApiError } from "@/lib/products.service";
+import { getResourceContent, toProductApiError } from "@/lib/products.service";
 
 export type InboxAction = "APPROVE" | "REJECT" | "REQUEST_MORE_INFO" | "SUSPEND" | "REOPEN_CASE";
 
@@ -95,6 +95,8 @@ export interface ActionRequest {
 export interface InboxListQuery {
   product_id: string;
   subject_type?: string;
+  /** One case family, e.g. "vendor-cases" (every check of every vendor). */
+  case_kind?: string;
   status?: string;
   /** "open": waiting for a reviewer; "done": decided. */
   status_group?: "open" | "done";
@@ -242,4 +244,96 @@ export function waitingText(days: number | null): string {
   if (days === null) return "—";
   if (days === 0) return "Today";
   return days === 1 ? "1 day" : `${days} days`;
+}
+
+// ── Profiles ──────────────────────────────────────────────────────
+
+/** One line of who a case is about ("Name: Dave Kitchen"), as the product sent it. */
+export interface ApplicantField {
+  label: string;
+  value: string;
+}
+
+const CONTENT_CAPABILITY = "karryam.verification.read";
+const CONTENT_PURPOSE = "verification_inbox";
+/** The case read a case family's applicant details are served through. */
+const APPLICANT_COLLECTION: Record<string, string> = {
+  "vendor-cases": "verification.resources.vendor-cases.detail",
+  "provider-cases": "verification.resources.provider-cases.detail",
+};
+
+/** The scope a product read of this case runs under. */
+export function caseScopeQuery(item: Pick<InboxCase, "scope">) {
+  return {
+    market: item.scope.market ?? "",
+    organization: item.scope.organization ?? "",
+    ...(item.scope.zone ? { zone: item.scope.zone } : {}),
+    ...(item.scope.tenant ? { tenant: item.scope.tenant } : {}),
+    purpose: CONTENT_PURPOSE,
+  };
+}
+
+export const hasApplicant = (item: Pick<InboxCase, "case_kind">) => item.case_kind in APPLICANT_COLLECTION;
+
+/**
+ * Who a case is about, read from the product through the same checks and
+ * audit as opening its documents. null when the product sent no details
+ * (cases submitted before details were captured).
+ */
+export async function fetchApplicant(productId: string, item: InboxCase): Promise<ApplicantField[] | null> {
+  const collection = APPLICANT_COLLECTION[item.case_kind];
+  if (!collection) return null;
+  try {
+    const blob = await getResourceContent(productId, CONTENT_CAPABILITY, collection, `${item.case_reference}:applicant`, caseScopeQuery(item));
+    const parsed: unknown = JSON.parse(await blob.text());
+    if (!Array.isArray(parsed)) return null;
+    return parsed
+      .filter((f): f is ApplicantField => !!f && typeof f.label === "string" && typeof f.value === "string" && f.value.trim() !== "")
+      .slice(0, 24);
+  } catch (err) {
+    if (toProductApiError(err).status === 404) return null;
+    throw err;
+  }
+}
+
+/**
+ * Whose profile a case belongs to: a vendor (every check of one business),
+ * or the person or vehicle checked. Cases with the same key are one profile.
+ */
+export function profileKey(c: Pick<InboxCase, "case_kind" | "subject_type" | "subject_id" | "organization_id" | "case_reference">): string {
+  if (c.case_kind === "vendor-cases") return `vendor:${c.organization_id ?? c.subject_id ?? c.case_reference}`;
+  return `${c.subject_type}:${c.subject_id ?? c.organization_id ?? c.case_reference}`;
+}
+
+/** The reference to search a profile's cases by. */
+export function profileRef(c: Pick<InboxCase, "case_kind" | "subject_id" | "organization_id" | "case_reference">): string {
+  return (c.case_kind === "vendor-cases" ? c.organization_id ?? c.subject_id : c.subject_id ?? c.organization_id) ?? c.case_reference;
+}
+
+/** Who a profile is, in one word ("Vendor", "Taxi driver"). */
+export const profileKind = (c: Pick<InboxCase, "case_kind" | "subject_type">) => (c.case_kind === "vendor-cases" ? "Vendor" : subjectName(c.subject_type));
+
+/** Checks in the order a reviewer works through them: the business first. */
+const CHECK_ORDER = ["BUSINESS", "IDENTITY", "BANK", "LOCATION", "FOOD_KITCHEN", "BRAND"];
+export function sortChecks<T extends Pick<InboxCase, "check_type" | "source_created_at">>(cases: T[]): T[] {
+  const rank = (c: T) => {
+    const i = CHECK_ORDER.indexOf(c.check_type ?? "");
+    return i === -1 ? CHECK_ORDER.length : i;
+  };
+  return [...cases].sort((a, b) => rank(a) - rank(b) || String(a.source_created_at ?? "").localeCompare(String(b.source_created_at ?? "")));
+}
+
+/** The case whose details name the profile: a vendor's business check, else the first. */
+export function mainCase<T extends Pick<InboxCase, "check_type" | "source_created_at">>(cases: T[]): T {
+  return sortChecks(cases)[0];
+}
+
+/** The line that names a profile ("Dave Kitchen", "James Ariel", "2020 Toyota Corolla"). */
+const NAME_LABELS = ["Business", "Name", "Vehicle", "Bike", "Truck"];
+export function applicantName(fields: ApplicantField[] | null | undefined): string | null {
+  for (const l of NAME_LABELS) {
+    const hit = fields?.find((f) => f.label === l);
+    if (hit) return hit.value;
+  }
+  return null;
 }

@@ -30,22 +30,30 @@ for (const canEdit of [true, false]) {
         { reference: "doc-other", status: "GOVT_ID", references: [{ kind: "case", reference: "another-case" }] },
       ] },
     }, { product_id: "karryam" }));
+    // Who the case is about, served like a document of the case.
+    api.on("GET", /verification\.resources\.provider-cases\.detail\/case-1(:|%3A)applicant\/content$/, {
+      contentType: "application/vnd.cosmicforge.applicant+json",
+      body: JSON.stringify([{ label: "Name", value: "Ada Driver" }, { label: "Phone", value: "+2348000000001" }]),
+    });
     api.on("POST", decisions, ok({ decision: { id: "d1", status: "SUBMITTED" } }));
     const readback = base + "/decisions/d1/readback";
     api.on("POST", readback, ok({ decision: { id: "d1", status: "CONFIRMED" } }));
     api.on("GET", base + "/cases", ok({ items: [item], next_cursor: null }));
     api.on("POST", base + "/sync", ok({ observed: 1, inserted: 1, updated: 0 }));
     await gotoWithEntitlements(page, "/dashboard/verification?product=karryam");
-    // The queue reads the product by itself and lists the driver, waiting for review.
+    // The queue reads the product by itself and lists the driver by name, waiting for review.
     await expect(page.getByText("Up to date as of", { exact: false })).toBeVisible();
-    await expect(page.getByText("Taxi driver").filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText("Ada Driver").filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByText("Needs review").filter({ visible: true }).first()).toBeVisible();
     expect(api.callsTo("POST", base + "/sync")).toHaveLength(1);
     expect(api.callsTo("POST", base + "/sync")[0].body).toMatchObject({ product_id: "karryam", scope });
     expect(api.callsTo("POST", decisions)).toHaveLength(0);
     await gotoWithEntitlements(page, "/dashboard/verification?product=karryam&case=" + id);
+    // The profile names the driver and shows their details above the check.
+    await expect(page.getByRole("heading", { name: "Ada Driver" })).toBeVisible();
+    await expect(page.getByText("+2348000000001")).toBeVisible();
     await expect(page.getByText("Driver's licence")).toBeVisible();
-    await expect(page.getByRole("button", { name: "View" })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "View", exact: true })).toHaveCount(1);
     expect(api.callsTo("POST", base + "/sync")).toHaveLength(1);
     const button = page.getByRole("button", { name: /^Approve/ });
     await expect(button).toHaveCount(canEdit ? 1 : 0);

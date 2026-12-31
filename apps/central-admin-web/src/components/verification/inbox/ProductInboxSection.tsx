@@ -4,11 +4,13 @@
 // inbox (Karryam: dispatch riders, taxi drivers, truck providers, vendors,
 // fleet companies). Cases are a mirror of the product's records, read again
 // through Product Integration Core when the page opens and every few minutes.
-// A decision is sent to the owning service after an explicit confirmation,
-// and every outcome is confirmed by reading the case back, never assumed.
+// The queue shows one row per vendor, person or vehicle; opening it shows
+// their details and every check with its documents. A decision is sent to the
+// owning service after an explicit confirmation, and every outcome is
+// confirmed by reading the case back, never assumed.
 
 import { useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle2, Clock3, FileCheck2, MessageSquareWarning, RefreshCw, Search, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronDown, Clock3, FileCheck2, MessageSquareWarning, RefreshCw, Search, XCircle } from "lucide-react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TimeText } from "@/components/approvals/ApprovalCard";
 import PickList from "@/components/ui/pick-list";
@@ -25,18 +27,26 @@ import {
   ACTION_LABEL,
   ACTION_REASONS,
   actionsForStatus,
+  applicantName,
   caseTitle,
-  subjectName,
+  fetchApplicant,
+  hasApplicant,
   humanize,
   isOpenStatus,
+  mainCase,
+  profileKey,
+  profileKind,
+  profileRef,
   reasonLabel,
   shortRef,
+  sortChecks,
   statusLabel,
   statusTone,
   SUBJECT_LABEL,
   verificationInbox,
   waitingDays,
   waitingText,
+  type ApplicantField,
   type InboxAction,
   type InboxCase,
   type InboxDecision,
@@ -77,7 +87,8 @@ function errorText(err: unknown): string {
   return e.message || humanize(e.reason || e.code);
 }
 
-const QUEUES = ["", "VENDOR", "VENDOR_BRANCH", "BRAND", "DISPATCH_RIDER", "TAXI_DRIVER", "TRUCK_PROVIDER", "COMPANY", "VEHICLE", "OTHER"] as const;
+// A vendor's branch and brand checks sit under the vendor, not in tabs of their own.
+const QUEUES = ["", "VENDOR", "DISPATCH_RIDER", "TAXI_DRIVER", "TRUCK_PROVIDER", "COMPANY", "VEHICLE", "OTHER"] as const;
 const VIEWS = [
   { value: "open", label: "Needs review" },
   { value: "done", label: "Already decided" },
@@ -87,11 +98,10 @@ type View = (typeof VIEWS)[number]["value"];
 
 // ── Queue ─────────────────────────────────────────────────────────
 
-/** One person or business with all its checks: the queue shows one row each. */
+/** One vendor, person or vehicle with all its checks: the queue shows one row each. */
 interface Group {
   key: string;
-  subjectType: string;
-  ref: string;
+  main: InboxCase;
   cases: InboxCase[];
   open: InboxCase[];
   status: string;
@@ -102,23 +112,53 @@ interface Group {
 function groupCases(items: InboxCase[]): Group[] {
   const map = new Map<string, InboxCase[]>();
   for (const c of items) {
-    const ref = c.subject_id ?? c.organization_id ?? c.case_reference;
-    const key = `${c.subject_type}:${ref}`;
+    const key = profileKey(c);
     map.set(key, [...(map.get(key) ?? []), c]);
   }
   return [...map.entries()].map(([key, cases]) => {
     const open = cases.filter((c) => isOpenStatus(c.status));
     const bad = cases.find((c) => statusTone(c.status) === "bad");
-    const pick = open[0] ?? bad ?? cases[0];
     const submitted = (open.length ? open : cases)
       .map((c) => c.source_created_at ?? c.first_observed_at)
       .filter((d): d is string => Boolean(d))
       .sort()[0] ?? null;
     return {
-      key, subjectType: pick.subject_type, ref: pick.subject_id ?? pick.organization_id ?? pick.case_reference,
-      cases, open, status: pick.status, submitted, waiting: open.length ? waitingDays(submitted) : null,
+      key, main: mainCase(cases), cases, open, status: (open[0] ?? bad ?? cases[0]).status, submitted,
+      waiting: open.length ? waitingDays(submitted) : null,
     };
   });
+}
+
+/**
+ * Who a case is about, read once per case and kept for a while. The queue
+ * reads without asking for a new code; the profile page asks when needed.
+ */
+function useApplicant(productId: string, item: InboxCase | undefined, { stepUp = false } = {}) {
+  const { withStepUp } = useMfaStepUp();
+  return useQuery({
+    queryKey: ["verification-applicant", productId, item?.id, stepUp],
+    enabled: Boolean(item && hasApplicant(item)),
+    queryFn: () => {
+      const read = () => fetchApplicant(productId, item as InboxCase);
+      return stepUp ? withStepUp(read) : read();
+    },
+    staleTime: 600_000,
+    retry: false,
+  });
+}
+
+/** The profile's name, or its kind and short reference until (or unless) details arrive. */
+function ProfileName({ productId, group }: { productId: string; group: Group }) {
+  const applicant = useApplicant(productId, group.main);
+  const name = applicantName(applicant.data);
+  const kind = profileKind(group.main);
+  const ref = shortRef(profileRef(group.main));
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="truncate text-[14px] font-semibold text-foreground">{name ?? `${kind} ${ref}`}</span>
+      <span className="text-[12px] text-muted-foreground">{name ? `${kind} · ${ref}` : kind}</span>
+    </span>
+  );
 }
 
 function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: string) => void }) {
@@ -130,7 +170,9 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
   const cases = useInfiniteQuery({
     queryKey: ["verification-inbox", productId, "cases", subject, view, search],
     queryFn: ({ pageParam }) => verificationInbox.list({
-      product_id: productId, subject_type: subject || undefined,
+      product_id: productId,
+      // The Vendors tab holds every vendor check, branch and brand ones too.
+      ...(subject === "VENDOR" ? { case_kind: "vendor-cases" } : { subject_type: subject || undefined }),
       status_group: view === "all" ? undefined : view, order: view === "open" ? "oldest" : "recent",
       q: search || undefined, cursor: pageParam,
     }),
@@ -141,10 +183,15 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
   const groups = useMemo(() => groupCases(items), [items]);
 
   const counts = new Map<string, number>();
-  for (const r of meta.data?.open_counts ?? []) if (r.product_id === productId) counts.set(r.subject_type, r.count);
+  for (const r of meta.data?.open_counts ?? []) {
+    if (r.product_id !== productId) continue;
+    const tab = r.subject_type === "VENDOR_BRANCH" || r.subject_type === "BRAND" ? "VENDOR" : r.subject_type;
+    counts.set(tab, (counts.get(tab) ?? 0) + r.count);
+  }
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
   // Only the kinds with something waiting (and the one picked) earn a tab.
   const tabs = QUEUES.filter((q) => q === "" || q === subject || (counts.get(q) ?? 0) > 0);
+  const open = (g: Group) => onOpen((g.open[0] ?? g.main).id);
 
   return (
     <section aria-label="Verification queue" className="flex flex-col gap-4">
@@ -196,16 +243,13 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
             {groups.length} waiting · oldest first
           </p>
         )}
-        {/* Phones: one card per person or business. */}
+        {/* Phones: one card per vendor, person or vehicle. */}
         <ul className="flex flex-col gap-2 sm:hidden">
           {groups.map((g) => (
             <li key={g.key}>
-              <button type="button" onClick={() => onOpen((g.open[0] ?? g.cases[0]).id)} className="flex w-full flex-col gap-2 rounded-xl border border-border bg-card p-4 text-left font-poppins hover:border-primary/50">
+              <button type="button" onClick={() => open(g)} className="flex w-full flex-col gap-2 rounded-xl border border-border bg-card p-4 text-left font-poppins hover:border-primary/50">
                 <span className="flex items-start justify-between gap-2">
-                  <span className="flex min-w-0 flex-col">
-                    <span className="text-[14px] font-semibold text-foreground">{subjectName(g.subjectType)}</span>
-                    <span className="font-mono text-[12px] text-muted-foreground">{shortRef(g.ref)}</span>
-                  </span>
+                  <ProfileName productId={productId} group={g} />
                   <StatusBadge status={g.status} />
                 </span>
                 <span className="text-[13px] text-foreground">{checksText(g)}</span>
@@ -214,13 +258,13 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
             </li>
           ))}
         </ul>
-        {/* Larger screens: a table, one row per person or business. */}
+        {/* Larger screens: a table, one row per vendor, person or vehicle. */}
         <div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
           <table className="w-full text-left font-poppins text-[13px]">
             <thead className="bg-muted/50 text-[12px] font-semibold text-foreground">
               <tr>
                 <th scope="col" className="px-4 py-3">Who</th>
-                <th scope="col" className="px-4 py-3">What to check</th>
+                <th scope="col" className="px-4 py-3">Checks</th>
                 <th scope="col" className="px-4 py-3">Status</th>
                 <th scope="col" className="px-4 py-3">Waiting</th>
                 <th scope="col" className="px-4 py-3">Submitted</th>
@@ -228,12 +272,11 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
             </thead>
             <tbody>
               {groups.map((g) => (
-                <tr key={g.key} onClick={() => onOpen((g.open[0] ?? g.cases[0]).id)} className="cursor-pointer border-t border-border align-top hover:bg-muted/40">
-                  <td className="px-4 py-3">
-                    <button type="button" onClick={(e) => { e.stopPropagation(); onOpen((g.open[0] ?? g.cases[0]).id); }} className="text-left text-[14px] font-semibold text-foreground underline-offset-2 hover:text-primary hover:underline">
-                      {subjectName(g.subjectType)}
+                <tr key={g.key} onClick={() => open(g)} className="cursor-pointer border-t border-border align-top hover:bg-muted/40">
+                  <td className="max-w-[18rem] px-4 py-3">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); open(g); }} className="w-full text-left hover:text-primary">
+                      <ProfileName productId={productId} group={g} />
                     </button>
-                    <span className="block font-mono text-[12px] text-muted-foreground">{shortRef(g.ref)}</span>
                   </td>
                   <td className="px-4 py-3 text-foreground">{checksText(g)}</td>
                   <td className="px-4 py-3"><StatusBadge status={g.status} /></td>
@@ -254,13 +297,10 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
   );
 }
 
-/** "Owner identity, Bank account" or "3 checks · 2 waiting". */
+/** "Business registration, Owner identity · 2 waiting". */
 function checksText(g: Group): string {
-  const titles = [...new Set(g.cases.map((c) => caseTitle(c)))];
-  if (g.cases.length === 1) return titles[0];
-  const named = titles.filter((t) => t !== "Vendor check");
-  const base = named.length ? named.join(", ") : `${g.cases.length} checks`;
-  return g.open.length && g.open.length < g.cases.length ? `${base} · ${g.open.length} waiting` : base;
+  const titles = [...new Set(sortChecks(g.cases).map((c) => caseTitle(c)))].join(", ");
+  return g.open.length && g.open.length < g.cases.length ? `${titles} · ${g.open.length} waiting` : titles;
 }
 
 // ── Decisions ─────────────────────────────────────────────────────
@@ -355,7 +395,7 @@ function DecideForm({ item, who, onDone }: { item: InboxCase; who: string; onDon
     },
   });
 
-  if (!item.decidable) return <p className="font-poppins text-[13px] text-muted-foreground">You can look at this case but not decide on it.</p>;
+  if (!item.decidable) return <p className="font-poppins text-[13px] text-muted-foreground">You can look at this check but not decide on it.</p>;
   if (!actions.length) return <p className="font-poppins text-[13px] text-muted-foreground">There’s nothing to decide while it’s {statusLabel(item.status).toLowerCase()}.</p>;
 
   const pick = (a: InboxAction) => { setAppeal(""); setAction(a); setReason(ACTION_REASONS[a][0]); setReviewing(false); };
@@ -447,92 +487,266 @@ function DecideForm({ item, who, onDone }: { item: InboxCase; who: string; onDon
   );
 }
 
-// ── Case ──────────────────────────────────────────────────────────
+/**
+ * Approve every waiting check of one profile with one reason and note. Each
+ * check is still sent and confirmed on its own; a refusal stops the rest.
+ */
+function ApproveAll({ cases, who, onDone }: { cases: InboxCase[]; who: string; onDone: () => void }) {
+  const { withStepUp } = useMfaStepUp();
+  const decidable = cases.filter((c) => c.decidable && actionsForStatus(c.status, c.case_kind).includes("APPROVE"));
+  const [open, setOpen] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [reason, setReason] = useState(ACTION_REASONS.APPROVE[0]);
+  const [note, setNote] = useState("");
+  const [expiresOn, setExpiresOn] = useState(inAYear());
+  const [sent, setSent] = useState(0);
+  const needsExpiry = decidable.some((c) => c.case_kind === "vendor-cases");
+  const run = useMutation({
+    mutationFn: async () => {
+      setSent(0);
+      for (const c of decidable) {
+        const { decision } = await withStepUp(() => verificationInbox.decide(c.id, {
+          expected_version: c.source_version, action: "APPROVE", reason_code: reason, note: note.trim(),
+          ...(c.case_kind === "vendor-cases" ? { params: { expires_on: expiresOn } } : {}),
+        }));
+        if (decision.status === "SUBMITTED") await verificationInbox.readback(decision.id).catch(() => undefined);
+        setSent((n) => n + 1);
+      }
+    },
+    onSuccess: () => { setOpen(false); setReviewing(false); setNote(""); },
+    onSettled: () => onDone(),
+  });
+  if (decidable.length < 2) return null;
+  const valid = note.trim().length >= 3 && (!needsExpiry || /^\d{4}-\d{2}-\d{2}$/.test(expiresOn));
 
-function Fact({ name, children }: { name: string; children: React.ReactNode }) {
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className={cn(buttonClass, "self-start bg-primary text-white hover:bg-primary/90")}>
+        <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Approve all {decidable.length} waiting checks
+      </button>
+    );
+  }
   return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="font-poppins text-[12px] text-muted-foreground">{name}</dt>
-      <dd className="font-poppins text-[14px] text-foreground">{children}</dd>
-    </div>
+    <section aria-label="Approve all waiting checks" className="flex flex-col gap-4 rounded-xl border-2 border-primary bg-card p-4 font-poppins">
+      <p className="text-[15px] font-semibold text-foreground">Approve all {decidable.length} waiting checks for {who}</p>
+      <ul className="flex flex-col gap-1 text-[13px] text-foreground">
+        {decidable.map((c) => <li key={c.id}>{caseTitle(c)}</li>)}
+      </ul>
+      {!reviewing ? (
+        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (valid) setReviewing(true); }}>
+          <div className="flex flex-col gap-1.5">
+            <span className={label}>Reason</span>
+            <PickList label="Reason" value={reason} onChange={setReason} className="sm:max-w-md" options={ACTION_REASONS.APPROVE.map((r) => ({ value: r, label: reasonLabel(r) }))} />
+          </div>
+          {needsExpiry && (
+            <label className="flex flex-col gap-1.5">
+              <span className={label}>Verified until</span>
+              <input type="date" value={expiresOn} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setExpiresOn(e.target.value)} className={cn(inputClass, "sm:max-w-xs")} />
+              <span className="text-[12px] text-muted-foreground">After this date they’re asked to verify again. One year is usual.</span>
+            </label>
+          )}
+          <label className="flex flex-col gap-1.5">
+            <span className={label}>Note for the record</span>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} placeholder="e.g. Business, owner ID and branch documents all match." className="rounded-lg border border-border bg-background p-3 text-[13px] text-foreground placeholder:text-muted-foreground" />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={!valid} className={cn(buttonClass, "bg-primary text-white hover:bg-primary/90")}>Continue</button>
+            <button type="button" onClick={() => setOpen(false)} className={cn(buttonClass, "border border-border text-foreground hover:bg-muted")}>Cancel</button>
+          </div>
+        </form>
+      ) : (
+        <div role="alertdialog" aria-label="Confirm approving all" className="flex flex-col gap-3">
+          <dl className="grid grid-cols-1 gap-2 text-[13px] sm:grid-cols-[10rem_1fr]">
+            <dt className="text-muted-foreground">Reason</dt><dd className="text-foreground">{reasonLabel(reason)}</dd>
+            {needsExpiry && <><dt className="text-muted-foreground">Verified until</dt><dd className="text-foreground">{new Date(expiresOn).toLocaleDateString()}</dd></>}
+            <dt className="text-muted-foreground">Note</dt><dd className="text-foreground">{note.trim()}</dd>
+          </dl>
+          <p className="text-[12px] text-muted-foreground">{ACTION_HELP.APPROVE} Each check is sent and confirmed on its own.</p>
+          {run.isPending && <p role="status" className="text-[13px] text-foreground">Sending {Math.min(sent + 1, decidable.length)} of {decidable.length}…</p>}
+          {run.error && <p role="alert" className="text-[13px] font-semibold text-red-700 dark:text-red-300">Stopped after {sent} of {decidable.length}: {errorText(run.error)}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={run.isPending} onClick={() => run.mutate()} className={cn(buttonClass, "bg-primary text-white hover:bg-primary/90")}>
+              {run.isPending ? "Sending…" : `Confirm: approve ${decidable.length} checks`}
+            </button>
+            <button type="button" disabled={run.isPending} onClick={() => setReviewing(false)} className={cn(buttonClass, "border border-border text-foreground hover:bg-muted")}>Back</button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
-function CaseView({ productId, id, onBack }: { productId: string; id: string; onBack: () => void }) {
+// ── Profile ───────────────────────────────────────────────────────
+
+/** Labelled details, two columns on wider screens. */
+function Details({ fields }: { fields: ApplicantField[] }) {
+  return (
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+      {fields.map((f) => (
+        <div key={f.label} className="flex min-w-0 flex-col gap-0.5">
+          <dt className="font-poppins text-[12px] text-muted-foreground">{f.label}</dt>
+          <dd className="break-words font-poppins text-[14px] text-foreground">{f.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A vendor's business lines head the profile; each check shows its own part. */
+const VENDOR_PROFILE_LABELS = new Set(["Business", "Legal name", "Business email", "Business phone"]);
+
+function ProfileView({ productId, id, onBack }: { productId: string; id: string; onBack: () => void }) {
   const queryClient = useQueryClient();
-  const staffId = useAuthStore((s) => (s.user?.id ? String(s.user.id) : null));
-  const detail = useQuery({ queryKey: ["verification-inbox", productId, "case", id], queryFn: () => verificationInbox.get(id) });
+  const opened = useQuery({ queryKey: ["verification-inbox", productId, "case", id], queryFn: () => verificationInbox.get(id) });
+  const first = opened.data?.case;
+  const ref = first ? profileRef(first) : "";
+  const siblings = useQuery({
+    queryKey: ["verification-inbox", productId, "profile", ref],
+    enabled: ref.length >= 2,
+    queryFn: () => verificationInbox.list({ product_id: productId, q: ref, order: "oldest" }),
+  });
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["verification-inbox", productId] });
-  const c = detail.data?.case;
-  const decisions = detail.data?.decisions ?? [];
-  const open = decisions.some((d) => ["AWAITING_APPROVAL", "SUBMITTING", "SUBMITTED"].includes(d.status));
-  const who = c ? `${subjectName(c.subject_type)} ${shortRef(c.subject_id ?? c.organization_id ?? c.case_reference)}` : "";
-  const days = c && isOpenStatus(c.status) ? waitingDays(c.source_created_at ?? c.first_observed_at) : null;
+  const cases = useMemo(() => {
+    if (!first) return [];
+    const key = profileKey(first);
+    const found = (siblings.data?.items ?? []).filter((c) => profileKey(c) === key);
+    return sortChecks(found.some((c) => c.id === first.id) ? found : [first, ...found]);
+  }, [first, siblings.data]);
+  const main = cases.length ? mainCase(cases) : undefined;
+  const applicant = useApplicant(productId, main, { stepUp: true });
+  const vendor = main?.case_kind === "vendor-cases";
+  const name = applicantName(applicant.data) ?? (main ? `${profileKind(main)} ${shortRef(profileRef(main))}` : "");
+  const headline = (applicant.data ?? []).filter((f) => !vendor || VENDOR_PROFILE_LABELS.has(f.label));
+  const open = cases.filter((c) => isOpenStatus(c.status));
+  const oldest = open.map((c) => c.source_created_at ?? c.first_observed_at).filter((d): d is string => Boolean(d)).sort()[0];
+  const days = open.length ? waitingDays(oldest) : null;
 
   return (
-    <section aria-label="Verification case" className="flex flex-col gap-5">
+    <section aria-label="Verification profile" className="flex flex-col gap-5">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-2 self-start font-poppins text-[13px] font-semibold text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the list
       </button>
-      <ProductDataState title="Verification case" loading={detail.isPending} error={detail.error} onRetry={() => detail.refetch()}>
-        {c && (
+      <ProductDataState title="Verification profile" loading={opened.isPending} error={opened.error} onRetry={() => opened.refetch()}>
+        {main && (
           <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-col gap-1">
-                  <h2 className="font-poppins text-[18px] font-semibold text-foreground">{who}</h2>
-                  <span className="font-poppins text-[14px] text-muted-foreground">{caseTitle(c)}</span>
+                  <h2 className="break-words font-poppins text-[18px] font-semibold text-foreground">{name}</h2>
+                  <span className="font-poppins text-[13px] text-muted-foreground">{profileKind(main)} · {shortRef(profileRef(main))}</span>
                 </div>
-                <StatusBadge status={c.status} />
+                <div className="flex flex-col items-start gap-1.5 sm:items-end">
+                  <span className="font-poppins text-[13px] text-foreground">
+                    {open.length
+                      ? `${open.length} of ${cases.length} ${cases.length === 1 ? "check needs" : "checks need"} review`
+                      : `${cases.length} ${cases.length === 1 ? "check" : "checks"}, none waiting`}
+                  </span>
+                  {days !== null && <Waiting days={days} />}
+                </div>
               </div>
-              <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                {days !== null && <Fact name="Waiting"><Waiting days={days} /></Fact>}
-                <Fact name="Submitted"><TimeText iso={c.source_created_at} /></Fact>
-                <Fact name="Last updated"><TimeText iso={c.source_updated_at} /></Fact>
-                {c.reason_code && <Fact name="Last reason">{reasonLabel(c.reason_code)}</Fact>}
-              </dl>
+              {hasApplicant(main) && applicant.isPending ? (
+                <p className="font-poppins text-[13px] text-muted-foreground">Loading their details…</p>
+              ) : applicant.error ? (
+                <p role="alert" className="font-poppins text-[13px] text-red-700 dark:text-red-300">Their details couldn’t be loaded: {errorText(applicant.error)}</p>
+              ) : headline.length ? (
+                <Details fields={headline} />
+              ) : (
+                <p className="font-poppins text-[13px] text-muted-foreground">No contact details came with this submission.</p>
+              )}
             </div>
 
-            {c.case_kind === "provider-cases" || c.case_kind === "vendor-cases" ? (
-              <CaseDocuments productId={productId} item={c} />
-            ) : (
-              <section aria-label="Documents" className="flex flex-col gap-2">
-                <h3 className="font-poppins text-[15px] font-semibold text-foreground">Documents</h3>
-                {c.documents_incomplete && <p role="alert" className="rounded-lg bg-amber-100 p-3 font-poppins text-[13px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Some documents couldn’t be loaded. Refresh before deciding.</p>}
-                {(c.document_refs ?? []).length === 0 ? (
-                  <p className="font-poppins text-[13px] text-muted-foreground">No documents came with this submission.</p>
-                ) : (
-                  <ul className="flex flex-col gap-2">
-                    {(c.document_refs ?? []).map((d, i) => (
-                      <li key={`${d.kind}-${d.reference ?? i}`} className="flex items-center gap-2 rounded-lg border border-border p-3 font-poppins text-[13px]">
-                        <FileCheck2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        <span className="text-foreground">{humanize(d.kind.replace(/^count:/, ""))}</span>
-                        {typeof d.count === "number" && <span className="text-muted-foreground">{d.count}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )}
+            {open.length > 1 && <ApproveAll cases={open} who={name} onDone={refresh} />}
 
-            <section aria-label="Decision" className="flex flex-col gap-3">
-              <h3 className="font-poppins text-[15px] font-semibold text-foreground">Your decision</h3>
-              {open
-                ? <p className="font-poppins text-[13px] text-muted-foreground">A decision is already on its way. See its progress below.</p>
-                : <DecideForm key={c.id + ":" + c.source_version} item={c} who={who} onDone={refresh} />}
+            <section aria-label="Checks" className="flex flex-col gap-3">
+              <h3 className="font-poppins text-[15px] font-semibold text-foreground">Checks</h3>
+              {siblings.isPending && <p className="font-poppins text-[13px] text-muted-foreground">Loading every check…</p>}
+              <ol className="flex flex-col gap-3">
+                {cases.map((c) => (
+                  <li key={c.id}>
+                    <CheckCard productId={productId} item={c} who={name} headline={headline} startOpen={c.id === id || cases.length === 1} onDone={refresh} />
+                  </li>
+                ))}
+              </ol>
             </section>
-
-            {decisions.length > 0 && (
-              <section aria-label="History" className="flex flex-col gap-3">
-                <h3 className="font-poppins text-[15px] font-semibold text-foreground">History</h3>
-                <ol className="flex flex-col gap-2">
-                  {decisions.map((d) => <DecisionRow key={d.id} decision={d} staffId={staffId} onChanged={refresh} />)}
-                </ol>
-              </section>
-            )}
           </div>
         )}
       </ProductDataState>
+    </section>
+  );
+}
+
+/** One check of a profile: its own details, documents, decision and history. */
+function CheckCard({ productId, item, who, headline, startOpen, onDone }: { productId: string; item: InboxCase; who: string; headline: ApplicantField[]; startOpen: boolean; onDone: () => void }) {
+  const [expanded, setExpanded] = useState(startOpen);
+  const staffId = useAuthStore((s) => (s.user?.id ? String(s.user.id) : null));
+  const detail = useQuery({ queryKey: ["verification-inbox", productId, "case", item.id], queryFn: () => verificationInbox.get(item.id), enabled: expanded });
+  const applicant = useApplicant(productId, expanded ? item : undefined, { stepUp: true });
+  const c = detail.data?.case ?? item;
+  const decisions = detail.data?.decisions ?? [];
+  const sending = decisions.some((d) => ["AWAITING_APPROVAL", "SUBMITTING", "SUBMITTED"].includes(d.status));
+  // Only what the profile header doesn't already show.
+  const shown = new Set(headline.map((f) => `${f.label}\u0000${f.value}`));
+  const own = (applicant.data ?? []).filter((f) => !shown.has(`${f.label}\u0000${f.value}`));
+  const days = isOpenStatus(c.status) ? waitingDays(c.source_created_at ?? c.first_observed_at) : null;
+  const title = caseTitle(c);
+
+  return (
+    <div className="flex flex-col rounded-xl border border-border bg-card">
+      <button type="button" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded} className="flex flex-wrap items-center justify-between gap-3 p-4 text-left font-poppins">
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-[15px] font-semibold text-foreground">{title}</span>
+          <span className="text-[12px] text-muted-foreground">Submitted <TimeText iso={c.source_created_at} /></span>
+        </span>
+        <span className="flex items-center gap-3">
+          {days !== null && <Waiting days={days} />}
+          <StatusBadge status={c.status} />
+          <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", expanded && "rotate-180")} aria-hidden="true" />
+        </span>
+      </button>
+      {expanded && (
+        <div className="flex flex-col gap-5 border-t border-border p-4">
+          {own.length > 0 && <Details fields={own} />}
+          {c.reason_code && <p className="font-poppins text-[13px] text-muted-foreground">Last reason: {reasonLabel(c.reason_code)}</p>}
+          {c.case_kind === "provider-cases" || c.case_kind === "vendor-cases" ? <CaseDocuments productId={productId} item={c} /> : <OtherDocuments item={c} />}
+          <section aria-label="Decision" className="flex flex-col gap-3">
+            <h4 className="font-poppins text-[13px] font-semibold text-foreground">Your decision</h4>
+            {sending
+              ? <p className="font-poppins text-[13px] text-muted-foreground">A decision is already on its way. See its progress below.</p>
+              : <DecideForm key={c.id + ":" + c.source_version} item={c} who={`${who} (${title.toLowerCase()})`} onDone={onDone} />}
+          </section>
+          {decisions.length > 0 && (
+            <section aria-label="History" className="flex flex-col gap-3">
+              <h4 className="font-poppins text-[13px] font-semibold text-foreground">History</h4>
+              <ol className="flex flex-col gap-2">
+                {decisions.map((d) => <DecisionRow key={d.id} decision={d} staffId={staffId} onChanged={onDone} />)}
+              </ol>
+            </section>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Document references of a case family without an in-page viewer. */
+function OtherDocuments({ item }: { item: InboxCase }) {
+  return (
+    <section aria-label="Documents" className="flex flex-col gap-2">
+      <h4 className="font-poppins text-[13px] font-semibold text-foreground">Documents</h4>
+      {item.documents_incomplete && <p role="alert" className="rounded-lg bg-amber-100 p-3 font-poppins text-[13px] text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Some documents couldn’t be loaded. Refresh before deciding.</p>}
+      {(item.document_refs ?? []).length === 0 ? (
+        <p className="font-poppins text-[13px] text-muted-foreground">No documents came with this submission.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {(item.document_refs ?? []).map((d, i) => (
+            <li key={`${d.kind}-${d.reference ?? i}`} className="flex items-center gap-2 rounded-lg border border-border p-3 font-poppins text-[13px]">
+              <FileCheck2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="text-foreground">{humanize(d.kind.replace(/^count:/, ""))}</span>
+              {typeof d.count === "number" && <span className="text-muted-foreground">{d.count}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -589,7 +803,7 @@ function Section({ entry, caseId, onCaseChange }: ProductInboxSectionProps) {
         </div>
       )}
       {caseId ? (
-        <CaseView productId={productId} id={caseId} onBack={() => onCaseChange(null)} />
+        <ProfileView productId={productId} id={caseId} onBack={() => onCaseChange(null)} />
       ) : (
         <CaseQueue productId={productId} onOpen={(id) => onCaseChange(id)} />
       )}
