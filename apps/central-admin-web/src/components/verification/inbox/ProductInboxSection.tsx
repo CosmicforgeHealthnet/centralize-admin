@@ -625,8 +625,23 @@ function Details({ fields }: { fields: ApplicantField[] }) {
   );
 }
 
-/** A vendor's business lines head the profile; each check shows its own part. */
-const VENDOR_PROFILE_LABELS = new Set(["Business", "Legal name", "Business email", "Business phone"]);
+/**
+ * A vendor profile opens with who they are: the business, its owner (from
+ * the identity check) and the customer support contact. Each check then
+ * shows only its own part. "Business email/phone" is the older label of
+ * the support contact.
+ */
+const VENDOR_PROFILE_ORDER = ["Business", "Legal name", "Representative", "Role", "Representative email", "Representative phone", "Support email", "Support phone"];
+const SUPPORT_RENAME: Record<string, string> = { "Business email": "Support email", "Business phone": "Support phone" };
+
+function vendorHeadline(main: ApplicantField[] | null | undefined, owner: ApplicantField[] | null | undefined): ApplicantField[] {
+  const byLabel = new Map<string, string>();
+  for (const f of [...(main ?? []), ...(owner ?? [])]) {
+    const label = SUPPORT_RENAME[f.label] ?? f.label;
+    if (VENDOR_PROFILE_ORDER.includes(label) && !byLabel.has(label)) byLabel.set(label, f.value);
+  }
+  return VENDOR_PROFILE_ORDER.filter((l) => byLabel.has(l)).map((label) => ({ label, value: byLabel.get(label) as string }));
+}
 
 function ProfileView({ productId, id, onBack }: { productId: string; id: string; onBack: () => void }) {
   const queryClient = useQueryClient();
@@ -648,8 +663,11 @@ function ProfileView({ productId, id, onBack }: { productId: string; id: string;
   const main = cases.length ? mainCase(cases) : undefined;
   const applicant = useApplicant(productId, main, { stepUp: true });
   const vendor = main?.case_kind === "vendor-cases";
+  // The owner's own contact comes with the vendor's identity check.
+  const identity = vendor ? cases.find((c) => c.check_type === "IDENTITY") : undefined;
+  const owner = useApplicant(productId, identity, { stepUp: true });
   const name = applicantName(applicant.data) ?? (main ? `${profileKind(main)} ${shortRef(profileRef(main))}` : "");
-  const headline = (applicant.data ?? []).filter((f) => !vendor || VENDOR_PROFILE_LABELS.has(f.label));
+  const headline = vendor ? vendorHeadline(applicant.data, owner.data) : applicant.data ?? [];
   const open = cases.filter((c) => isOpenStatus(c.status));
   const oldest = open.map((c) => c.source_created_at ?? c.first_observed_at).filter((d): d is string => Boolean(d)).sort()[0];
   const days = open.length ? waitingDays(oldest) : null;
@@ -721,7 +739,9 @@ function CheckCard({ productId, item, who, headline, startOpen, onDone }: { prod
   const sending = decisions.some((d) => ["AWAITING_APPROVAL", "SUBMITTING", "SUBMITTED"].includes(d.status));
   // Only what the profile header doesn't already show.
   const shown = new Set(headline.map((f) => `${f.label}\u0000${f.value}`));
-  const own = (applicant.data ?? []).filter((f) => !shown.has(`${f.label}\u0000${f.value}`));
+  const own = (applicant.data ?? [])
+    .map((f) => (c.case_kind === "vendor-cases" && SUPPORT_RENAME[f.label] ? { ...f, label: SUPPORT_RENAME[f.label] } : f))
+    .filter((f) => !shown.has(`${f.label}\u0000${f.value}`));
   const days = isOpenStatus(c.status) ? waitingDays(c.source_created_at ?? c.first_observed_at) : null;
   const vehicleName = vehicle ? vehicleTitle(applicant.data) : null;
   const title = vehicleName ?? caseTitle(c);
