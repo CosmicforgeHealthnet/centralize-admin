@@ -87,7 +87,7 @@ function normalizeSubjectType(value, fallback) {
 }
 
 // Opaque document references only: never URLs, contents or file names.
-const CASE_REF_KINDS = new Set(["case", "subject", "organization", "business"]);
+const CASE_REF_KINDS = new Set(["case", "subject", "organization", "business", "owner"]);
 function documentRefs(item) {
   const refs = (Array.isArray(item.references) ? item.references : [])
     .filter((r) => r && str(r.kind) && str(r.reference) && !CASE_REF_KINDS.has(r.kind))
@@ -131,6 +131,8 @@ function normalizeItem(productId, source, item, collectionKind) {
     checkType,
     subjectId,
     organizationId,
+    // A vehicle's provider (same source service): its profile in HQ.
+    ownerId: caseKind === "provider-cases" ? reference(item, "owner") : null,
     status: status.toUpperCase(),
     sourceVersion: Number.isSafeInteger(item.source_version) && item.source_version >= 0 ? item.source_version : null,
     reasonCode: dimension(item, "reason_code"),

@@ -266305,6 +266305,7 @@ export namespace Prisma {
     checkType: string | null
     subjectId: string | null
     organizationId: string | null
+    ownerId: string | null
     status: string | null
     sourceVersion: number | null
     reasonCode: string | null
@@ -266333,6 +266334,7 @@ export namespace Prisma {
     checkType: string | null
     subjectId: string | null
     organizationId: string | null
+    ownerId: string | null
     status: string | null
     sourceVersion: number | null
     reasonCode: string | null
@@ -266361,6 +266363,7 @@ export namespace Prisma {
     checkType: number
     subjectId: number
     organizationId: number
+    ownerId: number
     status: number
     sourceVersion: number
     reasonCode: number
@@ -266402,6 +266405,7 @@ export namespace Prisma {
     checkType?: true
     subjectId?: true
     organizationId?: true
+    ownerId?: true
     status?: true
     sourceVersion?: true
     reasonCode?: true
@@ -266430,6 +266434,7 @@ export namespace Prisma {
     checkType?: true
     subjectId?: true
     organizationId?: true
+    ownerId?: true
     status?: true
     sourceVersion?: true
     reasonCode?: true
@@ -266458,6 +266463,7 @@ export namespace Prisma {
     checkType?: true
     subjectId?: true
     organizationId?: true
+    ownerId?: true
     status?: true
     sourceVersion?: true
     reasonCode?: true
@@ -266574,6 +266580,7 @@ export namespace Prisma {
     checkType: string | null
     subjectId: string | null
     organizationId: string | null
+    ownerId: string | null
     status: string
     sourceVersion: number | null
     reasonCode: string | null
@@ -266622,6 +266629,7 @@ export namespace Prisma {
     checkType?: boolean
     subjectId?: boolean
     organizationId?: boolean
+    ownerId?: boolean
     status?: boolean
     sourceVersion?: boolean
     reasonCode?: boolean
@@ -266653,6 +266661,7 @@ export namespace Prisma {
     checkType?: boolean
     subjectId?: boolean
     organizationId?: boolean
+    ownerId?: boolean
     status?: boolean
     sourceVersion?: boolean
     reasonCode?: boolean
@@ -266682,6 +266691,7 @@ export namespace Prisma {
     checkType?: boolean
     subjectId?: boolean
     organizationId?: boolean
+    ownerId?: boolean
     status?: boolean
     sourceVersion?: boolean
     reasonCode?: boolean
@@ -266711,6 +266721,7 @@ export namespace Prisma {
     checkType?: boolean
     subjectId?: boolean
     organizationId?: boolean
+    ownerId?: boolean
     status?: boolean
     sourceVersion?: boolean
     reasonCode?: boolean
@@ -266730,7 +266741,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type HqVerificationCaseOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "productId" | "caseKind" | "caseReference" | "sourceService" | "subjectType" | "checkType" | "subjectId" | "organizationId" | "status" | "sourceVersion" | "reasonCode" | "scopeMarket" | "scopeOrganization" | "scopeZone" | "scopeTenant" | "documentRefs" | "snapshotEtag" | "observedVia" | "sourceCreatedAt" | "sourceUpdatedAt" | "firstObservedAt" | "lastObservedAt" | "rowVersion" | "createdAt" | "updatedAt", ExtArgs["result"]["hqVerificationCase"]>
+  export type HqVerificationCaseOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "productId" | "caseKind" | "caseReference" | "sourceService" | "subjectType" | "checkType" | "subjectId" | "organizationId" | "ownerId" | "status" | "sourceVersion" | "reasonCode" | "scopeMarket" | "scopeOrganization" | "scopeZone" | "scopeTenant" | "documentRefs" | "snapshotEtag" | "observedVia" | "sourceCreatedAt" | "sourceUpdatedAt" | "firstObservedAt" | "lastObservedAt" | "rowVersion" | "createdAt" | "updatedAt", ExtArgs["result"]["hqVerificationCase"]>
   export type HqVerificationCaseInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     decisions?: boolean | HqVerificationCase$decisionsArgs<ExtArgs>
     _count?: boolean | HqVerificationCaseCountOutputTypeDefaultArgs<ExtArgs>
@@ -266753,6 +266764,7 @@ export namespace Prisma {
       checkType: string | null
       subjectId: string | null
       organizationId: string | null
+      ownerId: string | null
       status: string
       sourceVersion: number | null
       reasonCode: string | null
@@ -267203,6 +267215,7 @@ export namespace Prisma {
     readonly checkType: FieldRef<"HqVerificationCase", 'String'>
     readonly subjectId: FieldRef<"HqVerificationCase", 'String'>
     readonly organizationId: FieldRef<"HqVerificationCase", 'String'>
+    readonly ownerId: FieldRef<"HqVerificationCase", 'String'>
     readonly status: FieldRef<"HqVerificationCase", 'String'>
     readonly sourceVersion: FieldRef<"HqVerificationCase", 'Int'>
     readonly reasonCode: FieldRef<"HqVerificationCase", 'String'>
@@ -277465,6 +277478,7 @@ export namespace Prisma {
     checkType: 'checkType',
     subjectId: 'subjectId',
     organizationId: 'organizationId',
+    ownerId: 'ownerId',
     status: 'status',
     sourceVersion: 'sourceVersion',
     reasonCode: 'reasonCode',
@@ -299454,6 +299468,7 @@ export namespace Prisma {
     checkType?: StringNullableFilter<"HqVerificationCase"> | string | null
     subjectId?: StringNullableFilter<"HqVerificationCase"> | string | null
     organizationId?: StringNullableFilter<"HqVerificationCase"> | string | null
+    ownerId?: StringNullableFilter<"HqVerificationCase"> | string | null
     status?: StringFilter<"HqVerificationCase"> | string
     sourceVersion?: IntNullableFilter<"HqVerificationCase"> | number | null
     reasonCode?: StringNullableFilter<"HqVerificationCase"> | string | null
@@ -299484,6 +299499,7 @@ export namespace Prisma {
     checkType?: SortOrderInput | SortOrder
     subjectId?: SortOrderInput | SortOrder
     organizationId?: SortOrderInput | SortOrder
+    ownerId?: SortOrderInput | SortOrder
     status?: SortOrder
     sourceVersion?: SortOrderInput | SortOrder
     reasonCode?: SortOrderInput | SortOrder
@@ -299518,6 +299534,7 @@ export namespace Prisma {
     checkType?: StringNullableFilter<"HqVerificationCase"> | string | null
     subjectId?: StringNullableFilter<"HqVerificationCase"> | string | null
     organizationId?: StringNullableFilter<"HqVerificationCase"> | string | null
+    ownerId?: StringNullableFilter<"HqVerificationCase"> | string | null
     status?: StringFilter<"HqVerificationCase"> | string
     sourceVersion?: IntNullableFilter<"HqVerificationCase"> | number | null
     reasonCode?: StringNullableFilter<"HqVerificationCase"> | string | null
@@ -299548,6 +299565,7 @@ export namespace Prisma {
     checkType?: SortOrderInput | SortOrder
     subjectId?: SortOrderInput | SortOrder
     organizationId?: SortOrderInput | SortOrder
+    ownerId?: SortOrderInput | SortOrder
     status?: SortOrder
     sourceVersion?: SortOrderInput | SortOrder
     reasonCode?: SortOrderInput | SortOrder
@@ -299585,6 +299603,7 @@ export namespace Prisma {
     checkType?: StringNullableWithAggregatesFilter<"HqVerificationCase"> | string | null
     subjectId?: StringNullableWithAggregatesFilter<"HqVerificationCase"> | string | null
     organizationId?: StringNullableWithAggregatesFilter<"HqVerificationCase"> | string | null
+    ownerId?: StringNullableWithAggregatesFilter<"HqVerificationCase"> | string | null
     status?: StringWithAggregatesFilter<"HqVerificationCase"> | string
     sourceVersion?: IntNullableWithAggregatesFilter<"HqVerificationCase"> | number | null
     reasonCode?: StringNullableWithAggregatesFilter<"HqVerificationCase"> | string | null
@@ -322655,6 +322674,7 @@ export namespace Prisma {
     checkType?: string | null
     subjectId?: string | null
     organizationId?: string | null
+    ownerId?: string | null
     status: string
     sourceVersion?: number | null
     reasonCode?: string | null
@@ -322685,6 +322705,7 @@ export namespace Prisma {
     checkType?: string | null
     subjectId?: string | null
     organizationId?: string | null
+    ownerId?: string | null
     status: string
     sourceVersion?: number | null
     reasonCode?: string | null
@@ -322715,6 +322736,7 @@ export namespace Prisma {
     checkType?: NullableStringFieldUpdateOperationsInput | string | null
     subjectId?: NullableStringFieldUpdateOperationsInput | string | null
     organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerId?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
     reasonCode?: NullableStringFieldUpdateOperationsInput | string | null
@@ -322745,6 +322767,7 @@ export namespace Prisma {
     checkType?: NullableStringFieldUpdateOperationsInput | string | null
     subjectId?: NullableStringFieldUpdateOperationsInput | string | null
     organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerId?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
     reasonCode?: NullableStringFieldUpdateOperationsInput | string | null
@@ -322775,6 +322798,7 @@ export namespace Prisma {
     checkType?: string | null
     subjectId?: string | null
     organizationId?: string | null
+    ownerId?: string | null
     status: string
     sourceVersion?: number | null
     reasonCode?: string | null
@@ -322804,6 +322828,7 @@ export namespace Prisma {
     checkType?: NullableStringFieldUpdateOperationsInput | string | null
     subjectId?: NullableStringFieldUpdateOperationsInput | string | null
     organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerId?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
     reasonCode?: NullableStringFieldUpdateOperationsInput | string | null
@@ -322833,6 +322858,7 @@ export namespace Prisma {
     checkType?: NullableStringFieldUpdateOperationsInput | string | null
     subjectId?: NullableStringFieldUpdateOperationsInput | string | null
     organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerId?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
     reasonCode?: NullableStringFieldUpdateOperationsInput | string | null
@@ -338723,6 +338749,7 @@ export namespace Prisma {
     checkType?: SortOrder
     subjectId?: SortOrder
     organizationId?: SortOrder
+    ownerId?: SortOrder
     status?: SortOrder
     sourceVersion?: SortOrder
     reasonCode?: SortOrder
@@ -338757,6 +338784,7 @@ export namespace Prisma {
     checkType?: SortOrder
     subjectId?: SortOrder
     organizationId?: SortOrder
+    ownerId?: SortOrder
     status?: SortOrder
     sourceVersion?: SortOrder
     reasonCode?: SortOrder
@@ -338785,6 +338813,7 @@ export namespace Prisma {
     checkType?: SortOrder
     subjectId?: SortOrder
     organizationId?: SortOrder
+    ownerId?: SortOrder
     status?: SortOrder
     sourceVersion?: SortOrder
     reasonCode?: SortOrder
@@ -442564,6 +442593,7 @@ export namespace Prisma {
     checkType?: string | null
     subjectId?: string | null
     organizationId?: string | null
+    ownerId?: string | null
     status: string
     sourceVersion?: number | null
     reasonCode?: string | null
@@ -442593,6 +442623,7 @@ export namespace Prisma {
     checkType?: string | null
     subjectId?: string | null
     organizationId?: string | null
+    ownerId?: string | null
     status: string
     sourceVersion?: number | null
     reasonCode?: string | null
@@ -442638,6 +442669,7 @@ export namespace Prisma {
     checkType?: NullableStringFieldUpdateOperationsInput | string | null
     subjectId?: NullableStringFieldUpdateOperationsInput | string | null
     organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerId?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
     reasonCode?: NullableStringFieldUpdateOperationsInput | string | null
@@ -442667,6 +442699,7 @@ export namespace Prisma {
     checkType?: NullableStringFieldUpdateOperationsInput | string | null
     subjectId?: NullableStringFieldUpdateOperationsInput | string | null
     organizationId?: NullableStringFieldUpdateOperationsInput | string | null
+    ownerId?: NullableStringFieldUpdateOperationsInput | string | null
     status?: StringFieldUpdateOperationsInput | string
     sourceVersion?: NullableIntFieldUpdateOperationsInput | number | null
     reasonCode?: NullableStringFieldUpdateOperationsInput | string | null

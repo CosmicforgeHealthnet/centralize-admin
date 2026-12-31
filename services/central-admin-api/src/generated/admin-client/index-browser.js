@@ -3232,6 +3232,7 @@ exports.Prisma.HqVerificationCaseScalarFieldEnum = {
   checkType: 'checkType',
   subjectId: 'subjectId',
   organizationId: 'organizationId',
+  ownerId: 'ownerId',
   status: 'status',
   sourceVersion: 'sourceVersion',
   reasonCode: 'reasonCode',

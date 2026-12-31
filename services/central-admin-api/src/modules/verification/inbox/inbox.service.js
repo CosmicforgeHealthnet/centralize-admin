@@ -29,6 +29,7 @@ function prismaReason(err) {
   return (lines[lines.length - 1] || (err && err.code) || "UNKNOWN").slice(0, 300);
 }
 const { buildDecisionCommand, CommandError } = require("./command");
+const { profileKeyOf } = require("./inbox.store");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SCOPE_VALUE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
@@ -79,7 +80,7 @@ function caseView(row) {
   const source = S.sourceFor(row.productId);
   return {
     id: row.id, product_id: row.productId, source_service: row.sourceService, subject_type: row.subjectType, check_type: row.checkType ?? null, subject_id: row.subjectId,
-    organization_id: row.organizationId, case_kind: row.caseKind, case_reference: row.caseReference, status: row.status,
+    organization_id: row.organizationId, owner_id: row.ownerId ?? null, case_kind: row.caseKind, case_reference: row.caseReference, status: row.status,
     source_version: row.sourceVersion, reason_code: row.reasonCode, document_refs: row.documentRefs,
     scope: { market: row.scopeMarket, organization: row.scopeOrganization, zone: row.scopeZone, tenant: row.scopeTenant },
     decidable: Boolean(source && source.decidableKinds.includes(row.caseKind)),
@@ -386,9 +387,7 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       const byKey = new Map(result.keys.map((k) => [k, []]));
       for (const row of result.cases) {
         const view = caseView(row);
-        const key = row.caseKind === "vendor-cases"
-          ? "vendor:" + (row.organizationId ?? row.subjectId ?? row.caseReference)
-          : row.subjectType + ":" + (row.subjectId ?? row.organizationId ?? row.caseReference);
+        const key = profileKeyOf(row);
         if (byKey.has(key)) byKey.get(key).push(view);
       }
       return { items: result.keys.map((key) => ({ key, cases: byKey.get(key) })), total: result.total, page, page_size: size };

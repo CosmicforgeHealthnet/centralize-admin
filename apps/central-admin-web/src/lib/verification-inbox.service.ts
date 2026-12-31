@@ -24,6 +24,8 @@ export interface InboxCase {
   check_type?: string | null;
   subject_id: string | null;
   organization_id: string | null;
+  /** A vehicle's driver or rider (same source service). */
+  owner_id?: string | null;
   case_kind: string;
   case_reference: string;
   status: string;
@@ -318,27 +320,45 @@ export async function fetchApplicant(productId: string, item: InboxCase): Promis
   }
 }
 
+type ProfileFields = Pick<InboxCase, "case_kind" | "subject_type" | "subject_id" | "organization_id" | "case_reference" | "source_service"> & { owner_id?: string | null };
+
 /**
  * Whose profile a case belongs to: a vendor (every check of one business),
- * or the person or vehicle checked. Cases with the same key are one profile.
+ * a driver or rider with their vehicles, or the one subject checked. Same
+ * rule as the HQ API's profile list.
  */
-export function profileKey(c: Pick<InboxCase, "case_kind" | "subject_type" | "subject_id" | "organization_id" | "case_reference">): string {
+export function profileKey(c: ProfileFields): string {
   if (c.case_kind === "vendor-cases") return `vendor:${c.organization_id ?? c.subject_id ?? c.case_reference}`;
+  if (c.case_kind === "provider-cases") return `provider:${c.source_service}:${c.owner_id ?? c.subject_id ?? c.case_reference}`;
   return `${c.subject_type}:${c.subject_id ?? c.organization_id ?? c.case_reference}`;
 }
 
 /** The reference to search a profile's cases by. */
-export function profileRef(c: Pick<InboxCase, "case_kind" | "subject_id" | "organization_id" | "case_reference">): string {
-  return (c.case_kind === "vendor-cases" ? c.organization_id ?? c.subject_id : c.subject_id ?? c.organization_id) ?? c.case_reference;
+export function profileRef(c: ProfileFields): string {
+  if (c.case_kind === "vendor-cases") return c.organization_id ?? c.subject_id ?? c.case_reference;
+  if (c.case_kind === "provider-cases") return c.owner_id ?? c.subject_id ?? c.case_reference;
+  return c.subject_id ?? c.organization_id ?? c.case_reference;
 }
 
-/** Who a profile is, in one word ("Vendor", "Taxi driver"). */
-export const profileKind = (c: Pick<InboxCase, "case_kind" | "subject_type">) => (c.case_kind === "vendor-cases" ? "Vendor" : subjectName(c.subject_type));
+/** Who owns a vehicle, by the service it came from. */
+const OWNER_KIND: Record<string, string> = {
+  "driver-taxi-service": "Taxi driver",
+  "driver-hauling-service": "Truck provider",
+  "driver-dispatch-delivery-service": "Dispatch rider",
+};
 
-/** Checks in the order a reviewer works through them: the business first. */
+/** Who a profile is, in one word ("Vendor", "Taxi driver"). */
+export function profileKind(c: Pick<InboxCase, "case_kind" | "subject_type" | "source_service"> & { owner_id?: string | null }): string {
+  if (c.case_kind === "vendor-cases") return "Vendor";
+  if (c.subject_type === "VEHICLE" && c.owner_id && OWNER_KIND[c.source_service]) return OWNER_KIND[c.source_service];
+  return subjectName(c.subject_type);
+}
+
+/** Checks in the order a reviewer works through them: the business or person first, vehicles last. */
 const CHECK_ORDER = ["BUSINESS", "IDENTITY", "BANK", "LOCATION", "FOOD_KITCHEN", "BRAND"];
-export function sortChecks<T extends Pick<InboxCase, "check_type" | "source_created_at">>(cases: T[]): T[] {
+export function sortChecks<T extends Pick<InboxCase, "check_type" | "source_created_at"> & { subject_type?: string }>(cases: T[]): T[] {
   const rank = (c: T) => {
+    if (c.subject_type === "VEHICLE") return CHECK_ORDER.length + 1;
     const i = CHECK_ORDER.indexOf(c.check_type ?? "");
     return i === -1 ? CHECK_ORDER.length : i;
   };
@@ -346,12 +366,12 @@ export function sortChecks<T extends Pick<InboxCase, "check_type" | "source_crea
 }
 
 /** The case whose details name the profile: a vendor's business check, else the first. */
-export function mainCase<T extends Pick<InboxCase, "check_type" | "source_created_at">>(cases: T[]): T {
+export function mainCase<T extends Pick<InboxCase, "check_type" | "source_created_at"> & { subject_type?: string }>(cases: T[]): T {
   return sortChecks(cases)[0];
 }
 
-/** The line that names a profile ("Dave Kitchen", "James Ariel", "2020 Toyota Corolla"). */
-const NAME_LABELS = ["Business", "Name", "Vehicle", "Bike", "Truck"];
+/** The line that names a profile ("Dave Kitchen", "James Ariel"); a vehicle names its driver. */
+const NAME_LABELS = ["Business", "Name", "Driver", "Rider", "Owner", "Vehicle", "Bike", "Truck"];
 export function applicantName(fields: ApplicantField[] | null | undefined): string | null {
   for (const l of NAME_LABELS) {
     const hit = fields?.find((f) => f.label === l);

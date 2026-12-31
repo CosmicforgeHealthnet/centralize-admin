@@ -217,6 +217,11 @@
       "order": 43,
       "file": "20261218_hq_verification_case_check_type.sql",
       "sha256": "5132cbde7d6b3af6163291f4091fb31e50d08088c0773cbb004ba69a6be88cae"
+    },
+    {
+      "order": 44,
+      "file": "20261231_hq_verification_case_owner.sql",
+      "sha256": "60bbcdcd8b092de9ca76455107ef36f886f6495acb131760258327e52a570fbd"
     }
   ]
 }

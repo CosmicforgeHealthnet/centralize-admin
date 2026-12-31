@@ -37,14 +37,14 @@ const SCOPE = { market: "ng-lagos", organization: "karryam", zone: "lagos-island
 const staff = (id, extra = {}) => ({ id, tier: "EMPLOYEE", status: "ACTIVE", department: "VERIFICATION", isTeamLead: false, ...extra });
 const ETAG = "a".repeat(64);
 
-function item({ reference = randomUUID(), kind = "provider-cases", status = "PENDING_REVIEW", version = 3, product = "karryam", subjectType = "DISPATCH_RIDER", service = "driver-dispatch-delivery-service", unified = true, extraRefs = [], subject = "rider-1", organization = "org-9", createdAt = "2026-12-01T10:00:00Z" } = {}) {
+function item({ reference = randomUUID(), kind = "provider-cases", status = "PENDING_REVIEW", version = 3, product = "karryam", subjectType = "DISPATCH_RIDER", service = "driver-dispatch-delivery-service", unified = true, extraRefs = [], subject = "rider-1", organization = "org-9", createdAt = "2026-12-01T10:00:00Z", owner = null } = {}) {
   const dimensions = [{ name: "product", value: product, flag: null }, { name: "source_service", value: service, flag: null }, { name: "subject_type", value: subjectType, flag: null }];
   if (unified) dimensions.push({ name: "case_kind", value: kind, flag: null });
   return {
     reference, kind: unified ? "verification-cases" : kind, status, source_version: version, snapshot_etag: ETAG,
     created_at: createdAt, updated_at: "2026-12-02T10:00:00Z", dimensions,
     counters: [{ name: "document_count", value: 2 }],
-    references: [{ kind: "case", reference }, { kind: "subject", reference: subject }, { kind: "organization", reference: organization }, ...extraRefs],
+    references: [{ kind: "case", reference }, { kind: "subject", reference: subject }, { kind: "organization", reference: organization }, ...(owner ? [{ kind: "owner", reference: owner }] : []), ...extraRefs],
     timeline: [],
   };
 }
@@ -117,6 +117,7 @@ test("buildDecisionCommand: protocol-valid, owner-schema-valid, bound to the obs
 // ── service fixture ──────────────────────────────────────────────────────
 
 const OPEN = ["AWAITING_APPROVAL", "SUBMITTING", "SUBMITTED"];
+const { profileKeyOf } = require("../src/modules/verification/inbox/inbox.store");
 function memoryInboxStore() {
   const cases = new Map();
   const decisions = new Map();
@@ -130,7 +131,7 @@ function memoryInboxStore() {
       const existing = byKey.get(k);
       if (!existing) { const row = { id: randomUUID(), productId, ...data, firstObservedAt: at, lastObservedAt: at, rowVersion: 1 }; cases.set(row.id, row); byKey.set(k, row); return "INSERTED"; }
       if (Number.isInteger(existing.sourceVersion) && (!Number.isInteger(f.sourceVersion) || f.sourceVersion < existing.sourceVersion)) { existing.lastObservedAt = at; return "STALE"; }
-      const changed = existing.status !== f.status || existing.sourceVersion !== f.sourceVersion;
+      const changed = existing.status !== f.status || existing.sourceVersion !== f.sourceVersion || existing.ownerId !== f.ownerId;
       Object.assign(existing, changed ? { ...data, rowVersion: existing.rowVersion + 1 } : {}, { lastObservedAt: at });
       return changed ? "UPDATED" : "UNCHANGED";
     },
@@ -138,7 +139,7 @@ function memoryInboxStore() {
     findCaseByKey: async (p, k, r) => (byKey.has(key(p, k, r)) ? { ...byKey.get(key(p, k, r)) } : null),
     listCases: async ({ products, sourceService, subjectType, status, caseKind, limit }) => [...cases.values()].filter((c) => products.includes(c.productId) && (!sourceService || c.sourceService === sourceService) && (!subjectType || c.subjectType === subjectType) && (!status || c.status === status) && (!caseKind || c.caseKind === caseKind)).slice(0, limit + 1),
     async listProfiles({ products, subjectType, caseKind, statuses, since, search, oldestFirst, offset, limit }) {
-      const profileOf = (c) => (c.caseKind === "vendor-cases" ? "vendor:" + (c.organizationId ?? c.subjectId ?? c.caseReference) : c.subjectType + ":" + (c.subjectId ?? c.organizationId ?? c.caseReference));
+      const profileOf = profileKeyOf;
       const at = (c) => new Date(c.sourceCreatedAt ?? c.firstObservedAt).getTime();
       const all = [...cases.values()].filter((c) => products.includes(c.productId));
       const hits = all.filter((c) => (!subjectType || c.subjectType === subjectType) && (!caseKind || c.caseKind === caseKind) && (!statuses || statuses.includes(c.status)) &&
@@ -323,20 +324,25 @@ test("profiles: one entry per vendor or person with every case, filtered, sorted
     item({ reference: "biz", kind: "vendor-cases", subjectType: "VENDOR", subject: "vb_1", organization: "vb_1", createdAt: day(20) }),
     item({ reference: "branch", kind: "vendor-cases", subjectType: "VENDOR_BRANCH", subject: "vbr_1", organization: "vb_1", createdAt: day(22) }),
     item({ reference: "drv", subjectType: "TAXI_DRIVER", service: "driver-taxi-service", subject: "d1", createdAt: day(10) }),
+    item({ reference: "car", subjectType: "VEHICLE", service: "driver-taxi-service", subject: "v1", owner: "d1", createdAt: day(11) }),
     item({ reference: "done", subjectType: "TAXI_DRIVER", service: "driver-taxi-service", subject: "d2", status: "VERIFIED", createdAt: day(25) }),
   ]);
   const page = await f.service.profiles({ actor: viewer, query: { product_id: "karryam" } });
   assert.equal(page.total, 2, "Needs review by default: the vendor and the waiting driver");
-  assert.deepEqual(page.items.map((p) => p.key), ["vendor:vb_1", "TAXI_DRIVER:d1"], "newest first");
+  assert.deepEqual(page.items.map((p) => p.key), ["vendor:vb_1", "provider:driver-taxi-service:d1"], "newest first");
+  assert.deepEqual(page.items[1].cases.map((c) => c.case_reference).sort(), ["car", "drv"], "a vehicle sits under its driver");
+  assert.equal(page.items[1].cases.find((c) => c.case_reference === "car").owner_id, "d1");
   assert.deepEqual(page.items[0].cases.map((c) => c.case_reference).sort(), ["biz", "branch"], "a vendor's branch check sits under the vendor");
   const oldest = await f.service.profiles({ actor: viewer, query: { product_id: "karryam", sort: "oldest" } });
-  assert.deepEqual(oldest.items.map((p) => p.key), ["TAXI_DRIVER:d1", "vendor:vb_1"]);
-  assert.deepEqual((await f.service.profiles({ actor: viewer, query: { product_id: "karryam", status: "verified" } })).items.map((p) => p.key), ["TAXI_DRIVER:d2"]);
-  assert.equal((await f.service.profiles({ actor: viewer, query: { product_id: "karryam", status: "all" } })).total, 3);
+  assert.deepEqual(oldest.items.map((p) => p.key), ["provider:driver-taxi-service:d1", "vendor:vb_1"]);
+  assert.deepEqual((await f.service.profiles({ actor: viewer, query: { product_id: "karryam", status: "verified" } })).items.map((p) => p.key), ["provider:driver-taxi-service:d2"]);
+  // The Vehicles tab finds the driver through their vehicle.
+  assert.deepEqual((await f.service.profiles({ actor: viewer, query: { product_id: "karryam", subject_type: "VEHICLE" } })).items.map((p) => p.key), ["provider:driver-taxi-service:d1"]);
+  assert.equal((await f.service.profiles({ actor: viewer, query: { product_id: "karryam", status: "all" } })).total, 3, "the vehicle adds no profile of its own");
   assert.deepEqual((await f.service.profiles({ actor: viewer, query: { product_id: "karryam", case_kind: "vendor-cases" } })).items.map((p) => p.key), ["vendor:vb_1"]);
   assert.deepEqual((await f.service.profiles({ actor: viewer, query: { product_id: "karryam", submitted_since: day(15) } })).items.map((p) => p.key), ["vendor:vb_1"]);
   const second = await f.service.profiles({ actor: viewer, query: { product_id: "karryam", page: "2", page_size: "1" } });
-  assert.deepEqual([second.total, second.page, second.items.map((p) => p.key)], [2, 2, ["TAXI_DRIVER:d1"]]);
+  assert.deepEqual([second.total, second.page, second.items.map((p) => p.key)], [2, 2, ["provider:driver-taxi-service:d1"]]);
   for (const bad of [{ status: "maybe" }, { sort: "random" }, { page: "0" }, { page_size: "500" }, { submitted_since: "soon" }, { q: "x" }]) {
     await assert.rejects(() => f.service.profiles({ actor: viewer, query: { product_id: "karryam", ...bad } }), (e) => e.code === "VALIDATION_FAILED", JSON.stringify(bad));
   }
@@ -612,7 +618,7 @@ test("store: profile pages bind every filter value and group by vendor business"
   const { createInboxStore } = require("../src/modules/verification/inbox/inbox.store");
   const raw = [];
   const store = createInboxStore({
-    $queryRaw: async () => [{ ready: true }],
+    $queryRaw: async () => [{ ready: true, owner: true }],
     $queryRawUnsafe: async (sql, ...params) => { raw.push({ sql, params }); return raw.length === 1 ? [{ total: 1 }] : raw.length === 2 ? [{ profile_key: "vendor:vb_1" }] : [{ id: "c1" }]; },
     hqVerificationCase: { findMany: async (args) => [{ id: args.where.id.in[0] }] },
   });
@@ -620,6 +626,8 @@ test("store: profile pages bind every filter value and group by vendor business"
   assert.deepEqual(out, { total: 1, keys: ["vendor:vb_1"], cases: [{ id: "c1" }] });
   const [count, page, ids] = raw;
   assert.match(count.sql, /'vendor:' \|\| COALESCE\(organization_id, subject_id, case_reference\)/);
+  assert.match(count.sql, /'provider:' \|\| source_service \|\| ':' \|\| COALESCE\(owner_id, subject_id, case_reference\)/);
+  assert.match(count.sql, /OR owner_id ILIKE \$5/, "a driver's reference also finds their vehicles");
   assert.deepEqual(count.params, [["karryam"], "vendor-cases", ["PENDING_REVIEW"], "2026-12-01T00:00:00.000Z", "%vb\\_1\\%%"]);
   assert.match(page.sql, /ORDER BY min\(submitted\) ASC NULLS LAST, profile_key LIMIT \$6::int OFFSET \$7::int$/);
   assert.deepEqual(page.params.slice(-2), [20, 20]);
@@ -629,15 +637,18 @@ test("store: profile pages bind every filter value and group by vendor business"
 
 test("rolling upgrade omits only optional check type until the display migration is present", async () => {
   const { createInboxStore } = require("../src/modules/verification/inbox/inbox.store");
-  for (const ready of [false, true]) {
+  for (const [ready, owner] of [[false, false], [true, false], [true, true]]) {
     const calls = [];
     const capture = async args => { calls.push(args); return null; };
-    const store = createInboxStore({ $queryRaw: async () => [{ ready }], hqVerificationCase: { findUnique: capture, findMany: capture, create: capture } });
-    await store.upsertObserved("karryam", { caseKind: "vendor-cases", caseReference: "case", checkType: "BANK" }, SCOPE, "test", new Date());
+    const store = createInboxStore({ $queryRaw: async () => [{ ready, owner }], hqVerificationCase: { findUnique: capture, findMany: capture, create: capture } });
+    await store.upsertObserved("karryam", { caseKind: "provider-cases", caseReference: "case", checkType: "BANK", ownerId: "d1" }, SCOPE, "test", new Date());
     await store.findCase("case");
-    await store.findCaseByKey("karryam", "vendor-cases", "case");
-    await store.listCases({ products: ["karryam"] });
-    for (const args of calls) assert.deepEqual(args.omit, ready ? undefined : { checkType: true });
+    await store.findCaseByKey("karryam", "provider-cases", "case");
+    await store.listCases({ products: ["karryam"], search: "d1" });
+    const omit = { ...(ready ? {} : { checkType: true }), ...(owner ? {} : { ownerId: true }) };
+    for (const args of calls) assert.deepEqual(args.omit, Object.keys(omit).length ? omit : undefined);
     assert.equal(Object.hasOwn(calls[1].data, "checkType"), ready);
+    assert.equal(Object.hasOwn(calls[1].data, "ownerId"), owner);
+    assert.equal(calls.at(-1).where.OR.some((c) => "ownerId" in c), owner);
   }
 });

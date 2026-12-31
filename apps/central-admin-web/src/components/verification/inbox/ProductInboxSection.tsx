@@ -75,9 +75,9 @@ function StatusBadge({ status }: { status: string }) {
 /** How long it has waited, amber after 3 days and red after 7. */
 function Waiting({ days }: { days: number | null }) {
   return (
-    <span className={cn("inline-flex items-center gap-1.5 font-poppins text-[13px]",
+    <span className={cn("inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-poppins text-[13px]",
       days !== null && days >= 7 ? "font-semibold text-red-700 dark:text-red-300" : days !== null && days >= 3 ? "font-semibold text-amber-700 dark:text-amber-300" : "text-foreground")}>
-      <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
+      <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       {waitingText(days)}
     </span>
   );
@@ -713,7 +713,9 @@ function CheckCard({ productId, item, who, headline, startOpen, onDone }: { prod
   const [expanded, setExpanded] = useState(startOpen);
   const staffId = useAuthStore((s) => (s.user?.id ? String(s.user.id) : null));
   const detail = useQuery({ queryKey: ["verification-inbox", productId, "case", item.id], queryFn: () => verificationInbox.get(item.id), enabled: expanded });
-  const applicant = useApplicant(productId, expanded ? item : undefined, { stepUp: true });
+  const vehicle = item.subject_type === "VEHICLE";
+  // A vehicle's card is titled by the vehicle, so its details load up front.
+  const applicant = useApplicant(productId, expanded || vehicle ? item : undefined, { stepUp: true });
   const c = detail.data?.case ?? item;
   const decisions = detail.data?.decisions ?? [];
   const sending = decisions.some((d) => ["AWAITING_APPROVAL", "SUBMITTING", "SUBMITTED"].includes(d.status));
@@ -721,7 +723,8 @@ function CheckCard({ productId, item, who, headline, startOpen, onDone }: { prod
   const shown = new Set(headline.map((f) => `${f.label}\u0000${f.value}`));
   const own = (applicant.data ?? []).filter((f) => !shown.has(`${f.label}\u0000${f.value}`));
   const days = isOpenStatus(c.status) ? waitingDays(c.source_created_at ?? c.first_observed_at) : null;
-  const title = caseTitle(c);
+  const vehicleName = vehicle ? vehicleTitle(applicant.data) : null;
+  const title = vehicleName ?? caseTitle(c);
 
   return (
     <div className="flex flex-col rounded-xl border border-border bg-card">
@@ -759,6 +762,14 @@ function CheckCard({ productId, item, who, headline, startOpen, onDone }: { prod
       )}
     </div>
   );
+}
+
+/** "2020 Toyota Corolla · E2E-TAX-001" from a vehicle's details. */
+function vehicleTitle(fields: ApplicantField[] | null | undefined): string | null {
+  const pick = (...labels: string[]) => fields?.find((f) => labels.includes(f.label))?.value;
+  const name = pick("Vehicle", "Bike", "Truck");
+  const plate = pick("Plate number");
+  return name || plate ? [name, plate].filter(Boolean).join(" · ") : null;
 }
 
 /** Document references of a case family without an in-page viewer. */

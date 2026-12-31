@@ -5984,6 +5984,7 @@ model HqVerificationCase {
   checkType         String?                  @map("check_type") @db.VarChar(64)
   subjectId         String?                  @map("subject_id") @db.VarChar(128)
   organizationId    String?                  @map("organization_id") @db.VarChar(128)
+  ownerId           String?                  @map("owner_id") @db.VarChar(128)
   status            String                   @db.VarChar(64)
   sourceVersion     Int?                     @map("source_version")
   reasonCode        String?                  @map("reason_code") @db.VarChar(128)
