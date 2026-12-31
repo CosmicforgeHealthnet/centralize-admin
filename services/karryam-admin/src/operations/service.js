@@ -130,6 +130,13 @@ function verifyHqApproval(approval, { delegation, command, source, nowS }) {
   });
 }
 
+// The purpose a command is sent and read back under. Verification decisions
+// all come from the HQ verification inbox, and the owner's signed policy
+// grants them only to review purposes; other owners keep the reason code.
+function commandPurpose(capabilityId, fallback) {
+  return /^verification\.command\./.test(capabilityId) ? "verification_inbox" : fallback;
+}
+
 function createOperations({ config, catalog, operations, bridgeClient, now = Date.now, logger = () => {}, signal = () => {} }) {
   // signal(kind, value): bounded command signals for metrics (dispatch outcome, readback state).
   const emit = (kind, value) => { try { signal(kind, value); } catch { /* metrics never break a command */ } };
@@ -299,7 +306,7 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
     // Exactly one dispatch.
     let next;
     try {
-      const res = await bridgeClient.call(source.id, { staff, query: { market: scope.market, organization: scope.organization, purpose: command.reason_code.toLowerCase(), ...(R.needsZoneTenant(source) ? { zone: scope.zone, tenant: scope.tenant } : {}), ...(R.SHAPE_PARAMS[source.query_shape].includes("start") ? { start: new Date(now() - 3600000).toISOString(), end: new Date(now()).toISOString(), limit: 1 } : {}) }, pathParams, body });
+      const res = await bridgeClient.call(source.id, { staff, query: { market: scope.market, organization: scope.organization, purpose: commandPurpose(source.id, command.reason_code.toLowerCase()), ...(R.needsZoneTenant(source) ? { zone: scope.zone, tenant: scope.tenant } : {}), ...(R.SHAPE_PARAMS[source.query_shape].includes("start") ? { start: new Date(now() - 3600000).toISOString(), end: new Date(now()).toISOString(), limit: 1 } : {}) }, pathParams, body });
       if (source.id === PRICING_DRAFT_UPDATE) {
         const draft = pricingDraftEvidence(res.result, command.target.id);
         const evidence = draft && await checkPricingDraft(staff, scope, draft);
@@ -353,7 +360,7 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
         reason_code: "READBACK", metadata: { capability_id: current.capability_id } });
       return { operation: settled || await operations.get(current.operation_id), readback: { state: "SETTLED_BY_READBACK", source_status: "DRAFT" } };
     }
-    const query = { market: scope.market, organization: scope.organization, purpose: "operation_readback", ...(R.needsZoneTenant(rb.capability) ? { zone: scope.zone, tenant: scope.tenant } : {}), ...(R.SHAPE_PARAMS[rb.capability.query_shape].includes("start") ? { start: new Date(now() - 30 * 86400000).toISOString(), end: new Date(now()).toISOString(), limit: 1 } : {}) };
+    const query = { market: scope.market, organization: scope.organization, purpose: commandPurpose(rb.capability.id, "operation_readback"), ...(R.needsZoneTenant(rb.capability) ? { zone: scope.zone, tenant: scope.tenant } : {}), ...(R.SHAPE_PARAMS[rb.capability.query_shape].includes("start") ? { start: new Date(now() - 30 * 86400000).toISOString(), end: new Date(now()).toISOString(), limit: 1 } : {}) };
     let res;
     try { res = await bridgeClient.call(rb.capability.id, { staff, query, pathParams: { [rb.field]: current.operation_id } }); }
     catch (err) { return { operation: current, readback: { state: "READBACK_UNAVAILABLE", reason: protocolMapping(err).reason } }; }
@@ -371,4 +378,4 @@ function createOperations({ config, catalog, operations, bridgeClient, now = Dat
   return { submit, readback, view };
 }
 
-module.exports = { createOperations, withinScope, settle, verifyHqApproval, ApprovalRefusal, READBACK, MAX_APPROVAL_LIFETIME_S };
+module.exports = { commandPurpose, createOperations, withinScope, settle, verifyHqApproval, ApprovalRefusal, READBACK, MAX_APPROVAL_LIFETIME_S };

@@ -297,3 +297,11 @@ test("an approved owner command keeps its original requested_at; the window foll
   const done = await h.submit(fresh, marketing);
   assert.ok(done.result, JSON.stringify(done));
 });
+
+test("verification decisions are sent and read back under the HQ inbox purpose", () => {
+  const { commandPurpose } = require("../src/operations/service");
+  assert.equal(commandPurpose("verification.command.submit", "documents_verified"), "verification_inbox");
+  assert.equal(commandPurpose("verification.command.readback", "operation_readback"), "verification_inbox");
+  // Other owners keep their own purpose.
+  assert.equal(commandPurpose("taxi.command.submit", "documents_verified"), "documents_verified");
+});
