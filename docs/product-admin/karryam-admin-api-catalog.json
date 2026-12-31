@@ -9,7 +9,7 @@
   "bridge_contract": {
     "contract": "karryam-backoffice-bridge",
     "version": "1.0.0",
-    "source_commit": "5e28013509aded0fab43c6f6d35a984e4a90f564",
+    "source_commit": "1d354850a88b9220ae04a217d21c5e67a24ac040",
     "base_path": "/internal/karryam-admin/v1",
     "capabilities": 545
   },
