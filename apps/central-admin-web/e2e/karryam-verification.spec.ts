@@ -39,12 +39,17 @@ for (const canEdit of [true, false]) {
     const readback = base + "/decisions/d1/readback";
     api.on("POST", readback, ok({ decision: { id: "d1", status: "CONFIRMED" } }));
     api.on("GET", base + "/cases", ok({ items: [item], next_cursor: null }));
+    api.on("GET", base + "/profiles", ok({ items: [{ key: "TAXI_DRIVER:driver-1", cases: [item] }], total: 1, page: 1, page_size: 20 }));
     api.on("POST", base + "/sync", ok({ observed: 1, inserted: 1, updated: 0 }));
     await gotoWithEntitlements(page, "/dashboard/verification?product=karryam");
     // The queue reads the product by itself and lists the driver by name, waiting for review.
     await expect(page.getByText("Up to date as of", { exact: false })).toBeVisible();
     await expect(page.getByText("Ada Driver").filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByText("Needs review").filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText("Showing 1–1 of 1")).toBeVisible();
+    // Newest first and Needs review are the starting filters.
+    const listed = api.callsTo("GET", base + "/profiles").at(-1);
+    expect(listed?.query).toMatchObject({ sort: "newest", status: "open", page: "1" });
     expect(api.callsTo("POST", base + "/sync")).toHaveLength(1);
     expect(api.callsTo("POST", base + "/sync")[0].body).toMatchObject({ product_id: "karryam", scope });
     expect(api.callsTo("POST", decisions)).toHaveLength(0);

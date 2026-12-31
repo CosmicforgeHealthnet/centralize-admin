@@ -48,6 +48,16 @@ const FAILED_PRODUCT_STATUSES = new Set(["FAILED", "REJECTED"]);
 // Case statuses that still wait for a reviewer ("Needs review").
 const OPEN_CASE_STATUSES = Object.freeze(["SUBMITTED", "PENDING", "PENDING_REVIEW", "IN_PROGRESS", "IN_REVIEW", "UNDER_REVIEW", "OPEN", "MORE_INFO_REQUIRED", "MORE_INFO_REQUESTED", "REOPENED", "RESUBMITTED"]);
 const SEARCH = /^[A-Za-z0-9._:@-]{2,64}$/;
+// Profile list status filters, in reviewer words.
+const PROFILE_STATUSES = Object.freeze({
+  open: OPEN_CASE_STATUSES.filter((s) => !s.startsWith("MORE_INFO")),
+  reply: ["MORE_INFO_REQUIRED", "MORE_INFO_REQUESTED"],
+  verified: ["APPROVED", "VERIFIED", "ELIGIBLE", "ACTIVE"],
+  rejected: ["REJECTED"],
+  suspended: ["SUSPENDED", "REVOKED", "EXPIRED"],
+  all: null,
+});
+const MAX_PROFILE_PAGE = 50;
 
 const fail = (status, code, message, extra = {}) => new ApiError(status, message, [{ code, retryable: status === 503, ...extra }]);
 
@@ -343,6 +353,45 @@ function createInboxService({ store, pic, actionRequests, governance, access, au
       });
       const page = rows.slice(0, limit);
       return { items: page.map(caseView), next_cursor: rows.length > limit ? page[page.length - 1].id : null };
+    },
+
+    // GET /profiles: one page of vendors, people and vehicles with every case.
+    async profiles({ actor, query = {} }) {
+      const visible = await visibleProducts(actor);
+      const product = filterValue(query.product_id, "product_id");
+      const products = product ? visible.filter((p) => p === product) : visible;
+      if (product && !products.length) throw fail(403, "SECTION_VIEW_REQUIRED", "You need VIEW on this product's verification section");
+      const subjectType = filterValue(query.subject_type, "subject_type");
+      if (subjectType && !S.SUBJECT_TYPES.includes(subjectType)) throw fail(400, "VALIDATION_FAILED", "Unknown subject_type");
+      const status = query.status === undefined ? "open" : String(query.status);
+      if (!Object.prototype.hasOwnProperty.call(PROFILE_STATUSES, status)) throw fail(400, "VALIDATION_FAILED", "status must be open, reply, verified, rejected, suspended or all");
+      const sort = query.sort === undefined ? "newest" : String(query.sort);
+      if (sort !== "newest" && sort !== "oldest") throw fail(400, "VALIDATION_FAILED", "sort must be newest or oldest");
+      let since;
+      if (query.submitted_since !== undefined && query.submitted_since !== "") {
+        since = new Date(String(query.submitted_since));
+        if (!Number.isFinite(since.getTime()) || since.getTime() > now() + DAY_MS) throw fail(400, "VALIDATION_FAILED", "submitted_since must be a past date");
+      }
+      const search = query.q === undefined || String(query.q).trim() === "" ? undefined : String(query.q).trim();
+      if (search !== undefined && !SEARCH.test(search)) throw fail(400, "VALIDATION_FAILED", "Search with 2-64 letters, digits or . _ : @ -");
+      const page = query.page === undefined ? 1 : Number(query.page);
+      const size = query.page_size === undefined ? 20 : Number(query.page_size);
+      if (!Number.isInteger(page) || page < 1 || page > 10000) throw fail(400, "VALIDATION_FAILED", "page must be 1 or more");
+      if (!Number.isInteger(size) || size < 1 || size > MAX_PROFILE_PAGE) throw fail(400, "VALIDATION_FAILED", `page_size must be 1-${MAX_PROFILE_PAGE}`);
+      if (!products.length) return { items: [], total: 0, page, page_size: size };
+      const result = await store.listProfiles({
+        products, subjectType, caseKind: filterValue(query.case_kind, "case_kind"), statuses: PROFILE_STATUSES[status],
+        since: since ? since.toISOString() : undefined, search, oldestFirst: sort === "oldest", offset: (page - 1) * size, limit: size,
+      });
+      const byKey = new Map(result.keys.map((k) => [k, []]));
+      for (const row of result.cases) {
+        const view = caseView(row);
+        const key = row.caseKind === "vendor-cases"
+          ? "vendor:" + (row.organizationId ?? row.subjectId ?? row.caseReference)
+          : row.subjectType + ":" + (row.subjectId ?? row.organizationId ?? row.caseReference);
+        if (byKey.has(key)) byKey.get(key).push(view);
+      }
+      return { items: result.keys.map((key) => ({ key, cases: byKey.get(key) })), total: result.total, page, page_size: size };
     },
 
     async get({ actor, req, id }) {

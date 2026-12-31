@@ -37,14 +37,14 @@ const SCOPE = { market: "ng-lagos", organization: "karryam", zone: "lagos-island
 const staff = (id, extra = {}) => ({ id, tier: "EMPLOYEE", status: "ACTIVE", department: "VERIFICATION", isTeamLead: false, ...extra });
 const ETAG = "a".repeat(64);
 
-function item({ reference = randomUUID(), kind = "provider-cases", status = "PENDING_REVIEW", version = 3, product = "karryam", subjectType = "DISPATCH_RIDER", service = "driver-dispatch-delivery-service", unified = true, extraRefs = [] } = {}) {
+function item({ reference = randomUUID(), kind = "provider-cases", status = "PENDING_REVIEW", version = 3, product = "karryam", subjectType = "DISPATCH_RIDER", service = "driver-dispatch-delivery-service", unified = true, extraRefs = [], subject = "rider-1", organization = "org-9", createdAt = "2026-12-01T10:00:00Z" } = {}) {
   const dimensions = [{ name: "product", value: product, flag: null }, { name: "source_service", value: service, flag: null }, { name: "subject_type", value: subjectType, flag: null }];
   if (unified) dimensions.push({ name: "case_kind", value: kind, flag: null });
   return {
     reference, kind: unified ? "verification-cases" : kind, status, source_version: version, snapshot_etag: ETAG,
-    created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-02T10:00:00Z", dimensions,
+    created_at: createdAt, updated_at: "2026-12-02T10:00:00Z", dimensions,
     counters: [{ name: "document_count", value: 2 }],
-    references: [{ kind: "case", reference }, { kind: "subject", reference: "rider-1" }, { kind: "organization", reference: "org-9" }, ...extraRefs],
+    references: [{ kind: "case", reference }, { kind: "subject", reference: subject }, { kind: "organization", reference: organization }, ...extraRefs],
     timeline: [],
   };
 }
@@ -137,6 +137,18 @@ function memoryInboxStore() {
     findCase: async (id) => (cases.has(id) ? { ...cases.get(id) } : null),
     findCaseByKey: async (p, k, r) => (byKey.has(key(p, k, r)) ? { ...byKey.get(key(p, k, r)) } : null),
     listCases: async ({ products, sourceService, subjectType, status, caseKind, limit }) => [...cases.values()].filter((c) => products.includes(c.productId) && (!sourceService || c.sourceService === sourceService) && (!subjectType || c.subjectType === subjectType) && (!status || c.status === status) && (!caseKind || c.caseKind === caseKind)).slice(0, limit + 1),
+    async listProfiles({ products, subjectType, caseKind, statuses, since, search, oldestFirst, offset, limit }) {
+      const profileOf = (c) => (c.caseKind === "vendor-cases" ? "vendor:" + (c.organizationId ?? c.subjectId ?? c.caseReference) : c.subjectType + ":" + (c.subjectId ?? c.organizationId ?? c.caseReference));
+      const at = (c) => new Date(c.sourceCreatedAt ?? c.firstObservedAt).getTime();
+      const all = [...cases.values()].filter((c) => products.includes(c.productId));
+      const hits = all.filter((c) => (!subjectType || c.subjectType === subjectType) && (!caseKind || c.caseKind === caseKind) && (!statuses || statuses.includes(c.status)) &&
+        (!since || at(c) >= Date.parse(since)) && (!search || [c.subjectId, c.organizationId, c.caseReference].some((v) => v && v.toLowerCase().includes(search.toLowerCase()))));
+      const groups = new Map();
+      for (const c of hits) groups.set(profileOf(c), [...(groups.get(profileOf(c)) ?? []), at(c)]);
+      const keys = [...groups.entries()].sort(([ka, a], [kb, b]) => (oldestFirst ? Math.min(...a) - Math.min(...b) : Math.max(...b) - Math.max(...a)) || ka.localeCompare(kb)).map(([k]) => k);
+      const page = keys.slice(offset, offset + limit);
+      return { total: keys.length, keys: page, cases: all.filter((c) => page.includes(profileOf(c))) };
+    },
     countByStatus: async () => [],
     createDecision: async (data) => {
       if ([...decisions.values()].some((d) => d.caseId === data.caseId && OPEN.includes(d.status))) { const e = new Error("unique"); e.code = "P2002"; throw e; }
@@ -302,6 +314,33 @@ test("list/get: one queue with filters; only staff with the verification section
   const got = await f.service.get({ actor: viewer, id });
   assert.equal(got.case.decidable, false);
   assert.equal(got.case.scope.zone, SCOPE.zone);
+});
+
+test("profiles: one entry per vendor or person with every case, filtered, sorted and paged", async () => {
+  const f = fixture();
+  const day = (d) => `2026-11-${String(d).padStart(2, "0")}T10:00:00Z`;
+  await synced(f, [
+    item({ reference: "biz", kind: "vendor-cases", subjectType: "VENDOR", subject: "vb_1", organization: "vb_1", createdAt: day(20) }),
+    item({ reference: "branch", kind: "vendor-cases", subjectType: "VENDOR_BRANCH", subject: "vbr_1", organization: "vb_1", createdAt: day(22) }),
+    item({ reference: "drv", subjectType: "TAXI_DRIVER", service: "driver-taxi-service", subject: "d1", createdAt: day(10) }),
+    item({ reference: "done", subjectType: "TAXI_DRIVER", service: "driver-taxi-service", subject: "d2", status: "VERIFIED", createdAt: day(25) }),
+  ]);
+  const page = await f.service.profiles({ actor: viewer, query: { product_id: "karryam" } });
+  assert.equal(page.total, 2, "Needs review by default: the vendor and the waiting driver");
+  assert.deepEqual(page.items.map((p) => p.key), ["vendor:vb_1", "TAXI_DRIVER:d1"], "newest first");
+  assert.deepEqual(page.items[0].cases.map((c) => c.case_reference).sort(), ["biz", "branch"], "a vendor's branch check sits under the vendor");
+  const oldest = await f.service.profiles({ actor: viewer, query: { product_id: "karryam", sort: "oldest" } });
+  assert.deepEqual(oldest.items.map((p) => p.key), ["TAXI_DRIVER:d1", "vendor:vb_1"]);
+  assert.deepEqual((await f.service.profiles({ actor: viewer, query: { product_id: "karryam", status: "verified" } })).items.map((p) => p.key), ["TAXI_DRIVER:d2"]);
+  assert.equal((await f.service.profiles({ actor: viewer, query: { product_id: "karryam", status: "all" } })).total, 3);
+  assert.deepEqual((await f.service.profiles({ actor: viewer, query: { product_id: "karryam", case_kind: "vendor-cases" } })).items.map((p) => p.key), ["vendor:vb_1"]);
+  assert.deepEqual((await f.service.profiles({ actor: viewer, query: { product_id: "karryam", submitted_since: day(15) } })).items.map((p) => p.key), ["vendor:vb_1"]);
+  const second = await f.service.profiles({ actor: viewer, query: { product_id: "karryam", page: "2", page_size: "1" } });
+  assert.deepEqual([second.total, second.page, second.items.map((p) => p.key)], [2, 2, ["TAXI_DRIVER:d1"]]);
+  for (const bad of [{ status: "maybe" }, { sort: "random" }, { page: "0" }, { page_size: "500" }, { submitted_since: "soon" }, { q: "x" }]) {
+    await assert.rejects(() => f.service.profiles({ actor: viewer, query: { product_id: "karryam", ...bad } }), (e) => e.code === "VALIDATION_FAILED", JSON.stringify(bad));
+  }
+  await assert.rejects(() => f.service.profiles({ actor: outsider, query: { product_id: "karryam" } }), (e) => e.code === "SECTION_VIEW_REQUIRED");
 });
 
 test("decide REJECT directly: EDIT required and a later case version alone never confirms the command", async () => {
@@ -567,6 +606,25 @@ test("store: Needs review, search and oldest-first reach the query", async () =>
   assert.deepEqual(q.where.status, { in: ["PENDING_REVIEW"] });
   assert.equal(q.where.OR.length, 3);
   assert.deepEqual(q.orderBy[0], { sourceCreatedAt: { sort: "asc", nulls: "last" } });
+});
+
+test("store: profile pages bind every filter value and group by vendor business", async () => {
+  const { createInboxStore } = require("../src/modules/verification/inbox/inbox.store");
+  const raw = [];
+  const store = createInboxStore({
+    $queryRaw: async () => [{ ready: true }],
+    $queryRawUnsafe: async (sql, ...params) => { raw.push({ sql, params }); return raw.length === 1 ? [{ total: 1 }] : raw.length === 2 ? [{ profile_key: "vendor:vb_1" }] : [{ id: "c1" }]; },
+    hqVerificationCase: { findMany: async (args) => [{ id: args.where.id.in[0] }] },
+  });
+  const out = await store.listProfiles({ products: ["karryam"], caseKind: "vendor-cases", statuses: ["PENDING_REVIEW"], since: "2026-12-01T00:00:00.000Z", search: "vb_1%", oldestFirst: true, offset: 20, limit: 20 });
+  assert.deepEqual(out, { total: 1, keys: ["vendor:vb_1"], cases: [{ id: "c1" }] });
+  const [count, page, ids] = raw;
+  assert.match(count.sql, /'vendor:' \|\| COALESCE\(organization_id, subject_id, case_reference\)/);
+  assert.deepEqual(count.params, [["karryam"], "vendor-cases", ["PENDING_REVIEW"], "2026-12-01T00:00:00.000Z", "%vb\\_1\\%%"]);
+  assert.match(page.sql, /ORDER BY min\(submitted\) ASC NULLS LAST, profile_key LIMIT \$6::int OFFSET \$7::int$/);
+  assert.deepEqual(page.params.slice(-2), [20, 20]);
+  assert.ok(!/vb_1|karryam|PENDING/.test(count.sql + page.sql), "values never reach the SQL text");
+  assert.deepEqual(ids.params, [["karryam"], ["vendor:vb_1"]]);
 });
 
 test("rolling upgrade omits only optional check type until the display migration is present", async () => {

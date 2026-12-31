@@ -4,6 +4,7 @@
 //
 //   GET  /meta                       products, filters and queue counts      (section VIEW)
 //   GET  /cases                      one queue: ?product_id&source_service&subject_type&case_kind&status&limit&cursor (VIEW)
+//   GET  /profiles                   pages of vendors/people with every case: ?product_id&subject_type&case_kind&status&sort&submitted_since&q&page&page_size (VIEW)
 //   GET  /cases/:id                  one case and its HQ decisions            (VIEW)
 //   POST /sync                       mirror one product's cases               (VIEW)
 //   POST /cases/:id/decisions        APPROVE | REJECT | REQUEST_MORE_INFO | SUSPEND | REOPEN_CASE (EDIT, recent MFA)
@@ -47,6 +48,7 @@ function createInboxRouter({ service, readiness, authenticate, requireAuthSchema
   });
   router.get("/meta", view, handle((req) => service.meta({ actor: req.adminUser })));
   router.get("/cases", view, handle((req) => service.list({ actor: req.adminUser, query: req.query || {} })));
+  router.get("/profiles", view, handle((req) => service.profiles({ actor: req.adminUser, query: req.query || {} })));
   router.get("/cases/:id", view, handle((req) => service.get({ actor: req.adminUser, req, id: req.params.id })));
   router.post("/sync", view, handle((req) => service.sync({ actor: req.adminUser, req, body: req.body || {} })));
   router.post("/cases/:id/decisions", edit, recentMfa, handle((req) => service.decide({ actor: req.adminUser, req, id: req.params.id, body: req.body || {} })));

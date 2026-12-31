@@ -10,8 +10,8 @@
 // confirmed by reading the case back, never assumed.
 
 import { useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle2, ChevronDown, Clock3, FileCheck2, MessageSquareWarning, RefreshCw, Search, XCircle } from "lucide-react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock3, FileCheck2, MessageSquareWarning, RefreshCw, Search, XCircle } from "lucide-react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TimeText } from "@/components/approvals/ApprovalCard";
 import PickList from "@/components/ui/pick-list";
 import CaseDocuments from "./CaseDocuments";
@@ -50,6 +50,7 @@ import {
   type InboxAction,
   type InboxCase,
   type InboxDecision,
+  type ProfileStatus,
 } from "@/lib/verification-inbox.service";
 
 const inputClass = "h-10 rounded-lg border border-border bg-background px-3 font-poppins text-[13px] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -89,12 +90,34 @@ function errorText(err: unknown): string {
 
 // A vendor's branch and brand checks sit under the vendor, not in tabs of their own.
 const QUEUES = ["", "VENDOR", "DISPATCH_RIDER", "TAXI_DRIVER", "TRUCK_PROVIDER", "COMPANY", "VEHICLE", "OTHER"] as const;
-const VIEWS = [
+const STATUSES: { value: ProfileStatus; label: string }[] = [
   { value: "open", label: "Needs review" },
-  { value: "done", label: "Already decided" },
+  { value: "reply", label: "Waiting for their reply" },
+  { value: "verified", label: "Verified" },
+  { value: "rejected", label: "Rejected" },
+  { value: "suspended", label: "Suspended or expired" },
   { value: "all", label: "Everything" },
+];
+const SORTS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Waiting longest" },
 ] as const;
-type View = (typeof VIEWS)[number]["value"];
+const PERIODS = [
+  { value: "any", label: "Any time" },
+  { value: "today", label: "Today" },
+  { value: "7", label: "Last 7 days" },
+  { value: "30", label: "Last 30 days" },
+] as const;
+const PAGE_SIZE = 20;
+
+/** Start of the picked period, in the reviewer's own day. */
+function periodStart(period: string): string | undefined {
+  if (period === "any") return undefined;
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  if (period !== "today") d.setDate(d.getDate() - Number(period) + 1);
+  return d.toISOString();
+}
 
 // ── Queue ─────────────────────────────────────────────────────────
 
@@ -105,28 +128,21 @@ interface Group {
   cases: InboxCase[];
   open: InboxCase[];
   status: string;
-  submitted: string | null;
+  /** The most recent submission of this profile. */
+  latest: string | null;
   waiting: number | null;
 }
 
-function groupCases(items: InboxCase[]): Group[] {
-  const map = new Map<string, InboxCase[]>();
-  for (const c of items) {
-    const key = profileKey(c);
-    map.set(key, [...(map.get(key) ?? []), c]);
-  }
-  return [...map.entries()].map(([key, cases]) => {
-    const open = cases.filter((c) => isOpenStatus(c.status));
-    const bad = cases.find((c) => statusTone(c.status) === "bad");
-    const submitted = (open.length ? open : cases)
-      .map((c) => c.source_created_at ?? c.first_observed_at)
-      .filter((d): d is string => Boolean(d))
-      .sort()[0] ?? null;
-    return {
-      key, main: mainCase(cases), cases, open, status: (open[0] ?? bad ?? cases[0]).status, submitted,
-      waiting: open.length ? waitingDays(submitted) : null,
-    };
-  });
+function toGroup(key: string, cases: InboxCase[]): Group | null {
+  if (!cases.length) return null;
+  const open = cases.filter((c) => isOpenStatus(c.status));
+  const bad = cases.find((c) => statusTone(c.status) === "bad");
+  const times = (list: InboxCase[]) => list.map((c) => c.source_created_at ?? c.first_observed_at).filter((d): d is string => Boolean(d)).sort();
+  const oldestOpen = times(open)[0] ?? null;
+  return {
+    key, main: mainCase(cases), cases, open, status: (open[0] ?? bad ?? cases[0]).status,
+    latest: times(cases).at(-1) ?? null, waiting: open.length ? waitingDays(oldestOpen) : null,
+  };
 }
 
 /**
@@ -163,24 +179,32 @@ function ProfileName({ productId, group }: { productId: string; group: Group }) 
 
 function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: string) => void }) {
   const [subject, setSubject] = useState("");
-  const [view, setView] = useState<View>("open");
+  const [status, setStatus] = useState<ProfileStatus>("open");
+  const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const [period, setPeriod] = useState<string>("any");
   const [typed, setTyped] = useState("");
+  const [page, setPage] = useState(1);
   const search = typed.trim().length >= 2 ? typed.trim() : "";
+  // Any filter change starts again from the first page.
+  const filter = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
   const meta = useQuery({ queryKey: ["verification-inbox", productId, "meta"], queryFn: () => verificationInbox.meta(), staleTime: 30_000 });
-  const cases = useInfiniteQuery({
-    queryKey: ["verification-inbox", productId, "cases", subject, view, search],
-    queryFn: ({ pageParam }) => verificationInbox.list({
+  const since = periodStart(period);
+  const profiles = useQuery({
+    queryKey: ["verification-inbox", productId, "cases", "profiles", subject, status, sort, since ?? "", search, page],
+    queryFn: () => verificationInbox.profiles({
       product_id: productId,
       // The Vendors tab holds every vendor check, branch and brand ones too.
-      ...(subject === "VENDOR" ? { case_kind: "vendor-cases" } : { subject_type: subject || undefined }),
-      status_group: view === "all" ? undefined : view, order: view === "open" ? "oldest" : "recent",
-      q: search || undefined, cursor: pageParam,
+      ...(subject === "VENDOR" ? { case_kind: "vendor-cases" } : subject ? { subject_type: subject } : {}),
+      status, sort, ...(since ? { submitted_since: since } : {}), ...(search ? { q: search } : {}),
+      page, page_size: PAGE_SIZE,
     }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    placeholderData: keepPreviousData,
   });
-  const items = useMemo(() => cases.data?.pages.flatMap((p) => p.items) ?? [], [cases.data]);
-  const groups = useMemo(() => groupCases(items), [items]);
+  const groups = useMemo(() => (profiles.data?.items ?? []).map((p) => toGroup(p.key, p.cases)).filter((g): g is Group => g !== null), [profiles.data]);
+  const total = profiles.data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const first = total ? (page - 1) * PAGE_SIZE + 1 : 0;
+  const last = Math.min(total, page * PAGE_SIZE);
 
   const counts = new Map<string, number>();
   for (const r of meta.data?.open_counts ?? []) {
@@ -188,7 +212,7 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
     const tab = r.subject_type === "VENDOR_BRANCH" || r.subject_type === "BRAND" ? "VENDOR" : r.subject_type;
     counts.set(tab, (counts.get(tab) ?? 0) + r.count);
   }
-  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  const waiting = [...counts.values()].reduce((a, b) => a + b, 0);
   // Only the kinds with something waiting (and the one picked) earn a tab.
   const tabs = QUEUES.filter((q) => q === "" || q === subject || (counts.get(q) ?? 0) > 0);
   const open = (g: Group) => onOpen((g.open[0] ?? g.main).id);
@@ -197,14 +221,14 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
     <section aria-label="Verification queue" className="flex flex-col gap-4">
       <div role="tablist" aria-label="Who is being verified" className="flex flex-wrap gap-2">
         {tabs.map((q) => {
-          const n = q ? counts.get(q) ?? 0 : total;
+          const n = q ? counts.get(q) ?? 0 : waiting;
           return (
             <button
               key={q || "all"}
               type="button"
               role="tab"
               aria-selected={subject === q}
-              onClick={() => setSubject(q)}
+              onClick={() => filter(setSubject)(q)}
               className={cn(
                 "inline-flex items-center gap-2 rounded-full border px-4 py-2 font-poppins text-[13px] transition-colors",
                 subject === q ? "border-primary bg-primary font-semibold text-white" : "border-border bg-card text-foreground hover:border-primary/50",
@@ -221,30 +245,30 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
         })}
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <label className="relative w-full sm:max-w-sm">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="relative w-full">
           <span className="sr-only">Search by reference</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <input value={typed} onChange={(e) => setTyped(e.target.value.replace(/[^A-Za-z0-9._:@-]/g, ""))} placeholder="Search by reference, e.g. vb_98d0" className={cn(inputClass, "w-full pl-9")} />
+          <input value={typed} onChange={(e) => { setTyped(e.target.value.replace(/[^A-Za-z0-9._:@-]/g, "")); setPage(1); }} placeholder="Search by reference, e.g. vb_98d0" className={cn(inputClass, "w-full pl-9")} />
         </label>
-        <PickList label="Show" value={view} onChange={(v) => setView(v as View)} className="sm:w-56" options={VIEWS.map((v) => ({ value: v.value, label: v.label }))} />
+        <PickList label="Status" value={status} onChange={(v) => filter(setStatus)(v as ProfileStatus)} options={STATUSES} />
+        <PickList label="Sort" value={sort} onChange={(v) => filter(setSort)(v as "newest" | "oldest")} options={SORTS.map((o) => ({ value: o.value, label: o.label }))} />
+        <PickList label="Submitted" value={period} onChange={filter(setPeriod)} options={PERIODS.map((o) => ({ value: o.value, label: o.label }))} />
       </div>
 
       <ProductDataState
         title="Verification queue"
-        loading={cases.isPending}
-        error={cases.error}
-        onRetry={() => cases.refetch()}
-        empty={!!cases.data && groups.length === 0}
-        emptyMessage={view === "open" ? "Nothing is waiting for review. New submissions appear here by themselves." : "Nothing matches this view."}
+        loading={profiles.isPending}
+        error={profiles.error}
+        onRetry={() => profiles.refetch()}
+        empty={!!profiles.data && groups.length === 0}
+        emptyMessage={status === "open" && !search && period === "any" ? "Nothing is waiting for review. New submissions appear here by themselves." : "Nothing matches these filters."}
       >
-        {view === "open" && groups.length > 0 && (
-          <p className="font-poppins text-[13px] text-muted-foreground">
-            {groups.length} waiting · oldest first
-          </p>
-        )}
+        <p className="font-poppins text-[13px] text-muted-foreground" aria-live="polite">
+          Showing {first}–{last} of {total}
+        </p>
         {/* Phones: one card per vendor, person or vehicle. */}
-        <ul className="flex flex-col gap-2 sm:hidden">
+        <ul className={cn("flex flex-col gap-2 sm:hidden", profiles.isPlaceholderData && "opacity-60")}>
           {groups.map((g) => (
             <li key={g.key}>
               <button type="button" onClick={() => open(g)} className="flex w-full flex-col gap-2 rounded-xl border border-border bg-card p-4 text-left font-poppins hover:border-primary/50">
@@ -253,13 +277,16 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
                   <StatusBadge status={g.status} />
                 </span>
                 <span className="text-[13px] text-foreground">{checksText(g)}</span>
-                {g.waiting !== null && <Waiting days={g.waiting} />}
+                <span className="flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
+                  <span>Submitted <TimeText iso={g.latest} /></span>
+                  {g.waiting !== null && <Waiting days={g.waiting} />}
+                </span>
               </button>
             </li>
           ))}
         </ul>
         {/* Larger screens: a table, one row per vendor, person or vehicle. */}
-        <div className="hidden overflow-x-auto rounded-xl border border-border sm:block">
+        <div className={cn("hidden overflow-x-auto rounded-xl border border-border sm:block", profiles.isPlaceholderData && "opacity-60")}>
           <table className="w-full text-left font-poppins text-[13px]">
             <thead className="bg-muted/50 text-[12px] font-semibold text-foreground">
               <tr>
@@ -281,16 +308,22 @@ function CaseQueue({ productId, onOpen }: { productId: string; onOpen: (id: stri
                   <td className="px-4 py-3 text-foreground">{checksText(g)}</td>
                   <td className="px-4 py-3"><StatusBadge status={g.status} /></td>
                   <td className="px-4 py-3">{g.waiting !== null ? <Waiting days={g.waiting} /> : <span className="text-muted-foreground">—</span>}</td>
-                  <td className="px-4 py-3 text-muted-foreground"><TimeText iso={g.submitted} /></td>
+                  <td className="px-4 py-3 text-muted-foreground"><TimeText iso={g.latest} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {cases.hasNextPage && (
-          <button type="button" onClick={() => void cases.fetchNextPage()} disabled={cases.isFetchingNextPage} className={cn(buttonClass, "mt-2 self-center border border-border text-foreground hover:bg-muted")}>
-            {cases.isFetchingNextPage ? "Loading…" : "Show more"}
-          </button>
+        {pages > 1 && (
+          <nav aria-label="Pages" className="mt-2 flex flex-wrap items-center justify-between gap-3 font-poppins text-[13px]">
+            <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1 || profiles.isFetching} className={cn(buttonClass, "border border-border text-foreground hover:bg-muted")}>
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Previous
+            </button>
+            <span className="text-muted-foreground">Page {page} of {pages}</span>
+            <button type="button" onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages || profiles.isFetching} className={cn(buttonClass, "border border-border text-foreground hover:bg-muted")}>
+              Next <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </nav>
         )}
       </ProductDataState>
     </section>

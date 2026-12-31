@@ -6,6 +6,14 @@
 
 const OPEN_DECISION_STATUSES = Object.freeze(["AWAITING_APPROVAL", "SUBMITTING", "SUBMITTED"]);
 
+// Whose profile a case belongs to: every check of one vendor business, or
+// the one person or vehicle checked. Same rule as the admin web queue.
+const PROFILE_KEY = `CASE WHEN case_kind = 'vendor-cases'
+  THEN 'vendor:' || COALESCE(organization_id, subject_id, case_reference)
+  ELSE subject_type || ':' || COALESCE(subject_id, organization_id, case_reference) END`;
+const SUBMITTED_AT = "COALESCE(source_created_at, first_observed_at)";
+const likeEscape = (s) => s.replace(/[\\%_]/g, "\\$&");
+
 function createInboxStore(client) {
   // check_type is optional display metadata added after the base inbox.
   // During rolling upgrades omit it on reads AND writes until it exists.
@@ -96,6 +104,38 @@ function createInboxStore(client) {
       take: limit + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     }),
+
+    // One page of profiles (a vendor with every check, or one person or
+    // vehicle) that have at least one case matching the filters, newest or
+    // longest-waiting first, with every case of each profile on the page.
+    // Structure is fixed here; every value is a bound parameter.
+    async listProfiles({ products, subjectType, caseKind, statuses, since, search, oldestFirst = false, offset = 0, limit = 20 }) {
+      const params = [products];
+      const where = ["product_id = ANY($1::text[])"];
+      const bind = (value) => { params.push(value); return "$" + params.length; };
+      if (subjectType) where.push("subject_type = " + bind(subjectType));
+      if (caseKind) where.push("case_kind = " + bind(caseKind));
+      if (statuses) where.push("status = ANY(" + bind(statuses) + "::text[])");
+      if (since) where.push(SUBMITTED_AT + " >= " + bind(since) + "::timestamptz");
+      if (search) {
+        const p = bind("%" + likeEscape(search) + "%");
+        where.push(`(subject_id ILIKE ${p} OR organization_id ILIKE ${p} OR case_reference ILIKE ${p})`);
+      }
+      const matching = `SELECT ${PROFILE_KEY} AS profile_key, ${SUBMITTED_AT} AS submitted FROM hq_verification_cases WHERE ${where.join(" AND ")}`;
+      const [{ total }] = await client.$queryRawUnsafe(`SELECT count(DISTINCT profile_key)::int AS total FROM (${matching}) m`, ...params);
+      const order = oldestFirst ? "min(submitted) ASC NULLS LAST" : "max(submitted) DESC NULLS LAST";
+      const page = await client.$queryRawUnsafe(
+        `SELECT profile_key FROM (${matching}) m GROUP BY profile_key ORDER BY ${order}, profile_key LIMIT ${bind(limit)}::int OFFSET ${bind(offset)}::int`, ...params);
+      const keys = page.map((r) => r.profile_key);
+      if (!keys.length) return { total, keys, cases: [] };
+      const ids = await client.$queryRawUnsafe(
+        `SELECT id::text AS id FROM hq_verification_cases WHERE product_id = ANY($1::text[]) AND ${PROFILE_KEY} = ANY($2::text[])`, products, keys);
+      const cases = await client.hqVerificationCase.findMany({
+        ...await projection(), where: { id: { in: ids.map((r) => r.id) } },
+        orderBy: [{ sourceCreatedAt: { sort: "asc", nulls: "last" } }, { id: "asc" }],
+      });
+      return { total, keys, cases };
+    },
 
     // Cases still waiting for a decision, per subject type (queue tab counts).
     countOpenBySubject: (products, openStatuses) => cases().groupBy({

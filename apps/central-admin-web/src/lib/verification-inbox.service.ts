@@ -106,6 +106,26 @@ export interface InboxListQuery {
   cursor?: string;
 }
 
+/** Profile list filters ("Needs review", newest first, ...). */
+export type ProfileStatus = "open" | "reply" | "verified" | "rejected" | "suspended" | "all";
+export interface ProfileListQuery {
+  product_id: string;
+  subject_type?: string;
+  case_kind?: string;
+  status: ProfileStatus;
+  sort: "newest" | "oldest";
+  submitted_since?: string;
+  q?: string;
+  page: number;
+  page_size: number;
+}
+export interface ProfilePage {
+  items: { key: string; cases: InboxCase[] }[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
 const BASE = "/api/verification/inbox";
 
 async function call<T>(run: () => Promise<{ data: { data: T } }>): Promise<T> {
@@ -118,6 +138,8 @@ async function call<T>(run: () => Promise<{ data: { data: T } }>): Promise<T> {
 
 export const verificationInbox = {
   meta: () => call<InboxMeta>(() => api.get(`${BASE}/meta`)),
+  /** One page of vendors, people and vehicles, each with every case. */
+  profiles: (q: ProfileListQuery) => call<ProfilePage>(() => api.get(`${BASE}/profiles`, { params: q })),
   list: (q: InboxListQuery) => call<{ items: InboxCase[]; next_cursor: string | null }>(() => api.get(`${BASE}/cases`, { params: { ...q, limit: 100 } })),
   get: (id: string) => call<{ case: InboxCase; decisions: InboxDecision[] }>(() => api.get(`${BASE}/cases/${id}`)),
   sync: (productId: string, scope?: Partial<InboxScope>) => call<InboxSyncSummary>(() => api.post(`${BASE}/sync`, { product_id: productId, ...(scope ? { scope } : {}), window_days: 90 })),
