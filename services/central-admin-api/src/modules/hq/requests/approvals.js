@@ -50,16 +50,26 @@ async function personPolicy(hq, personId) {
   return { person, member, policy: createPolicy(authority, { personId, now: hq.now }) };
 }
 
+// Your own authority and offices across every assignment, from what signing in
+// already read, so a page of decisions needs no further lookups. For lists
+// only: voting always reads current authority again.
+async function reviewerOf(hq) {
+  const { actor } = hq;
+  const authority = await loadAuthority(hq.db, { personId: hq.me, entityId: hq.entityId, groupId: actor.groupId, anyAssignment: true, member: null, home: null, now: hq.now, environment: hq.deps.environment, sources: hq.policy.sources });
+  const member = actor.member || authority.allow.some((p) => p.relation === "GROUP");
+  return { found: member ? { policy: createPolicy(authority, { personId: hq.me, now: hq.now }) } : null, offices: new Set(actor.appointments.map((a) => a.officeId)) };
+}
+
 // Eligible = active, independent, and holding both the vote and the specific
 // subject authority over this target (or the named office).
-async function eligibility(hq, personId, { step, request, payload, used }) {
+async function eligibility(hq, personId, { step, request, payload, used, reviewer }) {
   if (interested(request, payload).has(personId)) return { ok: false, code: "CONFLICT_OF_DUTY" };
   if (used?.source === "DELEGATION" && interested(request, payload).has(used.representedId)) return { ok: false, code: "CONFLICT_OF_DUTY" };
-  const found = await personPolicy(hq, personId);
+  const found = reviewer ? reviewer.found : await personPolicy(hq, personId);
   if (!found || found.policy.restricted) return { ok: false, code: "SCOPE_DENIED" };
   if (step.eligibleOfficeId) {
-    const held = await activeAppointments(hq.db, { personId, officeId: step.eligibleOfficeId, at: hq.now });
-    return held.length ? { ok: true, officeId: step.eligibleOfficeId } : { ok: false, code: "SCOPE_DENIED" };
+    const held = reviewer ? reviewer.offices.has(step.eligibleOfficeId) : (await activeAppointments(hq.db, { personId, officeId: step.eligibleOfficeId, at: hq.now })).length > 0;
+    return held ? { ok: true, officeId: step.eligibleOfficeId } : { ok: false, code: "SCOPE_DENIED" };
   }
   const target = reviewTarget(request);
   const vote = found.policy.match("decision.vote", targetDims, target);
@@ -322,4 +332,4 @@ async function requireClean(hq, ids, { owner } = {}) {
   return rows;
 }
 
-module.exports = { OPEN, statusUrl, publishedPolicy, interested, eligibility, candidates, submitVersion, route, ready, openControlled, consumeApproval, revalidate, releaseReservations, closeSteps, decide, openDraft, requireClean, linkEvidence, settle, fulfil, personPolicy, reviewTarget };
+module.exports = { reviewerOf, OPEN, statusUrl, publishedPolicy, interested, eligibility, candidates, submitVersion, route, ready, openControlled, consumeApproval, revalidate, releaseReservations, closeSteps, decide, openDraft, requireClean, linkEvidence, settle, fulfil, personPolicy, reviewTarget };

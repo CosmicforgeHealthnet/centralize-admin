@@ -69,6 +69,17 @@ test("department wall and refusals", async (t) => {
       assert.ok(codes.size > 0, `${person.name} finds their own work`);
     });
   });
+  await step("a page costs a bounded number of statements, however many rows it has", async () => {
+    const { Client } = require("pg");
+    const original = Client.prototype.query;
+    const head = s.heads[3];
+    for (const path of ["/work", "/requests", "/decisions/pending", `/departments/${head.departmentId}/staff`, "/departments", `/units?departmentId=${head.departmentId}`, "/me/inbox", "/me/home", "/search?q=Secret"]) {
+      let count = 0;
+      Client.prototype.query = function counted(...args) { count += 1; return original.apply(this, args); };
+      try { assert.equal((await head.raw("GET", path)).status, 200, path); } finally { Client.prototype.query = original; }
+      assert.ok(count <= 60, `${path} used ${count} statements`);
+    }
+  });
   await step("a direct link to another department answers as if it did not exist", async () => {
     const next = (i) => s.company[(i + 1) % 40];
     await each(s.company.map((_, i) => i), async (i) => {

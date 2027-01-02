@@ -65,14 +65,12 @@ async function main({ env = process.env } = {}) {
   if (!(await begin())) timer = idle("the HQ schema is not complete", { retry: begin });
 }
 
-// Read-only observations of neighbours. Main is optional: its outage is
-// reported and never stops HQ, and no HQ record is ever read from it.
+// Read-only observations of neighbours. HQ never opens the Main database, so
+// Main stays UNKNOWN here instead of being guessed.
 function createProbes({ prisma, env }) {
   const on = (name) => String(env[name] || "").trim().toLowerCase() === "true";
-  const mainUrl = env.MAIN_DB_ENV === "prod" ? env.MAIN_DATABASE_URL_PROD : env.MAIN_DATABASE_URL_DEV;
   return {
     productGatewayEnabled: on("PRODUCT_INTEGRATION_ENABLED"),
-    mainProbe: mainUrl ? async () => (await require("./shared/config/mainDatabase").mainPrisma.$queryRaw`SELECT 1 AS up`).length === 1 : undefined,
     mailProbe: on("MAIL_ENABLED") ? async () => (await prisma.$queryRaw`SELECT to_regclass('public.mail_mailboxes') IS NOT NULL AS ok`)[0].ok === true : undefined,
   };
 }

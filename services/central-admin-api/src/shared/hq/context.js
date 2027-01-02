@@ -183,7 +183,7 @@ class HqContext {
   }
 
   // Bounded, scoped, cursor-paged list. `query` already holds typed filters.
-  async list(type, { where = {}, query = {}, action, sort = null, map = null, asOf = null, include } = {}) {
+  async list(type, { where = {}, query = {}, action, sort = null, prepare = null, map = null, asOf = null, include } = {}) {
     const resource = resources.get(type);
     const scope = this.where(type, action);
     const limit = query.limit || 25;
@@ -210,9 +210,11 @@ class HqContext {
       const value = last[order.field];
       meta.nextCursor = encodeCursor(binding, [value instanceof Date ? value.toISOString() : value, last.id], { now: this.now.getTime(), env: this.deps.env });
     }
+    // `prepare` loads everything the page needs at once; `map` then only looks up.
+    const known = prepare && page.length ? await prepare(page) : undefined;
     let items;
     if (asOf && resource.history) items = (await Promise.all(page.map((row) => this.asOf(type, row.id, asOf))));
-    else items = await Promise.all(page.map(async (row) => ({ ...(await this.present(type, row, { detail: false, action })), ...(map ? plain(await map(row)) : {}) })));
+    else items = await Promise.all(page.map(async (row) => ({ ...(await this.present(type, row, { detail: false, action })), ...(map ? plain(await map(row, known)) : {}) })));
     return { items, meta };
   }
 }

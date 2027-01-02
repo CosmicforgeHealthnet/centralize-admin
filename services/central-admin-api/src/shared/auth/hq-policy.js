@@ -111,7 +111,13 @@ async function descendants(db, entityId, unitIds) {
 // Loads every live authority source for one person in one entity.
 // `assignmentId`: only grants bound to that appointment (or to none) count.
 // `null` evaluates each appointment separately (reviewer eligibility).
-async function loadAuthority(db, { personId, entityId, groupId, assignmentId, anyAssignment = false, member, home, now, environment }) {
+// Most people have none of these: their relations are read only when a row
+// exists, which halves the statements behind an ordinary request.
+async function whenAny(model, where, include) {
+  return (await model.findFirst({ where, select: { id: true } })) ? model.findMany({ where, include }) : [];
+}
+
+async function loadAuthority(db, { personId, entityId, groupId, assignmentId, anyAssignment = false, member, home, now, environment, sources = null }) {
   const live = { revokedAt: null, startsAt: { lte: now }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
   const include = {
     scopeRef: true,
@@ -124,13 +130,15 @@ async function loadAuthority(db, { personId, entityId, groupId, assignmentId, an
     && (!g.appointmentRef || (["ACTIVE", "SCHEDULED"].includes(g.appointmentRef.state) && inTerm(now, g.appointmentRef.startsAt, g.appointmentRef.endsAt)))
     && g.scopeRef.environment === environment
     && (g.entityId === entityId || (g.scopeRef.relation === "GROUP" && g.entityRef.groupId === groupId));
-  const [grants, delegations, emergencies, shares, containment] = await Promise.all([
+  // `sources` are the same person's rows read a moment ago in this request.
+  const loaded = sources || await Promise.all([
     db.hqGrant.findMany({ where: { personId, ...live }, include }),
-    db.hqDelegation.findMany({ where: { delegateId: personId, entityId, state: "ACTIVE", startAt: { lte: now }, endAt: { gt: now } }, include: { scopeRef: true, grantRef: { include } } }),
-    db.hqEmergencyTerm.findMany({ where: { requesterId: personId, entityId, state: "ACTIVE", startsAt: { lte: now }, endsAt: { gt: now } }, include: { scopeRef: true } }),
+    whenAny(db.hqDelegation, { delegateId: personId, entityId, state: "ACTIVE", startAt: { lte: now }, endAt: { gt: now } }, { scopeRef: true, grantRef: { include } }),
+    whenAny(db.hqEmergencyTerm, { requesterId: personId, entityId, state: "ACTIVE", startsAt: { lte: now }, endsAt: { gt: now } }, { scopeRef: true }),
     db.hqShare.findMany({ where: { recipientId: personId, entityId, revokedAt: null, validFrom: { lte: now }, validTo: { gt: now } } }),
     db.hqSecurityCase.findFirst({ where: { entityId, state: { in: ["CONTAINED", "IN_REVIEW"] }, containmentRule: "RESTRICT_PERSON", affectedIds: { has: personId }, containmentExpiresAt: { gt: now } }, select: { id: true } }),
   ]);
+  const [grants, delegations, emergencies, shares, containment] = loaded;
   const allow = [];
   const deny = [];
   const scopeFields = (s) => ({ relation: s.relation, departmentId: s.departmentId, unitId: s.unitId, productId: s.productId, siteId: s.siteId, market: s.market, tenant: s.tenant, zone: s.zone, organization: s.organization, environment: s.environment, classification: s.classification, resourceType: s.resourceType, resourceId: s.resourceId });
@@ -168,7 +176,7 @@ async function loadAuthority(db, { personId, entityId, groupId, assignmentId, an
   }
   const restricted = Boolean(containment);
   const usable = restricted ? allow.filter((p) => ["self.context", "self.access", "access.appeal"].includes(p.action)) : allow;
-  return { allow: usable, deny, restricted };
+  return { allow: usable, deny, restricted, sources: loaded };
 }
 
 function createPolicy(authority, { personId, now }) {
@@ -179,6 +187,7 @@ function createPolicy(authority, { personId, now }) {
   };
   const policy = {
     restricted: authority.restricted,
+    sources: authority.sources,
     predicates: (action) => of(authority.allow, action),
     has: (action) => of(authority.allow, action).length > 0,
     actions: () => [...new Set(authority.allow.map((p) => p.action))].sort(),

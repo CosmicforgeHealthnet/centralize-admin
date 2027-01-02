@@ -23,8 +23,11 @@ const memberWhere = (personId, now) => ({ personId, state: "ACTIVE", ...activeTe
 
 // Entities reachable through group-wide grants (Founder, independent alternate).
 async function groupGrantEntities(db, personId, now) {
+  const where = { personId, revokedAt: null, startsAt: { lte: now }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }], scopeRef: { relation: "GROUP" }, roleVersionRef: { state: { in: ["PUBLISHED", "RETIRED"] } } };
+  // Few people hold one, so the details are read only when there is one.
+  if (!(await db.hqGrant.findFirst({ where, select: { id: true } }))) return [];
   const grants = await db.hqGrant.findMany({
-    where: { personId, revokedAt: null, startsAt: { lte: now }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }], scopeRef: { relation: "GROUP" }, roleVersionRef: { state: { in: ["PUBLISHED", "RETIRED"] } } },
+    where,
     select: { id: true, entityId: true, appointmentId: true, appointmentRef: { select: { state: true, startsAt: true, endsAt: true } }, entityRef: { select: { groupId: true } } },
   });
   return grants.filter((g) => !g.appointmentRef || (g.appointmentRef.state === "ACTIVE" && g.appointmentRef.startsAt <= now && (!g.appointmentRef.endsAt || g.appointmentRef.endsAt > now)));

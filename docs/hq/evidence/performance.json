@@ -1,0 +1,449 @@
+{
+  "environment": {
+    "node": "v22.24.0",
+    "postgres": "16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)",
+    "cpus": 4,
+    "api": "one process"
+  },
+  "size": {
+    "departments": 40,
+    "staff": 1002,
+    "tasks": 50000,
+    "requests": 20000
+  },
+  "concurrency": 25,
+  "limits": {
+    "list": 500,
+    "write": 1000
+  },
+  "scenarios": [
+    {
+      "name": "Department work, head",
+      "kind": "list",
+      "samples": 400,
+      "p50": 272,
+      "p95": 336,
+      "p99": 402,
+      "max": 404,
+      "perSecond": 88,
+      "kilobytes": 36,
+      "statements": 24,
+      "slowestStatement": {
+        "executionMs": 6.54,
+        "planningMs": 1.399,
+        "returned": 51,
+        "buffers": 2460,
+        "fullScans": [],
+        "indexes": [
+          "IX_hq_work_items_list"
+        ]
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Department work, second page",
+      "kind": "list",
+      "samples": 400,
+      "p50": 317,
+      "p95": 356,
+      "p99": 372,
+      "max": 382,
+      "perSecond": 77,
+      "kilobytes": 72,
+      "statements": 24,
+      "slowestStatement": {
+        "executionMs": 14.746,
+        "planningMs": 1.215,
+        "returned": 101,
+        "buffers": 7708,
+        "fullScans": [],
+        "indexes": [
+          "IX_hq_work_items_list"
+        ]
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "My work, employee",
+      "kind": "list",
+      "samples": 400,
+      "p50": 252,
+      "p95": 295,
+      "p99": 302,
+      "max": 311,
+      "perSecond": 97,
+      "kilobytes": 36,
+      "statements": 25,
+      "slowestStatement": {
+        "executionMs": 0.175,
+        "planningMs": 2.961,
+        "returned": 0,
+        "buffers": 6,
+        "fullScans": [
+          "hq_role_versions (0 rows)"
+        ],
+        "indexes": [
+          "IX_hq_grants_person_id_revoked_at_starts_at_expires_at",
+          "UQ_hq_scopes_scope"
+        ]
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Department requests, head",
+      "kind": "list",
+      "samples": 400,
+      "p50": 311,
+      "p95": 354,
+      "p99": 374,
+      "max": 381,
+      "perSecond": 79,
+      "kilobytes": 36,
+      "statements": 25,
+      "slowestStatement": {
+        "executionMs": 6.193,
+        "planningMs": 1.142,
+        "returned": 51,
+        "buffers": 2532,
+        "fullScans": [
+          "hq_request_steps (15000 rows)"
+        ],
+        "indexes": [
+          "IX_hq_requests_list"
+        ]
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Decisions waiting, head",
+      "kind": "list",
+      "samples": 400,
+      "p50": 363,
+      "p95": 400,
+      "p99": 414,
+      "max": 423,
+      "perSecond": 68,
+      "kilobytes": 44,
+      "statements": 27,
+      "slowestStatement": {
+        "executionMs": 13.259,
+        "planningMs": 1.518,
+        "returned": 51,
+        "buffers": 2545,
+        "fullScans": [
+          "hq_requests (20000 rows)",
+          "hq_request_steps (15000 rows)"
+        ],
+        "indexes": []
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Department staff",
+      "kind": "list",
+      "samples": 400,
+      "p50": 234,
+      "p95": 287,
+      "p99": 297,
+      "max": 298,
+      "perSecond": 103,
+      "kilobytes": 11,
+      "statements": 27,
+      "slowestStatement": {
+        "executionMs": 0.541,
+        "planningMs": 1.39,
+        "returned": 25,
+        "buffers": 133,
+        "fullScans": [
+          "hq_appointments (1002 rows)",
+          "hq_offices (122 rows)"
+        ],
+        "indexes": [
+          "UQ_hq_offices_scope"
+        ]
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Department workload",
+      "kind": "list",
+      "samples": 400,
+      "p50": 322,
+      "p95": 377,
+      "p99": 400,
+      "max": 408,
+      "perSecond": 77,
+      "kilobytes": 4,
+      "statements": 33,
+      "slowestStatement": {
+        "executionMs": 1.545,
+        "planningMs": 1.148,
+        "returned": 24,
+        "buffers": 1332,
+        "fullScans": [],
+        "indexes": [
+          "IX_hq_work_items_entity_id_department_id_state_due_at"
+        ]
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Search, head",
+      "kind": "list",
+      "samples": 400,
+      "p50": 355,
+      "p95": 410,
+      "p99": 447,
+      "max": 466,
+      "perSecond": 69,
+      "kilobytes": 5,
+      "statements": 32,
+      "slowestStatement": {
+        "executionMs": 7.194,
+        "planningMs": 2.101,
+        "returned": 21,
+        "buffers": 1085,
+        "fullScans": [
+          "hq_request_steps (15000 rows)"
+        ],
+        "indexes": [
+          "IX_hq_requests_list"
+        ]
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Search, employee",
+      "kind": "list",
+      "samples": 400,
+      "p50": 358,
+      "p95": 410,
+      "p99": 437,
+      "max": 489,
+      "perSecond": 68,
+      "kilobytes": 5,
+      "statements": 33,
+      "slowestStatement": {
+        "executionMs": 39.181,
+        "planningMs": 1.437,
+        "returned": 0,
+        "buffers": 2170,
+        "fullScans": [
+          "hq_requests (20000 rows)"
+        ],
+        "indexes": [
+          "IX_hq_request_steps_entity_id_request_id"
+        ]
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Search, rare words",
+      "kind": "list",
+      "samples": 400,
+      "p50": 359,
+      "p95": 426,
+      "p99": 448,
+      "max": 473,
+      "perSecond": 68,
+      "kilobytes": 3,
+      "statements": 33,
+      "slowestStatement": {
+        "executionMs": 32.182,
+        "planningMs": 1.6,
+        "returned": 0,
+        "buffers": 2170,
+        "fullScans": [
+          "hq_requests (20000 rows)"
+        ],
+        "indexes": [
+          "IX_hq_request_steps_entity_id_request_id"
+        ]
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Search, no match",
+      "kind": "list",
+      "samples": 400,
+      "p50": 326,
+      "p95": 372,
+      "p99": 388,
+      "max": 404,
+      "perSecond": 75,
+      "kilobytes": 0,
+      "statements": 32,
+      "slowestStatement": {
+        "executionMs": 39.503,
+        "planningMs": 1.535,
+        "returned": 0,
+        "buffers": 2170,
+        "fullScans": [
+          "hq_requests (20000 rows)"
+        ],
+        "indexes": [
+          "IX_hq_request_steps_entity_id_request_id"
+        ]
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Home",
+      "kind": "list",
+      "samples": 400,
+      "p50": 259,
+      "p95": 300,
+      "p99": 309,
+      "max": 316,
+      "perSecond": 94,
+      "kilobytes": 3,
+      "statements": 34,
+      "slowestStatement": {
+        "executionMs": 3.229,
+        "planningMs": 1.072,
+        "returned": 10,
+        "buffers": 378,
+        "fullScans": [
+          "hq_request_steps (15000 rows)"
+        ],
+        "indexes": []
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Company work, Founder",
+      "kind": "list",
+      "samples": 250,
+      "p50": 273,
+      "p95": 300,
+      "p99": 309,
+      "max": 322,
+      "perSecond": 87,
+      "kilobytes": 36,
+      "statements": 27,
+      "slowestStatement": {
+        "executionMs": 0.163,
+        "planningMs": 2.832,
+        "returned": 1,
+        "buffers": 7,
+        "fullScans": [
+          "hq_role_versions (1 rows)"
+        ],
+        "indexes": [
+          "IX_hq_grants_person_id_revoked_at_starts_at_expires_at",
+          "UQ_hq_scopes_scope"
+        ]
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Company requests, Founder",
+      "kind": "list",
+      "samples": 250,
+      "p50": 313,
+      "p95": 359,
+      "p99": 374,
+      "max": 377,
+      "perSecond": 78,
+      "kilobytes": 36,
+      "statements": 28,
+      "slowestStatement": {
+        "executionMs": 0.043,
+        "planningMs": 0.732,
+        "returned": 0,
+        "buffers": 0,
+        "fullScans": [
+          "hq_shares (0 rows)"
+        ],
+        "indexes": []
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Assign new work",
+      "kind": "write",
+      "samples": 400,
+      "p50": 650,
+      "p95": 846,
+      "p99": 942,
+      "max": 974,
+      "perSecond": 37,
+      "kilobytes": 1,
+      "statements": 77,
+      "slowestStatement": {
+        "executionMs": 0.047,
+        "planningMs": 0.644,
+        "returned": 1,
+        "buffers": 1,
+        "fullScans": [
+          "hq_entities (1 rows)"
+        ],
+        "indexes": []
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Comment on work",
+      "kind": "write",
+      "samples": 400,
+      "p50": 505,
+      "p95": 604,
+      "p99": 642,
+      "max": 672,
+      "perSecond": 49,
+      "kilobytes": 0,
+      "statements": 55,
+      "slowestStatement": {
+        "executionMs": 0.051,
+        "planningMs": 0.847,
+        "returned": 1,
+        "buffers": 1,
+        "fullScans": [
+          "hq_entities (1 rows)"
+        ],
+        "indexes": []
+      },
+      "errors": {},
+      "passed": true
+    },
+    {
+      "name": "Draft a request",
+      "kind": "write",
+      "samples": 400,
+      "p50": 563,
+      "p95": 691,
+      "p99": 742,
+      "max": 782,
+      "perSecond": 44,
+      "kilobytes": 1,
+      "statements": 62,
+      "slowestStatement": {
+        "executionMs": 0.067,
+        "planningMs": 0.645,
+        "returned": 1,
+        "buffers": 1,
+        "fullScans": [
+          "hq_entities (1 rows)"
+        ],
+        "indexes": []
+      },
+      "errors": {},
+      "passed": true
+    }
+  ]
+}

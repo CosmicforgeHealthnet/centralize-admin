@@ -54,13 +54,22 @@ function redact(payload, schema, mine) {
 }
 resources.define("REQUEST_VERSION", { model: "HqRequestVersion", status: null, readAction: "request.read", dims: { department: undefined }, fields: ["requestId", "number", "digest", "submittedAt", "policyVersion"] });
 resources.define("DRAFT", { model: "HqRequestDraft", status: null, readAction: "request.read", dims: { self: ["editorId"] }, fields: ["requestId", "revision", "expiresAt"] });
+// Requests, frozen versions and form rules behind a page of decisions.
+async function stepSources(hq, steps) {
+  const byId = (rows) => new Map(rows.map((r) => [r.id, r]));
+  const ids = (key) => ({ where: { id: { in: [...new Set(steps.map((s) => s[key]))] } } });
+  const [requests, versions] = await Promise.all([hq.db.hqRequest.findMany(ids("requestId")), hq.db.hqRequestVersion.findMany(ids("requestVersionId"))]);
+  const types = await hq.db.hqRequestType.findMany({ where: { id: { in: [...new Set(requests.map((r) => r.typeVersionId))] } }, select: { id: true, schema: true } });
+  return { requests: byId(requests), versions: byId(versions), types: byId(types) };
+}
 resources.define("STEP", {
   model: "HqRequestStep", status: "state", readAction: "decision.read", dims: { assigned: ["assigneeId", "alternateId", "claimedBy"] },
   fields: ["requestId", "requestVersionId", "stage", "slot", "mandatory", "quorum", "requiredAction", "assigneeId", "eligibleOfficeId", "dueAt", "claimedAt", "claimedBy", "escalatedAt", "escalationCount", "updatedAt"],
   actions: { "decision.claim": ["READY"], "decision.vote": ["READY", "CLAIMED"], "decision.escalate": ["READY", "CLAIMED"], "decision.route": ["READY", "CLAIMED"] },
-  extend: async (row, hq) => {
-    const [request, version] = await Promise.all([hq.db.hqRequest.findUnique({ where: { id: row.requestId } }), hq.db.hqRequestVersion.findUnique({ where: { id: row.requestVersionId } })]);
-    const type = await hq.db.hqRequestType.findUnique({ where: { id: request.typeVersionId }, select: { schema: true } });
+  extend: async (row, hq, known) => {
+    const { requests, versions, types } = known || await stepSources(hq, [row]);
+    const [request, version] = [requests.get(row.requestId), versions.get(row.requestVersionId)];
+    const type = types.get(request.typeVersionId);
     const ref = request.family === "ACCESS" && request.destinationScope?.resourceRef;
     const accessTarget = ref ? await require("../access/grants").accessTarget(hq, request).then((row) => ({ type: ref.type, id: ref.id, title: row[resources.get(ref.type).label] || null, valid: true }), () => ({ type: ref.type, id: ref.id, valid: false })) : undefined;
     return { request: { id: request.id, family: request.family, purpose: request.purpose, status: request.status, requesterId: request.requesterId, dueAt: request.dueAt }, accessTarget, digest: version.digest, payload: redact(version.normalizedPayload, type.schema, request.beneficiaryId === hq.me), evidenceIds: version.evidenceRefs };
@@ -372,11 +381,11 @@ async function linked(hq, row, { relation, reason, evidenceIds }) {
 op("GET", "/decisions/pending", "decision.read", { summary: "Decisions you may take now", list: true, query: { officeId: t.id.optional(), dueBefore: t.time.optional() },
   run: (hq, { query }) => hq.list("STEP", { query, sort: { field: "dueAt", dir: "asc" }, where: { state: { in: ["READY", "CLAIMED"] }, OR: [{ claimedBy: null }, { claimedBy: hq.me }], requestRef: { status: "IN_REVIEW", requesterId: { not: hq.me }, OR: [{ beneficiaryId: null }, { beneficiaryId: { not: hq.me } }] }, ...(query.officeId ? { eligibleOfficeId: query.officeId } : {}), ...(query.dueBefore ? { dueAt: { lt: query.dueBefore } } : {}) },
     // What the reviewer must see and echo back, and whether their vote counts.
-    map: async (step) => {
-      const view = await resources.get("STEP").extend(step, hq);
-      const request = await hq.db.hqRequest.findUnique({ where: { id: step.requestId } });
-      const { normalizedPayload } = await hq.db.hqRequestVersion.findUnique({ where: { id: step.requestVersionId }, select: { normalizedPayload: true } });
-      return { ...view, eligible: (await approvals.eligibility(hq, hq.me, { step, request, payload: normalizedPayload })).ok };
+    prepare: async (steps) => ({ ...(await stepSources(hq, steps)), reviewer: await approvals.reviewerOf(hq) }),
+    map: async (step, known) => {
+      const view = await resources.get("STEP").extend(step, hq, known);
+      const check = await approvals.eligibility(hq, hq.me, { step, request: known.requests.get(step.requestId), payload: known.versions.get(step.requestVersionId).normalizedPayload, reviewer: known.reviewer });
+      return { ...view, eligible: check.ok };
     } }) });
 
 async function stepContext(hq, step) {

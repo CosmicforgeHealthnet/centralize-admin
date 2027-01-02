@@ -9,11 +9,11 @@
 //   npm run hq:contract -- --learn=DIR      merge response shapes recorded by
 //                                           the suites (HQ_SHAPES_DIR=DIR)
 
+const { Prisma } = require("../../src/generated/admin-client");
 const fs = require("node:fs");
 const path = require("node:path");
 const { operations } = require("../../src/modules/hq");
 const catalogue = require("../../src/modules/hq/actions");
-const resources = require("../../src/shared/hq/resources");
 const { createHqRouter } = require("../../src/modules/hq/router");
 const { document, yaml, loadShapes, RESPONSES } = require("../../src/modules/hq/openapi/document");
 const { merge, sorted } = require("../../src/modules/hq/openapi/shapes");
@@ -24,16 +24,27 @@ const DOCS = path.resolve(__dirname, "../../../../docs/hq");
 const all = () => [...operations];
 const id = (o) => `${o.method} ${o.path}`;
 
-// Columns that may be empty are documented as such even if no run saw it.
-function nullable(shape, op) {
-  if (!shape?.data || !op.resource || !resources.has(op.resource)) return shape;
-  const { columns } = resources.get(op.resource);
-  const rows = [shape.data, shape.data.props?.items?.items].filter((s) => s?.props);
-  for (const row of rows) for (const [name, prop] of Object.entries(row.props)) {
+// Recorded runs cannot show every empty or filled field, so the columns of the
+// HQ models complete them: a name that is optional in any model may be empty,
+// and a field only ever seen empty takes the type its column has.
+const columns = new Map();
+for (const model of Prisma.dmmf.datamodel.models.filter((m) => m.name.startsWith("Hq"))) for (const f of model.fields.filter((c) => c.kind === "scalar" && !c.isList && c.type !== "Json")) {
+  const was = columns.get(f.name) || { optional: false, types: new Set() };
+  was.optional ||= !f.isRequired;
+  was.types.add({ String: /Id$|^id$/.test(f.name) ? "uuid" : "text", DateTime: "date-time", Int: "integer", Boolean: "boolean", Decimal: "text", BigInt: "text" }[f.type]);
+  columns.set(f.name, was);
+}
+function complete(shape) {
+  if (!shape) return shape;
+  for (const child of [shape.items, shape.values]) complete(child);
+  for (const [name, prop] of Object.entries(shape.props || {})) {
     const column = columns.get(name);
-    if (!column || prop.types.includes("json")) continue;
-    if (column.type === "Json") row.props[name] = { types: ["json"] };
-    else if (!column.isRequired && !prop.types.includes("null")) prop.types = [...prop.types, "null"].sort();
+    if (column && !prop.types.includes("json")) {
+      const [type] = column.types;
+      if (prop.types.every((x) => x === "null") && column.types.size === 1 && type) Object.assign(prop, ["integer", "boolean"].includes(type) ? { types: ["null", type].sort() } : { types: ["null", "string"], format: type });
+      else if (column.optional && !prop.types.includes("null")) prop.types = [...prop.types, "null"].sort();
+    }
+    complete(prop);
   }
   return shape;
 }
@@ -45,7 +56,7 @@ function learn(directory) {
     shapes[key] = seen.binary ? { status: [200], binary: true } : { status: [...new Set([...(was?.status || []), ...seen.status])].sort(), data: merge(was?.data, seen.data) };
   }
   const known = new Map(all().map((o) => [id(o), o]));
-  for (const key of Object.keys(shapes)) if (known.has(key)) nullable(shapes[key], known.get(key)); else delete shapes[key];
+  for (const key of Object.keys(shapes)) if (known.has(key)) complete(shapes[key].data); else delete shapes[key];
   fs.writeFileSync(RESPONSES, `${JSON.stringify(sorted(shapes), null, 1)}\n`);
 }
 

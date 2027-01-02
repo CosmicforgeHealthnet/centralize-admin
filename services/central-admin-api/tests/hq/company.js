@@ -13,6 +13,8 @@ async function populate(w, { staff = 2, workPerDepartment = 6, requestsPerDepart
   const { prisma, entityId } = w;
   const now = Date.now();
   const at = (days) => new Date(now + days * DAY);
+  // Departments change their records at mixed times, as real ones do.
+  const changed = () => at(-crypto.randomInt(1, 50 * 1440) / 1440);
   const rows = { adminUser: [], adminMfaEnrollment: [], hqPerson: [], hqAccountLink: [], hqEntityMember: [], hqUnit: [], hqOffice: [], hqAppointment: [], hqScope: [], hqGrant: [], task: [], hqWorkItem: [], hqRequest: [], hqRequestVersion: [], hqRequestStep: [] };
   const departments = await prisma.hqDepartment.findMany({ where: { entityId }, orderBy: { code: "asc" } });
   const roles = Object.fromEntries((await prisma.hqRoleVersion.findMany({ where: { entityId, state: "PUBLISHED" } })).map((r) => [r.roleKey, r.id]));
@@ -43,7 +45,7 @@ async function populate(w, { staff = 2, workPerDepartment = 6, requestsPerDepart
       const [id, taskId, done, dueAt] = [uuid(), uuid(), i % 5 === 4, at((i % 30) - 5)];
       const title = `Secret ${department.code} item ${i + 1}`;
       rows.task.push({ id: taskId, title, dueDate: dueAt, assignerId: head.accountId, assigneeId: owner.accountId, status: done ? "COMPLETED" : "IN_PROGRESS", createdAt: at(-(i % 50)) });
-      rows.hqWorkItem.push({ id, entityId, taskId, title, departmentId: department.id, unitId: owner.unitId, ownerId: owner.personId, assignerId: head.personId, state: done ? "COMPLETED" : ["ASSIGNED", "ACCEPTED", "IN_PROGRESS"][i % 3], priority: ["LOW", "MEDIUM", "HIGH"][i % 3], dueAt, overdueNotifiedAt: new Date(now), completedAt: done ? at(-1) : null, createdAt: at(-(i % 50)) });
+      rows.hqWorkItem.push({ id, entityId, taskId, title, departmentId: department.id, unitId: owner.unitId, ownerId: owner.personId, assignerId: head.personId, state: done ? "COMPLETED" : ["ASSIGNED", "ACCEPTED", "IN_PROGRESS"][i % 3], priority: ["LOW", "MEDIUM", "HIGH"][i % 3], dueAt, overdueNotifiedAt: new Date(now), completedAt: done ? at(-1) : null, createdAt: at(-(i % 50)), updatedAt: changed() });
     }
     for (let i = 0; i < requestsPerDepartment; i += 1) {
       const requester = people[i % people.length];
@@ -51,7 +53,7 @@ async function populate(w, { staff = 2, workPerDepartment = 6, requestsPerDepart
       const open = i % 4 !== 3;
       const payload = { fields: { destination: `Secret ${department.code} trip`, purpose: "Synthetic visit" } };
       const digest = crypto.createHash("sha256").update(id).digest("hex");
-      rows.hqRequest.push({ id, entityId, typeVersionId: type.id, family: "TRAVEL", requesterId: requester.personId, assignmentId: requester.appointmentId, departmentId: department.id, destinationDepartmentId: department.id, destinationScope: { entityId, environment: "STAGING", purpose: "Synthetic visit", departmentId: department.id, classification: "INTERNAL" }, purpose: `Secret ${department.code} trip ${i + 1}`, status: open ? "IN_REVIEW" : "WITHDRAWN", dueAt: at(10), createdAt: at(-(i % 50)), currentRevision: 1 });
+      rows.hqRequest.push({ id, entityId, typeVersionId: type.id, family: "TRAVEL", requesterId: requester.personId, assignmentId: requester.appointmentId, departmentId: department.id, destinationDepartmentId: department.id, destinationScope: { entityId, environment: "STAGING", purpose: "Synthetic visit", departmentId: department.id, classification: "INTERNAL" }, purpose: `Secret ${department.code} trip ${i + 1}`, status: open ? "IN_REVIEW" : "WITHDRAWN", dueAt: at(10), createdAt: at(-(i % 50)), updatedAt: changed(), currentRevision: 1 });
       rows.hqRequestVersion.push({ id: versionId, entityId, requestId: id, number: 1, normalizedPayload: payload, evidenceRefs: [], digest, submittedAt: at(-1), policyId: type.policyId, policyVersion: type.policyRef.revision, entityEpoch: 1n, actorId: requester.personId });
       if (open) rows.hqRequestStep.push({ entityId, requestVersionId: versionId, requestId: id, departmentId: department.id, stage: 1, slot: 1, mandatory: true, quorum: 1, requiredAction: "work.assign", assigneeId: head.personId, state: "READY", dueAt: at(5) });
     }

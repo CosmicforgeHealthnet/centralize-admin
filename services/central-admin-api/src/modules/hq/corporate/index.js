@@ -13,8 +13,10 @@ const approvals = require("../requests/approvals");
 const liveAt = (at) => ({ validFrom: { lte: at }, OR: [{ validTo: null }, { validTo: { gt: at } }] });
 const groupOf = async (hq) => (await hq.db.hqEntity.findUnique({ where: { id: hq.entityId }, select: { groupId: true } })).groupId;
 
+// Group-wide authority reaches the companies of one's own group and no other.
 resources.define("ENTITY", {
   model: "HqEntity", status: "state", readAction: "entity.read", label: "legalName", history: true, tenant: false, dims: { entityScope: "id" },
+  scopeWhere: (hq) => ({ groupRef: { entityGroupIdList: { some: { id: hq.entityId } } } }),
   fields: ["groupId", "parentId", "code", "legalName", "kind", "registrationRef", "country", "baseCurrency", "zone", "validFrom", "validTo", "updatedAt"], actions: { "entity.edit": ["ACTIVE", "DRAFT"] },
   extend: async (row, hq) => ({ lineage: await lineage(hq, row), siteCount: row.id === hq.entityId ? await hq.db.hqSite.count({ where: { entityId: row.id, state: "ACTIVE" } }) : null, departmentCount: row.id === hq.entityId ? await hq.db.hqDepartment.count({ where: { entityId: row.id, status: "ACTIVE" } }) : null }),
 });
@@ -168,7 +170,7 @@ async function localImpact(hq, change) {
   const scope = target.type === "DEPARTMENT" ? { departmentId: target.id } : {};
   const db = hq.db;
   const e = { entityId: target.type === "ENTITY" ? target.id : hq.entityId };
-  const [appointments, work, requests, records, grants, reservations, products, units, offers, schedules] = await Promise.all([
+  const [appointments, work, requests, records, grants, reservations, products, units, offers, schedules, obligations] = await Promise.all([
     db.hqAppointment.count({ where: { ...e, state: { in: ["ACTIVE", "SCHEDULED"] }, ...(scope.departmentId ? { officeRef: scope } : {}) } }),
     db.hqWorkItem.count({ where: { ...e, ...scope, state: { notIn: ["COMPLETED", "CANCELLED"] } } }),
     db.hqRequest.count({ where: { ...e, family: { not: "CONTROLLED_CHANGE" }, ...(scope.departmentId ? { destinationDepartmentId: scope.departmentId } : {}), status: { notIn: ["DRAFT", "CLOSED", "WITHDRAWN", "CANCELLED", "REJECTED", "SUCCEEDED"] } } }),
@@ -179,8 +181,9 @@ async function localImpact(hq, change) {
     scope.departmentId ? db.hqUnit.count({ where: { ...e, ...scope, status: "ACTIVE" } }) : 0,
     scope.departmentId ? db.hqServiceOffer.count({ where: { ...e, ...scope, status: "PUBLISHED" } }) : 0,
     db.hqSchedule.count({ where: { ...e, ...scope, state: "ACTIVE" } }),
+    db.hqObligation.count({ where: { status: { notIn: ["ACCEPTED", "CLOSED"] }, OR: [{ subjectType: target.type || "", subjectId: target.id || undefined }, ...(target.type === "ENTITY" ? [{ entityId: target.id }] : [])] } }),
   ]);
-  return { PEOPLE: { activeAppointments: appointments, activeUnits: units }, WORK: { openWork: work, openRequests: requests, activeSchedules: schedules, publishedServices: offers }, RECORDS: { liveRecords: records }, ACCESS: { activeGrants: grants }, FINANCE: { openReservations: reservations }, PRODUCTS: { registered: products } };
+  return { PEOPLE: { activeAppointments: appointments, activeUnits: units }, WORK: { openWork: work, openRequests: requests, activeSchedules: schedules, publishedServices: offers }, RECORDS: { liveRecords: records, openObligations: obligations }, ACCESS: { activeGrants: grants }, FINANCE: { openReservations: reservations }, PRODUCTS: { registered: products } };
 }
 const impactDigest = (change, impact) => digest({ kind: change.kind, source: [change.sourceType, change.sourceId, change.sourceVersion], target: [change.targetType, change.targetId, change.targetVersion], effectiveAt: change.effectiveAt, successorMap: change.successorMap, areas: impact.areas.map((a) => [a.area, a.status, a.counts]) });
 
@@ -252,15 +255,26 @@ op("POST", "/changes/{id}/submit", "change.submit", { mfa: true, summary: "Submi
       await hq.save("CHANGE", row, { state: "REVIEW_REQUIRED" });
       return { type: "CHANGE", id: row.id, extra: { submitted: false, reason: "IMPACT_CHANGED" } };
     }
+    await requireNothingOwed(hq, row);
     const departmentId = row.targetType === "DEPARTMENT" ? row.targetId : row.sourceType === "DEPARTMENT" ? row.sourceId : null;
     const { request, version } = await reviewDraft(hq, { type: "CHANGE", row, action: "change.apply", settles: "POST /changes/{id}/submit", departmentId, purpose: row.reason, evidenceRefs: row.impact.evidenceIds, fields: { kind: row.kind, impactVersion: row.impactVersion, impactDigest: row.impactDigest, effectiveAt: row.effectiveAt.toISOString(), requestedDate: body.requestedDate.toISOString() } });
     await hq.save("CHANGE", row, { state: "IN_REVIEW", requestId: request.id, requestVersionId: version.id });
     return { type: "CHANGE", id: row.id, extra: { requestId: request.id, requestVersionId: version.id } };
   } });
 
+// A closure may not leave anything owed behind. Counted again when applied.
+async function requireNothingOwed(hq, row) {
+  if (row.kind !== "CLOSURE") return;
+  const local = await localImpact(hq, row);
+  const owed = { openObligations: local.RECORDS.openObligations, ...(row.targetType === "ENTITY" ? { openWork: local.WORK.openWork, openRequests: local.WORK.openRequests, openReservations: local.FINANCE.openReservations } : {}) };
+  const open = Object.entries(owed).filter(([, n]) => n > 0);
+  if (open.length) throw hqError("INVALID_TRANSITION", `Settle what is still open before closing: ${open.map(([k, n]) => `${k} ${n}`).join(", ")}`);
+}
+
 const APPLY = {
   async DEPARTMENT_STATE() {}, // consumed by POST /departments/{id}/state
   async CLOSURE(hq, row) {
+    await requireNothingOwed(hq, row);
     if (row.targetType === "ENTITY") {
       const entity = await hq.raw("ENTITY", row.targetId);
       if (entity.kind === "GROUP") throw hqError("SCOPE_DENIED", "The group company cannot be closed here");

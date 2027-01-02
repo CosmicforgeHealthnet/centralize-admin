@@ -15,7 +15,7 @@ const grant = (id, actions, extra = {}, scoped = {}) => ({
   roleVersionRef: { id: `r${id}`, roleKey: `R${id}`, revision: 1, state: "PUBLISHED", assignable: "CONTROLLED", roleActionRoleVersionIdList: actions.map((a) => ({ actionKey: a.replace("!", ""), effect: a.endsWith("!") ? "DENY" : "ALLOW", allowedFields: [], conditions: null })) }, ...extra,
 });
 async function policy(grants, { at = now, delegations = [], member = null, home = null, environment = "STAGING" } = {}) {
-  const list = (rows) => ({ findMany: async () => rows });
+  const list = (rows) => ({ findMany: async () => rows, findFirst: async () => rows[0] || null });
   const db = { hqGrant: list(grants), hqDelegation: list(delegations), hqEmergencyTerm: list([]), hqShare: list([]), hqSecurityCase: { findFirst: async () => null }, hqUnit: list([]) };
   return createPolicy(await loadAuthority(db, { personId: "p", entityId: "e", groupId: "g", assignmentId: null, member, home, now: at, environment }), { personId: "p", now: at });
 }
