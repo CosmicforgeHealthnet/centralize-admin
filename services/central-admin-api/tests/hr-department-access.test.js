@@ -83,13 +83,14 @@ const prisma = {
   adminSession: model("adminSession", () => ({ revokedAt: null })),
   adminAuthEvent: model("adminAuthEvent"),
   accountSetupToken: model("accountSetupToken"),
+  adminSessionRefreshToken: model("adminSessionRefreshToken"),
   team: model("team"),
   project: model("project"),
   leaveRequest: model("leaveRequest"),
   leaveBalance: model("leaveBalance"),
   $transaction: async (fn) => fn(prisma),
 };
-for (const name of ["refreshToken", "adminSession", "adminAuthEvent", "accountSetupToken", "team", "project", "leaveRequest", "leaveBalance"]) tables[name] = [];
+for (const name of ["refreshToken", "adminSession", "adminAuthEvent", "accountSetupToken", "adminSessionRefreshToken", "team", "project", "leaveRequest", "leaveBalance"]) tables[name] = [];
 
 function stub(relative, exports) {
   const resolved = require.resolve(relative);
