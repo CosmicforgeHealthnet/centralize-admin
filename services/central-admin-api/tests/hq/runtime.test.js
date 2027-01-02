@@ -97,6 +97,13 @@ test("a deployed release proves itself", async (t) => {
     const r = await check();
     assert.deepEqual([r.ok, r.missing], [true, []], JSON.stringify(r));
     assert.equal((await check({ checkStore: async () => "MISMATCH" })).ok, false);
+    // The same release deployed again: only the worker started since then counts.
+    const restarted = new Date(Date.now() + 1);
+    assert.deepEqual(await check({ startedAfter: restarted }).then((x) => [x.ok, x.worker]), [false, null]);
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    const again = createHqWorker({ deps: on, workerId: "again" });
+    await again.beat("RUNNING"); await again.observe();
+    assert.equal((await check({ startedAfter: restarted })).ok, true);
   });
   await step("the store check writes, reads and removes a real object", async () => {
     assert.equal(await storeWorks(deps.storage), "READY");

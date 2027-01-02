@@ -12,7 +12,7 @@
 #                          synthetic company only; its accounts are closed after
 #   withdraw IMAGE         a release that failed its HQ checks: API, Mail worker and
 #                          HQ worker go back to IMAGE, the release before it
-#   status                 read-only
+#   status [SECONDS]       read-only; waits that long for a fresh worker
 #
 # Keys are created inside a Docker volume by the release image and never leave
 # it: only fingerprints are printed. An existing key is never replaced.
@@ -73,6 +73,8 @@ prepare() {
 
 network() { docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{"\n"}}{{end}}' "$APP" | head -n 1; }
 
+started() { docker inspect -f '{{.State.StartedAt}}' "$WORKER"; }
+
 worker() {
   local image="$1" revision="$2" old=''
   [[ -f "$DIR/app-service.yml" ]] || { echo 'HQ runtime: not prepared; no worker'; return 0; }
@@ -89,7 +91,7 @@ worker() {
   } | sed "s|^    environment:\$|    environment:\n      HQ_BUILD_SHA: \"$revision\"|" > "$DIR/docker-compose.yml"
   docker compose -f "$DIR/docker-compose.yml" up -d --no-build --pull never --force-recreate hq-worker
   local out
-  out="$(docker exec -w /app "$APP" node scripts/hq/verify-runtime.js "--revision=$revision" --wait=120 | grep '^HQ_RUNTIME ' || true)"
+  out="$(docker exec -w /app "$APP" node scripts/hq/verify-runtime.js "--revision=$revision" "--started=$(started)" --wait=120 | grep '^HQ_RUNTIME ' || true)"
   echo "$out"
   if [[ "$out" == *'"applicable":false'* ]]; then echo 'HQ runtime: the worker is switched off; it idles'; return 0; fi
   if [[ "$out" != *'"ok":true'* ]]; then
@@ -173,7 +175,7 @@ withdraw() {
 status() {
   docker ps -a --filter "name=$WORKER" --format 'HQ worker: {{.Image}} {{.Status}}'
   docker volume ls --filter label=ca.environment=staging --format '{{.Name}}' | grep -- -hq- || true
-  docker exec -w /app "$APP" node scripts/hq/verify-runtime.js "--revision=$(docker exec "$WORKER" printenv HQ_BUILD_SHA)" --wait=5 | grep '^HQ_RUNTIME ' || true
+  docker exec -w /app "$APP" node scripts/hq/verify-runtime.js "--revision=$(docker exec "$WORKER" printenv HQ_BUILD_SHA)" "--started=$(started)" --wait="${1:-5}" | grep '^HQ_RUNTIME ' || true
 }
 
 case "${1:-}" in
@@ -182,6 +184,6 @@ case "${1:-}" in
   journeys) journeys "${2:?image}" ;;
   live) live ;;
   withdraw) withdraw "${2:?image}" ;;
-  status) status ;;
+  status) status "${2:-5}" ;;
   *) echo 'usage: staging-hq-runtime.sh prepare|worker|journeys|live|withdraw|status' >&2; exit 2 ;;
 esac
