@@ -1131,10 +1131,11 @@ staging_evidence() {
     info "$c: $(docker inspect -f '{{.State.Status}} restarts={{.RestartCount}} started={{.State.StartedAt}} {{.Config.Image}}' "$c")"
     info "$c: runs $(docker image inspect -f '{{join .RepoDigests " "}} revision={{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")"
   done
-  if systemctl is-active --quiet ca-staging-release-gate.socket && [[ ! -e /etc/systemd/system/ca-staging-migrations.socket ]]; then pass 'the release gate listens; the earlier gate is gone'; else fail 'release gate sockets'; bad=1; fi
+  info "sockets: release gate $(systemctl is-active ca-staging-release-gate.socket || true)/$(systemctl is-enabled ca-staging-release-gate.socket 2>/dev/null || true); earlier gate $(systemctl is-active ca-staging-migrations.socket || true)/$(systemctl is-enabled ca-staging-migrations.socket 2>/dev/null || true)"
+  if systemctl is-active --quiet ca-staging-release-gate.socket && ! systemctl is-active --quiet ca-staging-migrations.socket && ! systemctl is-enabled --quiet ca-staging-migrations.socket 2>/dev/null; then pass 'the release gate listens; the earlier gate is gone'; else fail 'release gate sockets'; bad=1; fi
   for out in $(ls -1t "$state/receipts" 2>/dev/null | head -3); do info "gate receipt: $(tr -d '\n' < "$state/receipts/$out" | tr -s ' ')"; done
-  # The newest run that applied something, and the newest gate run of all.
-  log="$(grep -lsE '^PASS: orders [0-9]+-[0-9]+ applied to ' $(ls -1dt "$BACKUP_BASE"/mail-staging-*/run.log) | head -1 || true)"
+  # The newest run that applied something.
+  log="$(grep -lsE '^PASS: orders [0-9]+-[0-9]+ applied to ' "$BACKUP_BASE"/mail-staging-*/run.log | sort | tail -1 || true)" # names sort by time
   if [[ -n "$log" ]]; then
     dir="$(dirname "$log")"; info "apply run: $dir"
     grep -E '^(PASS|FAIL|INFO): ' "$log" | sort -u | cut -c1-300 | sed 's/^/  | /'
@@ -1146,7 +1147,9 @@ staging_evidence() {
   info "HQ schema: $(psql_db "$DEST" <<'SQL'
 SELECT json_build_object('tables', (SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename ~ '^hq_'),
   'constraints', (SELECT json_object_agg(t, n) FROM (SELECT CASE contype WHEN 'p' THEN 'primary' WHEN 'f' THEN 'foreign' WHEN 'u' THEN 'unique' WHEN 'c' THEN 'check' ELSE contype::text END t, count(*) n FROM pg_constraint WHERE conrelid::regclass::text ~ '^"?hq_' AND contype <> 'n' GROUP BY 1) x),
-  'notValidated', (SELECT count(*) FROM pg_constraint WHERE conrelid::regclass::text ~ '^"?hq_' AND NOT convalidated),
+  'relations', (SELECT json_object_agg(k, n) FROM (SELECT n.nspname || '/' || c.relkind::text k, count(*) n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relname ~ '^hq_' AND c.relkind IN ('r', 'p', 'v', 'm', 'f') GROUP BY 1) x),
+  'notInPublic', (SELECT json_agg(n.nspname || '.' || c.relname ORDER BY 1) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relname ~ '^hq_' AND c.relkind IN ('r', 'p') AND n.nspname <> 'public'),
+  'notValidated', (SELECT json_agg(conrelid::regclass::text || '.' || conname || ' ' || contype::text) FROM pg_constraint WHERE conrelid::regclass::text ~ '^"?hq_' AND NOT convalidated),
   'invalidIndexes', (SELECT count(*) FROM pg_index WHERE NOT indisvalid),
   'triggers', (SELECT count(*) FROM pg_trigger WHERE tgrelid::regclass::text ~ '^"?hq_' AND NOT tgisinternal),
   'openSyntheticSessions', (SELECT count(*) FROM admin_sessions s JOIN admin_users u ON u.id = s.admin_user_id WHERE u.email LIKE '%.example.invalid' AND s.revoked_at IS NULL AND s.absolute_expires_at > now()),
