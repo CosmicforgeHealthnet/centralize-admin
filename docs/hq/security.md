@@ -44,6 +44,7 @@ A hidden record answers 404, like one that does not exist. A visible record with
 | An administrator could change accounts of other departments | Access across departments | Limited to their own department |
 | Exported names could hold spreadsheet formulas | Code could run on opening | Neutralized |
 | A company could close while obligations were open | Lost obligations | Closure refused until settled |
+| A refusal was answered before its audit entry was saved | A crash in between could lose the entry | The entry is saved first |
 
 ## Limits of this report
 

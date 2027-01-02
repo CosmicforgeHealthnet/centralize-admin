@@ -142,7 +142,8 @@ function createHqRouter({ deps, authenticate, requireAuthSchema, limiter }) {
       } catch (error) {
         const failure = translate(error);
         if (hq?.actor && DENIALS.has(failure.code)) {
-          prisma.hqAuditEntry.create({ data: auditRow({ ...hq, diff: {}, actor: hq.actor, op: operation }, { decision: "DENY", reasonCode: failure.code, resourceType: operation.resource, resourceId: req.params.id }) })
+          // Written before the answer, so a refusal is never seen without its record.
+          await prisma.hqAuditEntry.create({ data: auditRow({ ...hq, diff: {}, actor: hq.actor, op: operation }, { decision: "DENY", reasonCode: failure.code, resourceType: operation.resource, resourceId: req.params.id }) })
             .catch((cause) => deps.logger?.error?.("HQ denial audit failed", { code: cause?.code }));
         }
         return next(failure);
