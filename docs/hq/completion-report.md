@@ -33,10 +33,19 @@ The backend is built and passes its tests on disposable databases. It is not yet
 
 ## Staging
 
-| Check | Status |
+Commit `820fa9be19b7f71651cfa9f5b0aab9d54faf8dd0`, pushed on 2 January 2027.
+
+| Check | Result |
 | --- | --- |
-| Push, CI and deployment of this commit | Recorded after the push; until then, pending |
+| Backend tests in GitHub Actions | 1,878 tests, 1,873 passed, 0 failed, 5 skipped |
+| Other push workflows (frontend, layout, product admin, infrastructure, Mail operations checks) | Passed |
+| Image | `admin-backend:staging-820fa9be19b7f71651cfa9f5b0aab9d54faf8dd0`, digest `sha256:7897464934a1c34787dca6f831965b5a2ac8587e6233123b867a1c8e983d4cc1` |
+| Deployment | **Refused.** "No verified staging migration receipt for this release". The workflow restored the previous image. |
+| Staging now | `/health` answers 200; `/api/v1/hq` answers 404, so the earlier release is running |
+| Migrations 45 to 51 on the staging database | Not applied |
 | Production and `main` | Not touched |
+
+Run: <https://github.com/CosmicforgeHealthnet/centralize-admin/actions/runs/53297537470>. The fix is step 2 of the [runbook](deployment-runbook.md) and needs root on the host.
 
 ## Not done, and why
 

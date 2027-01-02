@@ -18,7 +18,7 @@ None of these could be settled in code. Until each is done, the related part sta
 
 | ID | Dependency | Who can do it | Until then |
 | --- | --- | --- | --- |
-| E1 | The host's migration policy must list the 51-file manifest | Operator, through the privileged `ca-mail-staging-ops` workflow | The deployment gate refuses the new image and restores the previous one |
+| E1 | The host's migration policy must list the 51-file manifest | Operator with root on the staging host ([runbook, step 2](deployment-runbook.md)) | The gate refuses every new API image and restores the previous one. This happened on 2 January 2027. |
 | E2 | HQ switches in the staging env file | Operator | HQ answers 503 |
 | E3 | HQ worker container | Operator, once | No background work |
 | E4 | Evidence volume, encryption key and ClamAV | Operator | Uploads answer 503, or files stay quarantined |

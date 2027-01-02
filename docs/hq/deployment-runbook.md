@@ -17,7 +17,18 @@ npm test
 
 The host keeps its own root-owned list of allowed migrations. It must equal the manifest in the new image. When they differ, the workflow restores the previous image and keeps the evidence. **Do not weaken this gate.**
 
-An authorized operator runs the workflow `ca-mail-staging-ops.yml` with the action `install-staging-migration-gate` for the exact staging commit, then re-runs the staging deployment. This changes a root-owned file on the server, so it needs its own approval.
+The workflow action `install-staging-migration-gate` **cannot** do this for a commit that adds migrations. It first requires a successful `staging.yml` run on the same commit, and that run fails until the gate is updated. `migrate-apply` cannot help either, because it reads the files from the running image, which is still the old one. Migration 44 reached staging without any workflow run of the gate action, so its gate was updated on the host.
+
+An operator with root on the staging host does this:
+
+1. Take the exact `staging` commit and check that its `manifest.json` has the SHA-256 `77ba8d25f326d65554f4ab940afe969fa47c3402f0b9016b3595077a34105ee3`.
+2. Put these four files from that commit in one new private directory: `ca-manual-migration-window.py`, `ca-verification-reconcile.py` and `ca-mail-staging-ops.sh` from `.github/scripts`, and `manifest.json` from `services/central-admin-api/prisma/manual-migrations`.
+3. In that directory run `bash install-staging-migration-gate.sh staging`, using the script from the same commit. It changes the host's list only, not the database.
+4. In GitHub, re-run the failed job of the latest `staging.yml` run.
+
+The deployment then makes a backup, rehearses files 45 to 51 on a restored copy, applies them, checks them and issues the receipt. If any step fails, it restores the previous image.
+
+Until this is done, every API push to `staging` is refused and rolled back, with a short restart of the staging API. That includes changes that have nothing to do with HQ.
 
 ## 3. Confirm the release
 

@@ -8,5 +8,6 @@
 | 1C | Work, requests, decisions, evidence, schedules, notifications, home | Done |
 | 1D | IT, legal, security, secretariat, worker, transition scripts, contract | Done |
 | Verification | Q01 to Q22, load, upgrade, rollback rehearsal | Done on a disposable database |
-| Release to staging | Push, CI, migration gate, deployment | See [completion-report.md](completion-report.md) |
+| Release to staging | Push and CI | Done |
+| Release to staging | Migration gate and deployment | Blocked: the host's migration list needs an operator with root |
 | Activation | Bootstrap, reconciliation, worker, switches | Waiting for [open-decisions.md](open-decisions.md) |
