@@ -31,7 +31,7 @@ class Signer:
 
     def token(self, header=None, **changes):
         now = int(time.time())
-        claims = {**gate.CLAIMS, "aud": "ca-staging-release:" + DIGEST, "sha": SHA, "workflow_sha": SHA, "event_name": "push", "iat": now, "nbf": now, "exp": now + 300, "run_id": "1", "run_attempt": "1", **changes}
+        claims = {**gate.CLAIMS, "sub": gate.SUBJECTS[0], "aud": "ca-staging-release:" + DIGEST, "sha": SHA, "workflow_sha": SHA, "event_name": "push", "iat": now, "nbf": now, "exp": now + 300, "run_id": "1", "run_attempt": "1", **changes}
         text = b64(json.dumps(header or {"alg": "RS256", "kid": self.kid}).encode()) + "." + b64(json.dumps(claims).encode())
         signature = subprocess.run(["openssl", "dgst", "-sha256", "-sign", self.key], input=text.encode(), check=True, capture_output=True).stdout
         return text + "." + b64(signature)
@@ -49,6 +49,16 @@ class Identity(unittest.TestCase):
 
     def test_the_release_job_is_accepted(self):
         self.assertEqual(gate.identity(self.signer.token(), DIGEST, keys=[self.signer.jwk])["sha"], SHA)
+
+    def test_both_subject_formats_name_only_this_environment(self):
+        old = "repo:CosmicforgeHealthnet/centralize-admin:environment:staging"
+        new = "repo:CosmicforgeHealthnet@210897347/centralize-admin@1193466195:environment:staging"
+        self.assertEqual(set(gate.SUBJECTS), {old, new})
+        for subject in (old, new):
+            self.assertEqual(gate.identity(self.signer.token(sub=subject), DIGEST, keys=[self.signer.jwk])["sha"], SHA)
+            for wrong in (subject.replace("staging", "production"), subject.replace("210897347", "1").replace("CosmicforgeHealthnet/", "Other/"), subject + "x", subject.replace("environment:staging", "ref:refs/heads/staging")):
+                self.refused("IDENTITY_NOT_ALLOWED", self.signer.token(sub=wrong))
+        self.refused("IDENTITY_NOT_ALLOWED", self.signer.token(sub=None))
 
     def test_every_pinned_claim_matters(self):
         for name in gate.CLAIMS:

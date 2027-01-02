@@ -1,0 +1,26 @@
+name: Staging gate identity rules
+
+# Proves that the release gate understands the identity tokens GitHub issues
+# today. It has no secret, contacts no server of ours and cannot deploy.
+on:
+  push:
+    branches: [staging, 'claude/**']
+    paths:
+      - .github/scripts/ca-staging-release-gate.py
+      - .github/scripts/tests/staging-gate-real-token.py
+      - .github/workflows/staging-gate-identity.yml
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  identity:
+    name: Gate rules against a real GitHub token
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -I .github/scripts/tests/staging-gate-real-token.py

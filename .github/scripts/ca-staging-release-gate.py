@@ -50,9 +50,14 @@ CLAIMS = {
     "ref_type": "branch",
     "environment": "staging",
     "runner_environment": "github-hosted",
-    "sub": "repo:%s:environment:staging" % REPOSITORY,
     "workflow_ref": "%s/.github/workflows/staging.yml@refs/heads/staging" % REPOSITORY,
 }
+# GitHub writes the subject with names or, since 2026, with the permanent IDs of
+# owner and repository as well. Both name this repository and environment only.
+SUBJECTS = (
+    "repo:%s:environment:staging" % REPOSITORY,
+    "repo:%s@%s/%s@%s:environment:staging" % (REPOSITORY.split("/")[0], CLAIMS["repository_owner_id"], REPOSITORY.split("/")[1], CLAIMS["repository_id"]),
+)
 IMAGE = re.compile(r"ghcr\.io/cosmicforgehealthnet/admin-backend@sha256:([0-9a-f]{64})")
 MIGRATIONS = "/app/prisma/manual-migrations"
 FILE = re.compile(r"[0-9]{8}_[a-z0-9_]{1,100}\.sql")
@@ -117,6 +122,8 @@ def identity(token, digest, keys=None, now=None):
     for name, value in CLAIMS.items():
         if str(claims.get(name)) != value:
             raise Refused("IDENTITY_NOT_ALLOWED", "claim %s" % name)
+    if claims.get("sub") not in SUBJECTS:
+        raise Refused("IDENTITY_NOT_ALLOWED", "claim sub")
     if claims.get("event_name") not in ("push", "workflow_dispatch"):
         raise Refused("IDENTITY_NOT_ALLOWED", "event")
     if claims.get("aud") != "ca-staging-release:" + digest:
@@ -384,8 +391,9 @@ def serve():
         answer = check(request)
     except Refused as error:
         log("refused %s: %s" % (error.code, error))
-        # New SQL is public in the repository, so its reason may be shown.
-        answer = "REFUSED %s%s" % (error.code, " " + re.sub(r"[^ -~]", " ", str(error))[:200] if error.code in ("MIGRATION_NEEDS_REVIEW", "ACCEPTED_MIGRATION_CHANGED", "MANIFEST_INVALID") else "")
+        # New SQL is public in the repository, and a refused claim is only
+        # named, so these reasons may be shown.
+        answer = "REFUSED %s%s" % (error.code, " " + re.sub(r"[^ -~]", " ", str(error))[:200] if error.code in ("MIGRATION_NEEDS_REVIEW", "ACCEPTED_MIGRATION_CHANGED", "MANIFEST_INVALID", "IDENTITY_NOT_ALLOWED") else "")
     except Exception as error:  # every other fault refuses the release
         log("failed: %s" % type(error).__name__)
         answer = "REFUSED GATE_UNAVAILABLE"
