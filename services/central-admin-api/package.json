@@ -76,7 +76,15 @@
     "mail:config:validate": "node scripts/mail/validate-infrastructure.js",
     "mail:provision:karryam": "node scripts/mail/provision-karryam.js",
     "mail:client:generate": "node scripts/mail/generate-web-client.js",
-    "mail:client:check": "node scripts/mail/generate-web-client.js --check"
+    "mail:client:check": "node scripts/mail/generate-web-client.js --check",
+    "hq:worker": "node src/hq-worker.js",
+    "hq:contract": "node scripts/hq/contract.js",
+    "hq:seed:check": "node scripts/hq/seed.js --check",
+    "hq:seed": "node scripts/hq/seed.js",
+    "hq:bootstrap": "node scripts/hq/bootstrap.js",
+    "hq:reconcile": "node scripts/hq/reconcile.js",
+    "hq:access:compare": "node scripts/hq/access-compare.js",
+    "test:hq": "node --require ./tests/helpers/network-guard.js --test --test-concurrency=4 tests/hq/*.test.js"
   },
   "keywords": [],
   "author": "",

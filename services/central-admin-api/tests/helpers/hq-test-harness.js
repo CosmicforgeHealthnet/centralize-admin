@@ -67,6 +67,27 @@ async function start({ env: extra = {}, scanner, logger = silent, clock = null }
     if (hit) { const row = seen.get(hit.id) || { ok: 0, refused: 0 }; row[status < 300 ? "ok" : "refused"] += 1; seen.set(hit.id, row); }
   };
 
+  // Every successful response is compared with the published OpenAPI shape.
+  // HQ_SHAPES_DIR records new shapes instead (structure only, never values).
+  const { infer, merge, difference } = require("../../src/modules/hq/openapi/shapes");
+  const published = require("../../src/modules/hq/openapi/document").loadShapes();
+  const learned = {};
+  const documented = (method, path, response, json, root) => {
+    if (root || response.status >= 300) return;
+    const clean = path.split("?")[0];
+    const hits = list.filter((o) => o.method === method && o.pattern.test(clean));
+    const hit = hits.find((o) => o.literal) || hits[0];
+    if (!hit) return;
+    if (process.env.HQ_SHAPES_DIR) {
+      const was = learned[hit.id] || { status: [], data: null };
+      learned[hit.id] = json ? { status: [...new Set([...was.status, response.status])].sort(), data: merge(was.data, infer(json.data)) } : { status: [response.status], binary: true };
+      return;
+    }
+    const shape = published[hit.id];
+    const problem = !shape ? "the operation has no documented response" : !shape.status.includes(response.status) ? `status ${response.status} is not documented` : json ? difference(shape.data, json.data) : null;
+    if (problem) throw new Error(`${hit.id} differs from the OpenAPI document: ${problem}`);
+  };
+
   // Client for one signed-in account. `entity` and `assignment` only select.
   async function signIn(accountId, { entity = null, assignment = null, mfa = true } = {}) {
     const user = await prisma.adminUser.findUnique({ where: { id: accountId } });
@@ -82,6 +103,7 @@ async function start({ env: extra = {}, scanner, logger = silent, clock = null }
       let json = null;
       try { json = JSON.parse(buffer.toString("utf8")); } catch { /* binary or empty */ }
       covered(method, path, response.status, root);
+      documented(method, path, response, json, root);
       return { status: response.status, headers: response.headers, body: json, data: json?.data, meta: json?.meta, code: json?.code || json?.errors?.[0]?.code || null, buffer };
     };
     const expectOk = async (method, path, options) => {
@@ -102,6 +124,7 @@ async function start({ env: extra = {}, scanner, logger = silent, clock = null }
   }
 
   return { prisma, app, origin, deps, storage, sessions, account, signIn, url, async close() {
+    if (process.env.HQ_SHAPES_DIR) require("node:fs").writeFileSync(require("node:path").join(process.env.HQ_SHAPES_DIR, `${crypto.randomUUID()}.json`), JSON.stringify(learned));
     if (process.env.HQ_COVERAGE_DIR) require("node:fs").writeFileSync(require("node:path").join(process.env.HQ_COVERAGE_DIR, `${crypto.randomUUID()}.json`), JSON.stringify({ suite: require("node:path").basename(process.argv[1] || "unknown"), seen: [...seen] }));
     await new Promise((resolve) => { server.close(resolve); server.closeAllConnections?.(); });
     await prisma.$disconnect();
