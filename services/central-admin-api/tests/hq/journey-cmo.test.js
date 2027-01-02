@@ -4,16 +4,14 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createWorld, later, iso } = require("./world");
+const { createWorld, steps, later, iso } = require("./world");
 
 test("CMO to offboarding business journey", async (t) => {
   const w = await createWorld();
   t.after(() => w.close());
   const { founder, prisma } = w;
   const s = {};
-  // A failed step makes the later ones meaningless, so stop at the first.
-  let failed = false;
-  const step = (name, run) => t.test(name, async (st) => { if (failed) return st.skip("an earlier step failed"); try { await run(); } catch (error) { failed = true; throw error; } return undefined; });
+  const step = steps(t);
 
   await step("01 the corporate entity exists and is active", async () => {
     const entity = await founder.get(`/entities/${w.entityId}`);

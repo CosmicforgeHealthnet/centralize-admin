@@ -14,7 +14,7 @@ const liveAt = (at) => ({ validFrom: { lte: at }, OR: [{ validTo: null }, { vali
 const groupOf = async (hq) => (await hq.db.hqEntity.findUnique({ where: { id: hq.entityId }, select: { groupId: true } })).groupId;
 
 resources.define("ENTITY", {
-  model: "HqEntity", status: "state", readAction: "entity.read", label: "legalName", history: true, tenant: false, dims: { entityScope: true },
+  model: "HqEntity", status: "state", readAction: "entity.read", label: "legalName", history: true, tenant: false, dims: { entityScope: "id" },
   fields: ["groupId", "parentId", "code", "legalName", "kind", "registrationRef", "country", "baseCurrency", "zone", "validFrom", "validTo", "updatedAt"], actions: { "entity.edit": ["ACTIVE", "DRAFT"] },
   extend: async (row, hq) => ({ lineage: await lineage(hq, row), siteCount: row.id === hq.entityId ? await hq.db.hqSite.count({ where: { entityId: row.id, state: "ACTIVE" } }) : null, departmentCount: row.id === hq.entityId ? await hq.db.hqDepartment.count({ where: { entityId: row.id, status: "ACTIVE" } }) : null }),
 });
@@ -146,7 +146,7 @@ op("PATCH", "/businesses/{id}", "business.manage", { mfa: true, controlled: true
   async check(hq, { body }, row) {
     if (row.availability === "RETIRED") throw hqError("INVALID_TRANSITION");
     if (body.ownerId) await hq.member(body.ownerId, { field: "ownerId" });
-    if (["READ_ONLY", "AVAILABLE"].includes(body.availability) && !row.verifiedAt) throw hqError("CAPABILITY_UNAVAILABLE", "The product contract has not been verified in this environment");
+    if (["READ_ONLY", "AVAILABLE"].includes(body.availability) && !row.verifiedAt) throw hqError("ROUTE_UNAVAILABLE", "The product contract has not been verified in this environment");
   },
   async run(hq, { body }, row) {
     await hq.save("BUSINESS", row, { accountableId: body.ownerId, name: body.label, availability: body.availability }, { reason: body.reason });

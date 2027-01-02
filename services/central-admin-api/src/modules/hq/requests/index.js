@@ -40,15 +40,17 @@ resources.define("REQUEST", {
     const party = [row.requesterId, row.beneficiaryId].includes(hq.me) || row.requestStepRequestIdList?.some((s) => [s.assigneeId, s.claimedBy, s.alternateId].includes(hq.me));
     return {
       requesterName: people.get(row.requesterId) || null, beneficiaryName: people.get(row.beneficiaryId) || null, typeKey: type.key, readiness: type.availability,
-      submittedVersion: version && { id: version.id, number: version.number, digest: version.digest, submittedAt: version.submittedAt, payload: redact(version.normalizedPayload, type.schema, party), evidenceIds: party ? version.evidenceRefs : [] },
+      submittedVersion: version && { id: version.id, number: version.number, digest: version.digest, submittedAt: version.submittedAt, payload: redact(version.normalizedPayload, type.schema, [row.requesterId, row.beneficiaryId].includes(hq.me)), evidenceIds: party ? version.evidenceRefs : [] },
       draft: draft && { revision: draft.revision, payload: draft.payload, evidenceIds: draft.evidenceRefs, reason: draft.revisionReason }, executions,
     };
   },
 });
-function redact(payload, schema, party) {
-  if (party) return payload;
-  const fields = Object.fromEntries(Object.entries(payload?.fields || {}).map(([k, v]) => [k, schema.fields?.[k]?.personal ? null : v]));
-  return { ...payload, fields };
+// Personal answers stay with the person they concern. A reviewer decides on the
+// rest and is told that something was withheld.
+function redact(payload, schema, mine) {
+  const personal = Object.keys(payload?.fields || {}).filter((k) => schema.fields?.[k]?.personal);
+  if (mine || !personal.length) return payload;
+  return { ...payload, fields: Object.fromEntries(Object.entries(payload.fields).filter(([k]) => !personal.includes(k))), withheldFields: personal };
 }
 resources.define("REQUEST_VERSION", { model: "HqRequestVersion", status: null, readAction: "request.read", dims: { department: undefined }, fields: ["requestId", "number", "digest", "submittedAt", "policyVersion"] });
 resources.define("DRAFT", { model: "HqRequestDraft", status: null, readAction: "request.read", dims: { self: ["editorId"] }, fields: ["requestId", "revision", "expiresAt"] });
@@ -58,9 +60,10 @@ resources.define("STEP", {
   actions: { "decision.claim": ["READY"], "decision.vote": ["READY", "CLAIMED"], "decision.escalate": ["READY", "CLAIMED"], "decision.route": ["READY", "CLAIMED"] },
   extend: async (row, hq) => {
     const [request, version] = await Promise.all([hq.db.hqRequest.findUnique({ where: { id: row.requestId } }), hq.db.hqRequestVersion.findUnique({ where: { id: row.requestVersionId } })]);
+    const type = await hq.db.hqRequestType.findUnique({ where: { id: request.typeVersionId }, select: { schema: true } });
     const ref = request.family === "ACCESS" && request.destinationScope?.resourceRef;
     const accessTarget = ref ? await require("../access/grants").accessTarget(hq, request).then((row) => ({ type: ref.type, id: ref.id, title: row[resources.get(ref.type).label] || null, valid: true }), () => ({ type: ref.type, id: ref.id, valid: false })) : undefined;
-    return { request: { id: request.id, family: request.family, purpose: request.purpose, status: request.status, requesterId: request.requesterId, dueAt: request.dueAt }, accessTarget, digest: version.digest, payload: version.normalizedPayload, evidenceIds: version.evidenceRefs };
+    return { request: { id: request.id, family: request.family, purpose: request.purpose, status: request.status, requesterId: request.requesterId, dueAt: request.dueAt }, accessTarget, digest: version.digest, payload: redact(version.normalizedPayload, type.schema, request.beneficiaryId === hq.me), evidenceIds: version.evidenceRefs };
   },
 });
 resources.define("DECISION", { model: "HqDecision", status: "decision", readAction: "decision.read", dims: { assigned: ["personId"] }, fields: ["stepId", "requestVersionId", "stage", "decision", "recordedAt"] });
@@ -372,7 +375,8 @@ op("GET", "/decisions/pending", "decision.read", { summary: "Decisions you may t
     map: async (step) => {
       const view = await resources.get("STEP").extend(step, hq);
       const request = await hq.db.hqRequest.findUnique({ where: { id: step.requestId } });
-      return { ...view, eligible: (await approvals.eligibility(hq, hq.me, { step, request, payload: view.payload })).ok };
+      const { normalizedPayload } = await hq.db.hqRequestVersion.findUnique({ where: { id: step.requestVersionId }, select: { normalizedPayload: true } });
+      return { ...view, eligible: (await approvals.eligibility(hq, hq.me, { step, request, payload: normalizedPayload })).ok };
     } }) });
 
 async function stepContext(hq, step) {

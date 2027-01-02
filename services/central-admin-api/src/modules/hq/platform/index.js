@@ -24,7 +24,7 @@ resources.define("CALENDAR", { model: "HqCalendar", status: "state", readAction:
 resources.define("CALENDAR_VERSION", { model: "HqCalendarVersion", status: null, readAction: "calendar.read", fields: ["calendarId", "revision", "zone", "weekdayPeriods", "holidays", "validFrom", "validTo"] });
 // Department notices reach people assigned there, not the whole company.
 resources.define("ANNOUNCEMENT", { model: "HqAnnouncement", status: "state", readAction: "notice.read", label: "title", orderBy: { field: "publishAt", dir: "desc" }, fields: ["departmentId", "unitId", "title", "body", "publishAt", "expiresAt", "authorId"],
-  scopeWhere: (hq) => { const here = (hq.actor.appointments || []).filter((a) => a.entityId === hq.entityId).map((a) => a.officeRef); return { AND: [{ OR: [{ authorId: hq.me }, { departmentId: null }, { departmentId: { in: here.map((o) => o.departmentId).filter(Boolean) }, OR: [{ unitId: null }, { unitId: { in: here.map((o) => o.unitId).filter(Boolean) } }] }] }] }; } });
+  scopeWhere: (hq) => { if (!hq.me) return {}; const here = (hq.actor.appointments || []).filter((a) => a.entityId === hq.entityId).map((a) => a.officeRef); return { AND: [{ OR: [{ authorId: hq.me }, { departmentId: null }, { departmentId: { in: here.map((o) => o.departmentId).filter(Boolean) }, OR: [{ unitId: null }, { unitId: { in: here.map((o) => o.unitId).filter(Boolean) } }] }] }] }; } });
 resources.define("EXPORT", { model: "HqExportJob", status: "state", readAction: "export.read", dims: { self: ["requesterId"] }, fields: ["type", "departmentId", "filter", "fields", "purpose", "rowCount", "bytes", "expiresAt", "failureCode", "operationId", "createdAt"] });
 
 // --- Settings --------------------------------------------------------------------------

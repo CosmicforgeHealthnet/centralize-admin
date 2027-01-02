@@ -13,6 +13,9 @@ const { encodeCursor, decodeCursor } = require("./pagination");
 
 const merge = (...wheres) => ({ AND: wheres.filter((w) => w && Object.keys(w).length) });
 
+// Accounts are a legacy table with text ids; every HQ table uses uuid.
+const lockSql = (resource) => `SELECT 1 FROM "${resource.table}" WHERE "id" = $1${resource.model.startsWith("Hq") ? "::uuid" : ""} FOR UPDATE`;
+
 class HqContext {
   constructor({ db, op, actor, policy, now, correlationId, deps, approved = null, system = false }) {
     Object.assign(this, { db, op, actor, policy, now, correlationId, deps, approved, system });
@@ -61,7 +64,7 @@ class HqContext {
 
   async raw(type, id, { include, lock = false } = {}) {
     const resource = resources.get(type);
-    if (lock) await this.db.$queryRawUnsafe(`SELECT 1 FROM "${resource.table}" WHERE "id" = $1::uuid FOR UPDATE`, id);
+    if (lock) await this.db.$queryRawUnsafe(lockSql(resource), id);
     return this.db[resource.delegate].findFirst({ where: merge({ id }, this.tenant(resource)), include });
   }
 
@@ -70,7 +73,7 @@ class HqContext {
   async load(type, id, { action, lock = false, include } = {}) {
     const resource = resources.get(type);
     const wanted = action || resource.readAction;
-    if (lock) await this.db.$queryRawUnsafe(`SELECT 1 FROM "${resource.table}" WHERE "id" = $1::uuid FOR UPDATE`, id);
+    if (lock) await this.db.$queryRawUnsafe(lockSql(resource), id);
     const scope = this.where(type, wanted);
     const row = scope && await this.db[resource.delegate].findFirst({ where: merge({ id }, scope), include: include || resource.include });
     if (row) {

@@ -15,6 +15,9 @@ const { runDue } = require("./scheduler");
 const BEAT_MS = 30_000;
 const SCHEDULE_MS = 60_000;
 const codeOf = (error) => String(error?.errors?.[0]?.code || error?.code || "ERROR").slice(0, 80);
+// Where an unexpected fault came from. The message may quote data, so only the
+// error name and our own first stack frame are logged.
+const originOf = (error) => (error?.errors ? undefined : { name: error?.name, at: /\/(src\/(?!generated)[^\s:)]+:\d+)/.exec(error?.stack || "")?.[1] });
 // A refusal by a rule is final; a database or dependency fault may pass.
 const isPermanent = (error) => error?.permanent === true || (!error?.transient && Number(error?.statusCode) >= 400 && Number(error?.statusCode) < 500);
 
@@ -44,7 +47,7 @@ function createHqWorker({ deps, queues = queue.QUEUES, workerId = `${os.hostname
       const code = codeOf(error);
       if (code === "LEASE_LOST") { metrics.lost += 1; return "LOST"; }
       const last = isPermanent(error) || event.attempt >= event.maxAttempts;
-      logger?.[last ? "error" : "warn"]?.("[HQWorker] event not completed", { type: event.type, id: event.id, attempt: event.attempt, code, stopped: last });
+      logger?.[last ? "error" : "warn"]?.("[HQWorker] event not completed", { type: event.type, id: event.id, attempt: event.attempt, code, stopped: last, ...originOf(error) });
       if (!last) {
         await prisma.hqOutbox.updateMany({ where: queue.owned(event), data: { state: "PENDING", leaseUntil: null, workerId: null, lastErrorCode: code, nextAt: new Date(Date.now() + queue.retryDelayMs(event.attempt)) } });
         metrics.retried += 1;

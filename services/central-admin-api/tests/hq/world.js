@@ -77,19 +77,22 @@ async function createWorld(options = {}) {
   };
   w.entityRef = () => ({ type: "ENTITY", id: w.entityId });
 
-  w.activateDepartment = async (code) => {
-    const row = await w.prisma.hqDepartment.findFirst({ where: { entityId: w.entityId, code } });
-    const ref = { type: "DEPARTMENT", id: row.id, version: row.version };
+  // A department changes state only through an assessed and approved change.
+  w.departmentState = async (id, state) => {
+    const row = await w.row("DEPARTMENT", id);
     const effectiveAt = iso(Date.now() + 400);
-    const change = await w.founder.post("/changes", { kind: "DEPARTMENT_STATE", targetRef: ref, effectiveAt, reason: "Open this department", successorMap: [] });
+    const change = await w.founder.post("/changes", { kind: "DEPARTMENT_STATE", targetRef: { type: "DEPARTMENT", id, version: row.version }, effectiveAt, reason: "Synthetic state change", successorMap: [] });
     const assessed = await w.founder.post(`/changes/${change.id}/impact`, { evidenceIds: [], externalAssessments: ["PEOPLE", "WORK", "RECORDS", "ACCESS", "FINANCE", "PRODUCTS"].map((area) => ({ area, status: "CLEAR" })) }, change.version);
     const sent = await w.founder.post(`/changes/${change.id}/submit`, { impactVersion: assessed.impactVersion, requestedDate: effectiveAt }, assessed.version);
     await w.decide(sent.requestId, w.alternate);
     await new Promise((resolve) => { setTimeout(resolve, Math.max(0, Date.parse(effectiveAt) + 20 - Date.now())); });
-    const fresh = await w.founder.get(`/departments/${row.id}`);
-    await w.founder.post(`/departments/${row.id}/state`, { state: "ACTIVE", effectiveAt: iso(Date.now()), changeId: change.id }, fresh.version);
-    w.departments[code] = row.id;
-    return row.id;
+    await w.founder.post(`/departments/${id}/state`, { state, effectiveAt: iso(Date.now()), changeId: change.id }, (await w.row("DEPARTMENT", id)).version);
+  };
+  w.activateDepartment = async (code) => {
+    const { id } = await w.prisma.hqDepartment.findFirst({ where: { entityId: w.entityId, code } });
+    await w.departmentState(id, "ACTIVE");
+    w.departments[code] = id;
+    return id;
   };
   w.office = async (code, kind, title, { unitId, seats = 1, by = w.founder } = {}) => {
     const body = { kind, title, departmentId: w.departments[code], ...(unitId ? { unitId } : {}), seats };
@@ -122,7 +125,46 @@ async function createWorld(options = {}) {
     await w.decide(made.requestId, by === w.alternate ? w.founder : w.alternate);
     return (await w.execute(by, made.requestId)).executions[0].resultId;
   };
+  // Current stored version, for If-Match and reviewed references.
+  const resources = require("../../src/shared/hq/resources");
+  w.row = (type, id) => w.prisma[resources.get(type).delegate].findUnique({ where: { id } });
+  w.ref = async (type, id) => ({ type, id, version: (await w.row(type, id)).version });
+  // Acts on an item at its current version; `approve` first gets a review.
+  w.act = async (who, method, path, [type, id], body, { approve, as = "approvalRef", reviewer, withInput = false } = {}) => {
+    const full = approve ? { ...body, [as]: await w.approval(who, approve, { targetRef: await w.ref(type, id), ...(withInput ? { input: body } : {}), reviewer }) } : body;
+    return who[method.toLowerCase()](path, full, (await w.row(type, id)).version);
+  };
+  // A person with a post in a department and the named duties.
+  w.staff = async (code, name, roles = [], { kind = "STAFF", unitId } = {}) => {
+    if (!w.departments[code]) await w.activateDepartment(code);
+    const person = await w.onboard(name, await w.office(code, kind, `${name} post`, { unitId }));
+    for (const role of roles) {
+      const { scopeClass } = await w.prisma.hqRoleVersion.findUnique({ where: { id: await w.role(role) } });
+      await w.grant(person, role, scopeClass === "ENTITY" ? {} : { departmentId: w.departments[code], ...(scopeClass === "UNIT" ? { unitId } : {}) });
+    }
+    return person;
+  };
+  w.record = async (who, kind, title, { classification = "INTERNAL", content } = {}) => {
+    const record = await who.post("/records", { kind, title, classification, ownerId: who.personId });
+    return { id: record.id, versionId: await w.revise(who, record.id, { content, title }) };
+  };
+  w.revise = async (who, id, { content, title = "Record" } = {}) => {
+    const evidenceId = await w.upload(who, { type: "RECORD", id }, { content: content || Buffer.concat([PDF, Buffer.from(`% ${title} ${crypto.randomUUID()}`)]) });
+    const file = await w.prisma.hqEvidence.findUnique({ where: { id: evidenceId } });
+    await w.act(who, "POST", `/records/${id}/versions`, ["RECORD", id], { evidenceId, digest: file.digest, effectiveAt: later(0), reason: "Recorded content" });
+    return (await w.prisma.hqRecordVersion.findFirst({ where: { recordId: id }, orderBy: { revision: "desc" } })).id;
+  };
   return w;
 }
 
-module.exports = { createWorld, iso, later, PDF };
+// Ordered steps of one journey; a failed step stops the ones that need it.
+function steps(t) {
+  let failed = false;
+  return (name, run) => t.test(name, async (st) => {
+    if (failed) return st.skip("an earlier step failed");
+    try { await run(); } catch (error) { failed = true; throw error; }
+    return undefined;
+  });
+}
+
+module.exports = { createWorld, steps, iso, later, PDF };

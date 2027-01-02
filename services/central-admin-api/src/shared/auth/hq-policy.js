@@ -18,7 +18,7 @@ const DIMENSIONS = ["productId", "siteId", "market", "tenant", "zone", "organiza
 // work, and the person's own department directory. They end with the membership.
 const SELF = ["self.context", "self.home", "self.profile", "self.leave", "self.attendance", "self.document", "self.pay", "self.access", "self.calendar", "self.view", "self.follow", "self.inbox", "self.preferences",
   "proof.add", "proof.read", "it.handle", "device.transfer", "request.read", "request.edit", "request.submit", "request.withdraw", "request.cancel", "request.close", "request.create", "request.revise", "request.appeal", "request.reopen",
-  "share.read", "operation.read", "access.explain", "access.appeal", "delegate.read", "it.read", "it.open", "device.read", "schedule.read", "search.use", "export.read", "execution.read", "execution.start", "execution.check", "appointment.read", "record.read", "record.edit", "record.submit", "obligation.read"];
+  "share.read", "operation.read", "access.explain", "access.appeal", "delegate.read", "it.read", "it.open", "device.read", "schedule.read", "search.use", "export.read", "execution.read", "execution.start", "execution.check", "appointment.read", "record.read", "record.edit", "record.submit", "obligation.read", "legal.read"];
 const ASSIGNED = ["work.read", "work.respond", "work.perform", "work.comment", "work.time", "proof.read", "proof.add", "decision.read", "decision.claim", "decision.vote", "decision.escalate", "meeting.read", "motion.read", "motion.vote", "schedule.read", "it.read", "it.handle", "exception.read", "exception.manage"];
 const OWN_DEPARTMENT = ["dept.read", "unit.read", "staff.read", "org.read", "notice.read"];
 const ENTITY_WIDE = ["notice.read", "offer.read", "type.read", "it.catalogue", "calendar.read"];

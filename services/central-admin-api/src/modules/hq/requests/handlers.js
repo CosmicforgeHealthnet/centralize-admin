@@ -60,7 +60,7 @@ const HANDLERS = {
     async read(hq, link) {
       const leave = await hq.db.leaveRequest.findUnique({ where: { id: link.externalRef }, select: { status: true, updatedAt: true, startDate: true, resumptionDate: true } });
       if (!leave) return { ownerStatus: "MISSING", outcome: "UNKNOWN" };
-      return { ownerStatus: leave.status, outcome: { APPROVED: "SUCCEEDED", REJECTED: "FAILED" }[leave.status] || "PENDING", sourceUpdatedAt: leave.updatedAt };
+      return { ownerStatus: leave.status, outcome: { APPROVED: "SUCCEEDED", DENIED: "FAILED" }[leave.status] || "PENDING", sourceUpdatedAt: leave.updatedAt };
     },
   },
   MARKETING_PUBLICATION: {

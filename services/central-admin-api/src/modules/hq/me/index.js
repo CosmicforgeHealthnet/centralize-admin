@@ -89,7 +89,7 @@ op("GET", "/me/profile", "self.profile", { summary: "Your own profile",
     return { personId: hq.me, ...plain(u), membership: hq.actor.member && { kind: hq.actor.member.kind, startAt: hq.actor.member.startAt.toISOString(), endAt: hq.actor.member.endAt?.toISOString() || null },
       assignments: hq.actor.appointments.filter((a) => a.entityId === hq.entityId).map((a) => ({ id: a.id, title: a.officeRef.title, kind: a.officeRef.kind, home: a.home })), links: { edit: "/api/profile/me", documents: "/api/v1/hq/me/documents" } };
   } });
-op("GET", "/me/leave", "self.leave", { summary: "Your leave", query: { from: t.time.optional(), to: t.time.optional(), status: z.enum(["PENDING", "APPROVED", "REJECTED"]).optional() },
+op("GET", "/me/leave", "self.leave", { summary: "Your leave", query: { from: t.time.optional(), to: t.time.optional(), status: z.enum(["PENDING", "APPROVED", "DENIED"]).optional() },
   async run(hq, { query }) {
     const ids = await mine(hq);
     if (query.from && query.to) period(query, 731);

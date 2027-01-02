@@ -55,6 +55,18 @@ async function start({ env: extra = {}, scanner, logger = silent, clock = null }
     return id;
   }
 
+  // HQ_COVERAGE_DIR collects which operations really succeeded or refused.
+  const operations = require("../../src/modules/hq").operations;
+  const list = (typeof operations === "function" ? operations() : operations).map((o) => ({ id: `${o.method} ${o.path}`, method: o.method, pattern: new RegExp(`^${o.path.replace(/\{[^}]+\}/g, "[^/]+")}$`), literal: !o.path.includes("{") }));
+  const seen = new Map();
+  const covered = (method, path, status, root) => {
+    if (!process.env.HQ_COVERAGE_DIR || root) return;
+    const clean = path.split("?")[0];
+    const hits = list.filter((o) => o.method === method && o.pattern.test(clean));
+    const hit = hits.find((o) => o.literal) || hits[0];
+    if (hit) { const row = seen.get(hit.id) || { ok: 0, refused: 0 }; row[status < 300 ? "ok" : "refused"] += 1; seen.set(hit.id, row); }
+  };
+
   // Client for one signed-in account. `entity` and `assignment` only select.
   async function signIn(accountId, { entity = null, assignment = null, mfa = true } = {}) {
     const user = await prisma.adminUser.findUnique({ where: { id: accountId } });
@@ -69,6 +81,7 @@ async function start({ env: extra = {}, scanner, logger = silent, clock = null }
       const buffer = Buffer.from(await response.arrayBuffer());
       let json = null;
       try { json = JSON.parse(buffer.toString("utf8")); } catch { /* binary or empty */ }
+      covered(method, path, response.status, root);
       return { status: response.status, headers: response.headers, body: json, data: json?.data, meta: json?.meta, code: json?.code || json?.errors?.[0]?.code || null, buffer };
     };
     const expectOk = async (method, path, options) => {
@@ -89,6 +102,7 @@ async function start({ env: extra = {}, scanner, logger = silent, clock = null }
   }
 
   return { prisma, app, origin, deps, storage, sessions, account, signIn, url, async close() {
+    if (process.env.HQ_COVERAGE_DIR) require("node:fs").writeFileSync(require("node:path").join(process.env.HQ_COVERAGE_DIR, `${crypto.randomUUID()}.json`), JSON.stringify({ suite: require("node:path").basename(process.argv[1] || "unknown"), seen: [...seen] }));
     await new Promise((resolve) => { server.close(resolve); server.closeAllConnections?.(); });
     await prisma.$disconnect();
     await dropDatabase(url).catch(() => {});

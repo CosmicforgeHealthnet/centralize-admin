@@ -44,7 +44,15 @@ async function requireResolution(hq, id, { reservedClass, field = "resolutionId"
 // --- Bodies and seats -----------------------------------------------------------
 const quorumRule = z.strictObject({ type: z.enum(["COUNT", "PERCENT"]), value: t.int(1, 100), recusalReducesEligible: z.boolean() });
 const votingRule = z.strictObject({ threshold: z.enum(["MAJORITY", "TWO_THIRDS", "THREE_QUARTERS", "UNANIMOUS"]), basis: z.enum(["VOTES_CAST", "ELIGIBLE"]), tie: z.enum(["UNRESOLVED", "FAILS"]).optional() });
-op("GET", "/bodies", "body.read", { summary: "Governing bodies", list: true, query: { kind: t.label(60).optional(), asOf: t.time.optional() }, run: (hq, { query }) => hq.list("BODY", { query, where: { ...(query.kind ? { kind: query.kind } : {}), ...(query.asOf ? { createdAt: { lte: query.asOf } } : { status: "ACTIVE" }) } }) });
+op("GET", "/bodies", "body.read", { summary: "Governing bodies", list: true, query: { kind: t.label(60).optional(), asOf: t.time.optional() }, run: (hq, { query }) => hq.list("BODY", { query, where: { ...(query.kind ? { kind: query.kind } : {}), ...(query.asOf ? { createdAt: { lte: query.asOf } } : { status: "ACTIVE" }) },
+  map: async (row) => {
+    const at = query.asOf || hq.now;
+    const view = await resources.get("BODY").extend(row, { db: hq.db, now: at });
+    if (!hq.policy.has("mandate.read")) return view;
+    // Mandates this body resolved, still in force at that time.
+    const mandates = await hq.db.hqMandate.findMany({ where: { entityId: hq.entityId, resolutionRef: { meetingRef: { bodyId: row.id } }, ...liveAt(at) }, select: { id: true, officeId: true, category: true, actions: true, validFrom: true, validTo: true }, take: 100 });
+    return { ...view, mandates: plain(mandates) };
+  } }) });
 op("POST", "/bodies", "body.manage", { mfa: true, controlled: true, summary: "Constitute a governing body", body: { kind: t.label(60), name: t.name, chairId: t.id, secretaryId: t.id, quorumRule: quorumRule.optional(), votingRule: votingRule.optional(), policyRef: t.reference },
   async check(hq, { body }) {
     hq.require("body.manage", { type: "BODY" });
@@ -240,7 +248,7 @@ async function requireSignatory(hq, mandateId, category) {
   const mandate = mandateId && await hq.db.hqMandate.findFirst({ where: { id: mandateId, entityId: hq.entityId, state: "ACTIVE", actions: { has: "SIGN" }, ...liveAt(hq.now) } });
   const held_ = mandate && await activeAppointments(hq.db, { entityId: hq.entityId, personId: hq.me, officeId: mandate.officeId, at: hq.now });
   const mine = mandate && ((held_.length && (!mandate.personId || mandate.personId === hq.me)) || mandate.alternateId === hq.me);
-  if (!mine || mandate.category !== category || mandate.exclusions.includes(category)) throw hqError("MANDATE_EXCEEDED", "You hold no signing mandate for this kind of record", { field: "mandateId" });
+  if (!mine || mandate.category !== category || mandate.exclusions.includes(category)) throw hqError("SCOPE_DENIED", "You hold no signing mandate for this kind of record", { field: "mandateId" });
   return mandate;
 }
 op("POST", "/records/{id}/archive", "record.archive", { mfa: true, summary: "Archive with retention", resource: "RECORD", body: { revision: t.int(1, 1e6), retentionClass: z.enum(["STATUTORY", "CONTRACT", "OPERATIONAL", "PERMANENT"]), reason: t.reason },
