@@ -27,7 +27,11 @@ function nodeScript(script) {
 test("manual migration manifest protects order and checksums", () => {
   const result = verifyMigrationManifest();
   assert.equal(result.failures.length, 0);
-  assert.equal(result.count, 44);
+  assert.equal(result.count, 51);
+  assert.deepEqual(result.manifest.migrations.slice(44).map((entry) => entry.file), [
+    "20270102_01_hq_foundation.sql", "20270102_02_hq_organization.sql", "20270102_03_hq_authority.sql", "20270102_04_hq_work.sql",
+    "20270102_05_hq_requests.sql", "20270102_06_hq_control.sql", "20270102_07_hq_integrity.sql",
+  ]);
   assert.equal(result.manifest.migrations[43].file, "20261231_hq_verification_case_owner.sql");
   assert.equal(result.manifest.migrations[42].file, "20261218_hq_verification_case_check_type.sql");
   assert.equal(result.manifest.migrations[41].file, "20261218_direct_karryam_verification.sql");

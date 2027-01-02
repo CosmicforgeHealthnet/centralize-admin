@@ -28,7 +28,7 @@ async function createDatabase() {
 }
 
 async function start({ env: extra = {}, scanner, logger = silent, clock = null } = {}) {
-  const url = await createDatabase();
+  const url = process.env.HQ_TEST_DATABASE_URL || await createDatabase();
   Object.assign(process.env, {
     DATABASE_URL: url, NODE_ENV: "test", ADMIN_JWT_SECRET: process.env.ADMIN_JWT_SECRET || secret(), ADMIN_JWT_REFRESH_SECRET: process.env.ADMIN_JWT_REFRESH_SECRET || secret(),
     AUTH_MFA_ENCRYPTION_KEYS: process.env.AUTH_MFA_ENCRYPTION_KEYS || `t1:${secret()}`, AUTH_SESSION_MODE: "dual", HQ_READS: "true", HQ_WRITES: "true", HQ_WORKER: "true", HQ_ENVIRONMENT: "STAGING", ...extra,

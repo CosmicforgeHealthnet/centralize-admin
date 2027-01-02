@@ -154,6 +154,7 @@ test("Admin preparation applies only the explicitly approved same-database migra
     "20260730_advertising_execution_sections18_24_remediation.sql",
     "20260731_advertising_execution_sections25_28.sql",
     "20260801_advertising_execution_sections25_28_remediation.sql",
+    "20270102_07_hq_integrity.sql",
   ]);
   const migrations = APPROVED_ADMIN_DATABASE_MIGRATIONS.map((file) => fs.readFileSync(
     path.join(__dirname, "..", "prisma", "manual-migrations", file), "utf8",

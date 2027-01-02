@@ -111,13 +111,13 @@ test("moving existing records into HQ", async (t) => {
     const before = await snapshot();
     const r = await compare({ prisma, deps, ...base, changeReference: undefined });
     assert.equal(r.ok, false);
-    assert.ok(r.rows.some((x) => x.accountId === s.head.accountId && x.kind === "EXPANSION" && x.scope === "D11"));
+    assert.ok(r.rows.some((x) => x.accountId === s.head.accountId && x.kind === "GAIN" && x.scope === "D11"));
     assert.deepEqual(await snapshot(), before);
-    const review = r.rows.filter((x) => x.kind === "EXPANSION").map(({ accountId, probe, scope }) => ({ accountId, probe, scope, reviewer: w.alternate.personId, reason: "Matches the approved appointment" }));
+    const review = r.rows.filter((x) => x.kind === "GAIN").map(({ accountId, probe, scope }) => ({ accountId, probe, scope, reviewer: w.alternate.personId, reason: "Matches the approved appointment" }));
     const accepted = await compare({ prisma, deps, ...base, review, apply: true });
     assert.equal(accepted.ok, true);
     assert.equal(accepted.totals.unreviewed, 0);
-    assert.equal(await prisma.hqLegacyMap.count({ where: { runId: accepted.runId } }), accepted.rows.length);
+    assert.equal(await prisma.hqAccessComparison.count({ where: { runId: accepted.runId } }), accepted.rows.length);
     assert.equal(await prisma.hqGrant.count(), before.grants);
   });
   await step("seeding again inserts nothing and finds no drift", async () => {

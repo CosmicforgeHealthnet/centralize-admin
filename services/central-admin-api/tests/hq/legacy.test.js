@@ -162,6 +162,10 @@ test("older entry points", async (t) => {
     await proof({ result: "REVERSED" });
     v = await read();
     assert.deepEqual([v.row.status, v.detail.status, v.stats.paidPayroll], ["DISPUTED", "DISPUTED", 0]);
+    for (let i = 0; i < 2; i += 1) await w.worker.schedule(["payConflicts"]);
+    const issues = await prisma.hqExceptionCase.findMany({ where: { kind: "PAY_EVIDENCE_CONFLICT" } });
+    assert.equal(issues.length, 1);
+    assert.ok(!JSON.stringify(issues[0]).includes("800"));
   });
   await step("a report never carries a live spreadsheet formula", async () => {
     await prisma.adminUser.update({ where: { id: s.dev.id }, data: { name: "=HYPERLINK(\"http://x\")" } });

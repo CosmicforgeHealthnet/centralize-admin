@@ -108,8 +108,8 @@ function createHqWorker({ deps, queues = queue.QUEUES, workerId = `${os.hostname
     running = true;
     state = "RUNNING";
     const every = (ms, name, run) => { const job = guarded(name, run); job(); const timer = setInterval(job, ms); timers.push(timer); };
-    every(BEAT_MS, "heartbeat", () => beat());
-    every(BEAT_MS, "health", observe);
+    // The first health sample reads the heartbeat, so it follows it.
+    every(BEAT_MS, "heartbeat and health", async () => { await beat(); await observe(); });
     every(SCHEDULE_MS, "scheduler", () => runDue({ deps }));
     every(3_600_000, "housekeeping", housekeeping);
     loop = (async () => {

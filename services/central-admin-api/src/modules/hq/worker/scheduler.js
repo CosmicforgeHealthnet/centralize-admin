@@ -16,6 +16,7 @@ const exceptions = require("../platform/exceptions");
 const { holders, requireStaff } = require("../people");
 const { nextOccurrence } = require("../calendar");
 const { once } = require("./queue");
+const { projectPayslip, loadPayEvidence, PAYSLIP_INCLUDE } = require("../../hrm/payroll/payslip.projection");
 
 const DAY = 86_400_000;
 const BATCH = 200;
@@ -158,6 +159,20 @@ const RULES = {
     const news = await prisma.hqAnnouncement.findMany({ where: { state: "PUBLISHED", expiresAt: { lte: now } }, take: BATCH, select: { id: true, entityId: true } });
     count += await each(news, "hq_announcements", async (hq, id) => { const row = await hq.db.hqAnnouncement.findUnique({ where: { id } }); if (row.state !== "PUBLISHED") return false; await hq.save("ANNOUNCEMENT", row, { state: "EXPIRED" }); return true; });
     return count;
+  },
+  // Pay records that contradict each other go to a person. The issue carries
+  // no amount and no name; only people who may see pay can open the payslip.
+  async payConflicts({ prisma, now, each }) {
+    const recent = await prisma.hqPayEvidence.findMany({ where: { recordedAt: { gt: new Date(now.getTime() - DAY) } }, orderBy: { recordedAt: "asc" }, take: BATCH, select: { id: true, entityId: true } });
+    return each(recent, "hq_pay_evidence", async (hq, id) => {
+      if (!(await firstTime(hq, "pay.conflict", id))) return false;
+      const { payslipId } = await hq.db.hqPayEvidence.findUnique({ where: { id } });
+      const slip = await hq.db.payslip.findUnique({ where: { id: payslipId }, include: PAYSLIP_INCLUDE });
+      const view = slip && projectPayslip(slip, (await loadPayEvidence(hq.db, [payslipId])).get(payslipId));
+      if (slip && !view.contradiction) return false;
+      await exceptions.raise(hq, { kind: "PAY_EVIDENCE_CONFLICT", severity: "HIGH", title: "Pay evidence does not agree and needs Finance review", resourceType: "PAYSLIP", resourceId: payslipId, reason: slip ? view.issues[0] || view.paymentState : "PAYSLIP_MISSING" });
+      return true;
+    });
   },
   async exportFiles({ deps, prisma, now, each }) {
     const rows = await prisma.hqExportJob.findMany({ where: { state: "READY", expiresAt: { lte: now } }, take: BATCH, select: { id: true, entityId: true, objectRef: true } });

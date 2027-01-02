@@ -53,11 +53,11 @@ async function compare({ prisma, deps, database, environment, review = [], apply
           // Own and assigned records are not a view of the department.
           const hq = rules.some((p) => ["GROUP", "ENTITY"].includes(p.relation) || (p.relation === "DEPARTMENT" && p.departmentId === department.id));
           if (hq === legacy) { totals.same += 1; continue; }
-          const kind = hq ? "EXPANSION" : "LOSS";
+          const kind = hq ? "GAIN" : "LOSS";
           const entry = { accountId: user.id, probe: probe.key, scope: department.code, kind, reason: hq ? "An HQ appointment or grant covers this department" : "The older permission is company-wide; HQ covers only assigned departments" };
           const ok = accepted.get(`${user.id}|${probe.key}|${department.code}`);
           if (hq) { totals.expansions += 1; if (!ok) totals.unreviewed += 1; } else totals.losses += 1;
-          rows.push({ ...entry, reviewer: ok?.reviewer || null });
+          rows.push({ ...entry, entityId, personId: link.personId, reviewer: ok?.reviewer || null, reviewReason: ok?.reason || null });
         }
       }
     }
@@ -67,7 +67,7 @@ async function compare({ prisma, deps, database, environment, review = [], apply
     const inputHash = digest({ rows, totals, at: now.toISOString() });
     const run = await prisma.hqTransitionRun.create({ data: { kind: "ACCESS_COMPARE", inputHash, dryRun: false, counts: totals, state: "COMPLETED", finishedAt: new Date(), targetEnvironment: environment, watermark: now.toISOString() } });
     runId = run.id;
-    await prisma.hqLegacyMap.createMany({ data: rows.slice(0, MAX_ROWS).map((r) => ({ sourceType: "ACCESS", sourceId: r.accountId, versionKey: `${r.probe}:${r.scope}:${run.id}`, proposedTarget: { probe: r.probe, scope: r.scope, kind: r.kind }, result: r.reviewer || r.kind === "LOSS" ? "PROPOSED" : "UNRESOLVED", reason: r.reason, approvedBy: r.reviewer, runId: run.id })) });
+    await prisma.hqAccessComparison.createMany({ data: rows.slice(0, MAX_ROWS).map((r) => ({ runId, adminUserId: r.accountId, personId: r.personId, entityId: r.entityId, capability: `${r.probe}:${r.scope}:${r.entityId}`, legacyAllow: r.kind === "LOSS", proposedAllow: r.kind === "GAIN", delta: r.kind, reason: r.reviewReason || r.reason, reviewedBy: r.reviewer, reviewedAt: r.reviewer ? now : null })) });
   }
   return { ok: totals.unreviewed === 0, runId, totals, rows: rows.slice(0, MAX_ROWS), truncated: rows.length > MAX_ROWS };
 }
