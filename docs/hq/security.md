@@ -65,7 +65,7 @@ A hidden record answers 404, like one that does not exist. A visible record with
 
 | Rule | How it is kept |
 | --- | --- |
-| GitHub has no root and no database access on staging | It can only ask the release gate, through a socket that one account may open |
+| GitHub has no root and no database access on staging | A request counts only for this repository, `staging`, this workflow and this commit | Short-lived identity token, verified on the host. CI checks the rules against a token GitHub really issued. |, through a socket that one account may open |
 | A request counts only for this repository, `staging`, this workflow and this commit | Short-lived identity token, verified on the host |
 | SQL is never trusted because it arrived | It must equal the files of the commit, keep the accepted history and only add to the schema |
 | Nothing is marked as applied by hand | Backup, rehearsal, one application, schema comparison, then the receipt |

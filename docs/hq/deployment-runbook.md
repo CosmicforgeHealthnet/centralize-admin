@@ -23,6 +23,7 @@ Routine migrations need nobody on the host. For every pushed release:
 4. The gate allows a new file only if it comes after the accepted history, leaves every earlier file unchanged, and only **adds** to the schema. Anything else is refused.
 5. The gate makes and checks a backup, rehearses on a restored copy, applies each file once, compares the schema and writes a receipt. Only then does the new image start.
 6. If a step fails, the earlier image stays or returns and the failure is reported. The gate does not restore the database over new data.
+7. The release must then prove its HQ worker and pass every business journey. If it does not, the API, the Mail worker and the HQ worker return to the previous release together, and the run fails.
 
 GitHub gets no root access and no database access. The socket takes one signed request, from the deploy account only.
 
@@ -92,7 +93,7 @@ To open HQ for the real company:
 ## Roll back
 
 1. Set `HQ_WRITES=false` and `HQ_WORKER=false` in `infrastructure/hq/staging-runtime.env` and push. Reads continue and the queue is kept.
-2. If the image itself is at fault, re-run the last good deployment. Keep every table.
+2. If the code is at fault, revert the commits on `staging`, but keep every migration file, and push. The gate refuses an older commit or a release without an accepted migration, so re-running an old deployment does not work. Keep every table.
 3. The previous release was tested on the new schema; see [migrations.md](migrations.md#rollback-rehearsal).
 4. Before resuming, check `GET /jobs`, `GET /exceptions` and any operation still running.
 

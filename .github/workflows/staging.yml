@@ -682,7 +682,7 @@ jobs:
             fi
           fi
           # The HQ worker runs exactly the app's image and must prove it works.
-          bash "$hq_script" worker "$IMAGE_TAG" "${IMAGE_TAG##*staging-}" || { echo "The app release stands; fix the HQ worker."; exit 1; }
+          bash "$hq_script" worker "$IMAGE_TAG" "${IMAGE_TAG##*staging-}" || { bash "$hq_script" withdraw "$rollback_image"; exit 1; }
           echo "SUCCESS: staging API, admin_users query and HTTPS login CORS verified."
           STAGING_REMOTE_SCRIPT
           } | remote
@@ -691,7 +691,7 @@ jobs:
           # running API inside the synthetic company.
           hq_digest="$(git rev-parse HEAD:services/central-admin-api/src/modules/hq HEAD:services/central-admin-api/src/shared HEAD:services/central-admin-api/tests/hq HEAD:services/central-admin-api/tests/helpers HEAD:infrastructure/hq HEAD:.github/scripts/staging-hq-runtime.sh | sha256sum | cut -d' ' -f1)"
           {
-            printf 'IMAGE_TAG=%q\nHQ_DIGEST=%q\n' "$IMAGE_TAG" "$hq_digest"
+            printf 'IMAGE_TAG=%q\nHQ_DIGEST=%q\nDEPLOY_RUN_ID=%q\n' "$IMAGE_TAG" "$hq_digest" "$DEPLOY_RUN_ID"
             printf 'HQ_RUNTIME_SCRIPT=%q\nHQ_RUNTIME_ENV=%q\n' "$hq_script" "$hq_env"
             cat <<'STAGING_ACCEPTANCE_SCRIPT'
           set -eu
@@ -700,8 +700,11 @@ jobs:
           trap 'rm -f "$hq_script"' EXIT
           printf '%s' "$HQ_RUNTIME_SCRIPT" | base64 -d > "$hq_script"
           export HQ_RUNTIME_ENV
-          bash "$hq_script" journeys "$IMAGE_TAG"
-          bash "$hq_script" live
+          # A release that fails its acceptance does not stay.
+          if ! bash "$hq_script" journeys "$IMAGE_TAG" || ! bash "$hq_script" live; then
+            bash "$hq_script" withdraw "cf-admin-api:staging-rollback-$DEPLOY_RUN_ID"
+            exit 1
+          fi
           printf '%s' "$HQ_DIGEST" > "$HOME/hq/accepted"
           STAGING_ACCEPTANCE_SCRIPT
-          } | remote || { echo "::error::HQ acceptance failed. The release runs; HQ serves only its synthetic company."; exit 1; }
+          } | remote || { echo "::error::HQ acceptance failed. Staging returned to the previous release."; exit 1; }

@@ -126,6 +126,24 @@ code=0; HOME="$work/home" HQ_RUNTIME_ENV="$switches" bash "$repo/.github/scripts
 check 'the synthetic company can be used again' test "$code" = 0; (( code == 0 )) || tail -60 "$work/live.log"
 docker kill "$worker" >/dev/null; docker start "$worker" >/dev/null
 check 'a killed worker comes back and works' bash -c "HOME=$work/home HQ_RUNTIME_ENV=$switches bash $repo/.github/scripts/staging-hq-runtime.sh status | grep -q '\"applicable\":true'"
+# Releases that fail their HQ checks do not stay.
+good="$(docker image inspect -f '{{.Id}}' "$image")"; docker image tag "$good" ca-replica-good
+running() { echo "$(docker inspect -f '{{.Image}}' "$app") $(docker inspect -f '{{.Image}} {{.State.Status}}' "$worker")"; }
+variant() { printf 'FROM ca-replica-good\nUSER root\nRUN %s\n' "$1" | docker build -q -t "$image" - >/dev/null; docker image tag "$image" "$image-ref"; }
+variant 'echo "setInterval(() => {}, 1000);" > /app/src/hq-worker.js'
+code=0; part STAGING_REMOTE_SCRIPT > "$work/idle.log" 2>&1 || code=$?
+check 'a release whose HQ worker does nothing is refused' test "$code" != 0
+check 'and the previous release runs again, app and worker' test "$(running)" = "$good $good running"; [[ "$(running)" == "$good $good running" ]] || tail -40 "$work/idle.log"
+variant 'echo "throw new Error(1);" > /app/tests/hq/journey-cmo.test.js'
+code=0; part STAGING_REMOTE_SCRIPT > "$work/bad.log" 2>&1 || code=$?
+check 'a release with a working worker starts' test "$code" = 0
+rm -f "$work/home/hq/accepted"
+code=0; part STAGING_ACCEPTANCE_SCRIPT > "$work/refused.log" 2>&1 || code=$?
+check 'a release that fails a business journey is refused' test "$code" != 0
+check 'and the previous release runs again' test "$(running)" = "$good $good running"; [[ "$(running)" == "$good $good running" ]] || tail -40 "$work/refused.log"
+check 'it is not recorded as accepted' test ! -e "$work/home/hq/accepted"
+check 'the worker of the previous release works' bash -c "HOME=$work/home HQ_RUNTIME_ENV=$switches bash $repo/.github/scripts/staging-hq-runtime.sh status | grep -q '\"ok\":true'"
+docker image tag "$good" "$image"; docker image tag "$good" "$image-ref"
 off="$(base64 -d <<<"$switches" | sed -E 's/^(HQ_(READS|WRITES|WORKER))=true/\1=false/' | base64 -w0)"
 part STAGING_REMOTE_SCRIPT "$off" > "$work/off.log" 2>&1 || true
 check 'HQ can be switched off by the same route' bash -c "grep -q 'switched off' $work/off.log && docker exec $app printenv HQ_READS | grep -qx false"

@@ -10,6 +10,8 @@
 #                          the staging database that is dropped afterwards
 #   live                   the CMO journey through the running staging API, in the
 #                          synthetic company only; its accounts are closed after
+#   withdraw IMAGE         a release that failed its HQ checks: API, Mail worker and
+#                          HQ worker go back to IMAGE, the release before it
 #   status                 read-only
 #
 # Keys are created inside a Docker volume by the release image and never leave
@@ -144,6 +146,30 @@ live() {
   echo 'HQ runtime: the CMO journey passed on the running staging API'
 }
 
+withdraw() {
+  local image="$1" site=/var/www/admin-server-staging mail=/var/www/admin-server-staging-mail override="$HOME/docker-compose.github-staging.yml" mail_override="$HOME/docker-compose.github-staging-mail.yml" revision f
+  local -a files
+  docker image inspect "$image" >/dev/null 2>&1 || fail "the previous image $image is gone; the failed release keeps running"
+  echo "HQ runtime: withdrawing this release; returning to $image. The database stays as it is."
+  sed -i "s|^    image: .*|    image: $image|" "$override"
+  files=(-f docker-compose.yml -f "$override")
+  for f in docker-compose.mail-storage.yml docker-compose.product-admin-gateway.yml; do if [[ -f "$site/$f" ]]; then files+=(-f "$f"); fi; done
+  (cd "$site" && docker compose "${files[@]}" up -d --no-deps --no-build --pull never --force-recreate app)
+  if docker inspect admin-server-staging-mail-mail-worker >/dev/null 2>&1 && [[ -f "$mail_override" ]]; then
+    sed -i -E "s|^(    image: ).*|\1$image|; s|^(      MAIL_RELEASE_IMAGE: ).*|\1\"$image\"|" "$mail_override"
+    (cd "$mail" && docker compose -f docker-compose.yml -f "$mail_override" up -d --no-deps --no-build --pull never --force-recreate mail-worker)
+  fi
+  if docker run --rm --network none --entrypoint test "$image" -f /app/src/hq-worker.js; then
+    revision="$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")"
+    sed -i -E "s|^(    image: ).*|\1$image|; s|^(      HQ_BUILD_SHA: ).*|\1\"$revision\"|" "$DIR/docker-compose.yml"
+    docker compose -f "$DIR/docker-compose.yml" up -d --no-build --pull never --force-recreate hq-worker
+  else
+    docker rm -f "$WORKER" >/dev/null 2>&1 || true # that release has no HQ
+  fi
+  for _ in $(seq 1 40); do curl -fsS --max-time 4 http://127.0.0.1:4001/health >/dev/null 2>&1 && { echo 'HQ runtime: the previous release answers again'; return 0; }; sleep 3; done
+  fail 'the previous release does not answer'
+}
+
 status() {
   docker ps -a --filter "name=$WORKER" --format 'HQ worker: {{.Image}} {{.Status}}'
   docker volume ls --filter label=ca.environment=staging --format '{{.Name}}' | grep -- -hq- || true
@@ -155,6 +181,7 @@ case "${1:-}" in
   worker) worker "${2:?image}" "${3:?revision}" ;;
   journeys) journeys "${2:?image}" ;;
   live) live ;;
+  withdraw) withdraw "${2:?image}" ;;
   status) status ;;
-  *) echo 'usage: staging-hq-runtime.sh prepare|worker|journeys|live|status' >&2; exit 2 ;;
+  *) echo 'usage: staging-hq-runtime.sh prepare|worker|journeys|live|withdraw|status' >&2; exit 2 ;;
 esac
