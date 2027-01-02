@@ -102,15 +102,17 @@ function assertVersion(request, row) {
 }
 
 // System work (worker, scripts): same durability rules, no human actor.
-async function runSystem({ prisma, deps, action, entityId = null, correlationId = null, work }) {
-  return transact(prisma, async (tx) => {
-    const now = await deps.now(tx);
-    const hq = new HqContext({ db: tx, op: { id: `system:${action}`, action }, actor: entityId ? { entityId, personId: null } : null, policy: null, now, correlationId, deps, system: true });
-    const result = await work(hq);
-    if (Object.keys(hq.diff).length || result?.audit) await tx.hqAuditEntry.create({ data: auditRow(hq, { decision: "ALLOW", ...(result?.audit || {}) }) });
-    if (hq.events.length) await tx.hqOutbox.createMany({ data: hq.events });
-    return result;
-  });
+async function runSystem({ prisma, deps, work, ...rest }) {
+  return transact(prisma, async (tx) => systemWork(tx, { ...rest, deps, now: await deps.now(tx), work }));
 }
 
-module.exports = { runCommand, runSystem, transact, auditRow, assertVersion };
+// The same, inside a transaction the caller already holds.
+async function systemWork(tx, { deps, now, action, entityId = null, correlationId = null, work }) {
+  const hq = new HqContext({ db: tx, op: { id: `system:${action}`, action }, actor: entityId ? { entityId, personId: null } : null, policy: null, now, correlationId, deps, system: true });
+  const result = await work(hq);
+  if (Object.keys(hq.diff).length || result?.audit) await tx.hqAuditEntry.create({ data: auditRow(hq, { decision: "ALLOW", ...(result?.audit || {}) }) });
+  if (hq.events.length) await tx.hqOutbox.createMany({ data: hq.events });
+  return result;
+}
+
+module.exports = { runCommand, runSystem, systemWork, transact, auditRow, assertVersion };

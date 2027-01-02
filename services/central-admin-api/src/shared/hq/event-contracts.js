@@ -16,7 +16,7 @@ const EVENTS = Object.freeze({
   "execution.dispatch": "executions",
   "evidence.scan.requested": "evidence", "export.requested": "exports", "announcement.due": "announcements",
   "obligation.due": "notices", "review.due": "notices", "health.changed": "projections", "exception.changed": "notices",
-  "exit.step": "exits", "exit.step.failed": "projections", "ticket.changed": "notices", "custody.changed": "notices",
+  "exit.step": "exits", "account.mail.offboard": "exits", "exit.step.failed": "projections", "ticket.changed": "notices", "custody.changed": "notices",
   "matter.changed": "notices", "filing.changed": "notices", "corporate.changed": "projections", "session.revoked": "notices",
   "schedule.skipped": "projections", "change.scheduled": "executions", "change.applied": "projections", "obligation.changed": "notices",
 });

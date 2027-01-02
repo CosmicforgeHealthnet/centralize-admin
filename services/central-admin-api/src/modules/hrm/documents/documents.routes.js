@@ -14,6 +14,11 @@ const {
 
 const router = express.Router();
 
+// Your own documents, or anyone's with the HR documents permission. A tier
+// alone never opens another person's file.
+const view = requireSection("hrm", "documents", "VIEW");
+const ownOrPermitted = (req, res, next) => (req.params.employeeId === req.adminUser?.id ? next() : view(req, res, next));
+
 const documentUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 30 * 1024 * 1024 },
@@ -34,11 +39,13 @@ const documentUpload = multer({
 router.get(
   "/employees",
   requireTier("ADMIN"),
+  view,
   documentsController.getEmployees,
 );
 router.get(
   "/:employeeId",
   requireTier("EMPLOYEE"),
+  ownOrPermitted,
   documentsController.getEmployeeDocuments,
 );
 router.post(
@@ -58,6 +65,7 @@ router.delete(
 router.get(
   "/:employeeId/:docId/download",
   requireTier("EMPLOYEE"),
+  ownOrPermitted,
   documentsController.downloadDocument,
 );
 

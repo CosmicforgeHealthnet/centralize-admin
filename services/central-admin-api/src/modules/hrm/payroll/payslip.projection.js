@@ -67,4 +67,17 @@ function projectPayslip(payslip, evidence = []) {
   };
 }
 
-module.exports = { projectPayslip, loadPayEvidence, PAYSLIP_INCLUDE };
+// A payroll record is confirmed only through a confirmed payslip of its own.
+function projectPayroll(record, evidence = new Map()) {
+  const views = (record.payslips || []).map((p) => projectPayslip({ ...p, payrollRecord: record }, evidence.get(p.id)));
+  const confirmed = views.find((v) => v.paymentState === "CONFIRMED" && v.consistent);
+  const other = ["DISPUTED", "REVERSED"].map((state) => views.find((v) => v.paymentState === state)).find(Boolean);
+  const view = other || confirmed;
+  const paymentState = view?.paymentState || (record.status === "PENDING" ? "PENDING" : "UNKNOWN");
+  return { recordedStatus: record.status, paymentState, currency: view?.currency || null, verifiedAt: view?.verifiedAt || null };
+}
+
+// What an older client may print as the status: PAID only when proven.
+const safeStatus = ({ paymentState }) => (paymentState === "CONFIRMED" ? "PAID" : paymentState);
+
+module.exports = { projectPayslip, projectPayroll, safeStatus, loadPayEvidence, PAYSLIP_INCLUDE, PAYROLL_INCLUDE: { payslips: true } };

@@ -1,3 +1,4 @@
+const { Prisma } = require("../../../generated/admin-client");
 const { prisma } = require("../../../shared/config/database");
 const ApiError = require("../../../shared/utils/ApiError");
 const { createAuditLog } = require("../../../shared/middlewares/audit.middleware");
@@ -10,6 +11,8 @@ const {
   percentageChange,
   unsupportedEndpoint,
 } = require("../hrm.utils");
+
+const { projectPayslip, projectPayroll, safeStatus, loadPayEvidence, PAYSLIP_INCLUDE, PAYROLL_INCLUDE } = require("./payslip.projection");
 
 const PAYROLL_STATUSES = ["PAID", "PENDING"];
 
@@ -67,8 +70,11 @@ function previousMonthYear() {
   return { month, year };
 }
 
-function mapPayrollRow(record) {
+// `status` is safe to print: PAID needs verified evidence. `recordedStatus`
+// is what the payroll record says.
+function mapPayrollRow(record, evidence) {
   const employee = record.adminUser || {};
+  const payment = projectPayroll(record, evidence);
   return {
     id: record.id,
     adminUserId: record.adminUserId,
@@ -79,15 +85,17 @@ function mapPayrollRow(record) {
     department: employee.department || null,
     designation: employee.position || null,
     netPay: toNum(record.netPay),
-    status: record.status,
+    status: safeStatus(payment),
+    ...payment,
     avatarUrl: employee.avatarUrl || null,
     month: record.month,
     year: record.year,
   };
 }
 
-function mapPayslipRow(record) {
+function mapPayslipRow(record, evidence) {
   const employee = record.adminUser || {};
+  const payment = projectPayslip(record, evidence.get(record.id));
   return {
     id: record.id,
     adminUserId: record.adminUserId,
@@ -98,8 +106,16 @@ function mapPayslipRow(record) {
     netPay: toNum(record.netPay),
     paymentMethod: record.paymentMethod || null,
     paymentDate: formatDateOnly(record.paymentDate),
+    status: safeStatus(payment),
+    ...payment,
   };
 }
+
+const payslipRows = async (records) => {
+  const evidence = await loadPayEvidence(prisma, records.map((r) => r.id));
+  return records.map((r) => mapPayslipRow(r, evidence));
+};
+const payrollEvidence = (records) => loadPayEvidence(prisma, records.flatMap((r) => r.payslips.map((p) => p.id)));
 
 function mapDeductionRow(record) {
   const employee = record.adminUser || {};
@@ -175,11 +191,12 @@ class PayrollService {
       totalEmployees,
       totalPayroll,
       pendingPayroll,
-      paidPayroll,
+      recordedPaidPayroll,
       prevTotal,
       prevPending,
-      prevPaid,
       prevEmployees,
+      paidRecords,
+      prevPaidRecords,
     ] = await Promise.all([
       prisma.adminUser.count(),
       sumNetPay({ month: current.month, year: current.year }),
@@ -187,15 +204,22 @@ class PayrollService {
       sumNetPay({ month: current.month, year: current.year, status: "PAID" }),
       sumNetPay({ month: previous.month, year: previous.year }),
       sumNetPay({ month: previous.month, year: previous.year, status: "PENDING" }),
-      sumNetPay({ month: previous.month, year: previous.year, status: "PAID" }),
       prisma.adminUser.count(),
+      prisma.payrollRecord.findMany({ where: { month: current.month, year: current.year, payslips: { some: {} } }, include: PAYROLL_INCLUDE }),
+      prisma.payrollRecord.findMany({ where: { month: previous.month, year: previous.year, payslips: { some: {} } }, include: PAYROLL_INCLUDE }),
     ]);
+    // Paid means proven paid. What is only recorded as paid is shown apart.
+    const evidence = await payrollEvidence([...paidRecords, ...prevPaidRecords]);
+    const proven = (rows) => toNum(rows.filter((r) => projectPayroll(r, evidence).paymentState === "CONFIRMED").reduce((sum, r) => sum.plus(r.netPay), new Prisma.Decimal(0)));
+    const paidPayroll = proven(paidRecords);
+    const prevPaid = proven(prevPaidRecords);
 
     return {
       totalEmployees,
       totalPayroll,
       pendingPayroll,
       paidPayroll,
+      recordedPaidPayroll,
       changes: {
         totalPayrollChange: percentageChange(totalPayroll, prevTotal),
         pendingPayrollChange: percentageChange(pendingPayroll, prevPending),
@@ -219,15 +243,16 @@ class PayrollService {
       prisma.payrollRecord.count({ where }),
       prisma.payrollRecord.findMany({
         where,
-        include: { adminUser: { select: EMPLOYEE_SELECT } },
+        include: { ...PAYROLL_INCLUDE, adminUser: { select: EMPLOYEE_SELECT } },
         orderBy: { createdAt: "desc" },
         skip,
         take: limit,
       }),
     ]);
 
+    const evidence = await payrollEvidence(records);
     return {
-      data: records.map(mapPayrollRow),
+      data: records.map((r) => mapPayrollRow(r, evidence)),
       meta: buildMeta(total, page, limit),
     };
   }
@@ -240,7 +265,7 @@ class PayrollService {
     const [total, records] = await Promise.all([
       prisma.payslip.count(),
       prisma.payslip.findMany({
-        include: { adminUser: { select: EMPLOYEE_SELECT } },
+        include: { ...PAYSLIP_INCLUDE, adminUser: { select: EMPLOYEE_SELECT } },
         orderBy: [{ year: "desc" }, { month: "desc" }],
         skip,
         take: limit,
@@ -248,7 +273,7 @@ class PayrollService {
     ]);
 
     return {
-      data: records.map(mapPayslipRow),
+      data: await payslipRows(records),
       meta: buildMeta(total, page, limit),
     };
   }
@@ -328,7 +353,9 @@ class PayrollService {
         month: current.month,
         year: current.year,
       },
+      include: PAYROLL_INCLUDE,
     });
+    const payment = record && projectPayroll(record, await payrollEvidence([record]));
 
     const chartYear = Number(query.year) || current.year;
     const chartRecords = await prisma.payrollRecord.findMany({
@@ -367,7 +394,8 @@ class PayrollService {
             deductions: toNum(record.totalDeductions),
             grossPay: toNum(record.grossPay),
             netPay: toNum(record.netPay),
-            status: record.status,
+            status: safeStatus(payment),
+            ...payment,
             paymentDate: formatDateOnly(record.paymentDate),
             paymentMethod: record.paymentMethod || null,
             bankName: record.bankName || null,
@@ -390,7 +418,7 @@ class PayrollService {
       prisma.payslip.count({ where }),
       prisma.payslip.findMany({
         where,
-        include: { adminUser: { select: EMPLOYEE_SELECT } },
+        include: { ...PAYSLIP_INCLUDE, adminUser: { select: EMPLOYEE_SELECT } },
         orderBy: [{ year: "desc" }, { month: "desc" }],
         skip,
         take: limit,
@@ -398,7 +426,7 @@ class PayrollService {
     ]);
 
     return {
-      data: records.map(mapPayslipRow),
+      data: await payslipRows(records),
       meta: buildMeta(total, page, limit),
     };
   }
@@ -411,9 +439,10 @@ class PayrollService {
 
     const record = await prisma.payslip.findFirst({
       where: { id: payslipId, adminUserId: employee.id },
-      include: { adminUser: { select: EMPLOYEE_SELECT } },
+      include: { ...PAYSLIP_INCLUDE, adminUser: { select: EMPLOYEE_SELECT } },
     });
     if (!record) throw new ApiError(404, "Payslip not found");
+    const payment = projectPayslip(record, (await loadPayEvidence(prisma, [record.id])).get(record.id));
 
     return {
       id: record.id,
@@ -435,6 +464,8 @@ class PayrollService {
       bonus: toNum(record.bonus),
       deductions: record.deductionsJson || {},
       netPay: toNum(record.netPay),
+      status: safeStatus(payment),
+      ...payment,
     };
   }
 
@@ -617,9 +648,10 @@ class PayrollService {
 
     const records = await prisma.payrollRecord.findMany({
       where,
-      include: { adminUser: { select: EMPLOYEE_SELECT } },
+      include: { ...PAYROLL_INCLUDE, adminUser: { select: EMPLOYEE_SELECT } },
       orderBy: [{ year: "desc" }, { month: "desc" }],
     });
+    const evidence = await payrollEvidence(records);
 
     const csv = buildCsv(
       [
@@ -637,11 +669,14 @@ class PayrollService {
         { key: "grossPay", label: "Gross Pay" },
         { key: "netPay", label: "Net Pay" },
         { key: "status", label: "Status" },
+        { key: "recordedStatus", label: "Recorded Status" },
+        { key: "currency", label: "Currency" },
         { key: "paymentMethod", label: "Payment Method" },
         { key: "bankName", label: "Bank" },
       ],
       records.map((r) => {
         const employee = r.adminUser || {};
+        const payment = projectPayroll(r, evidence);
         return {
           employeeCode: null,
           name: employee.name || "",
@@ -656,7 +691,9 @@ class PayrollService {
           deductions: toNum(r.totalDeductions),
           grossPay: toNum(r.grossPay),
           netPay: toNum(r.netPay),
-          status: r.status,
+          status: safeStatus(payment),
+          recordedStatus: payment.recordedStatus,
+          currency: payment.currency || "",
           paymentMethod: r.paymentMethod || "",
           bankName: r.bankName || "",
         };

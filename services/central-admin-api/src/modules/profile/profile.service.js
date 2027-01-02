@@ -2,6 +2,7 @@ const { prisma } = require("../../shared/config/database");
 const { createAuditLog } = require("../../shared/middlewares/audit.middleware");
 const ApiError = require("../../shared/utils/ApiError");
 const notificationService = require("../notifications/notifications.service");
+const { visibleTasks } = require("../hq/lifecycle/legacy");
 
 const SENSITIVE_TIERS = ["SUPER", "EXECUTIVE"];
 
@@ -728,7 +729,7 @@ async updateReport({ adminUserId, reportId, file, title, body, note, req }) {
 
   async getMyTasks(adminUserId) {
     const tasks = await prisma.task.findMany({
-      where: { assigneeId: adminUserId },
+      where: { assigneeId: adminUserId, ...(await visibleTasks(prisma)) },
       select: {
         id: true,
         title: true,

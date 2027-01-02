@@ -11,18 +11,23 @@ const leavesRoutes = require("./leaves").router;
 const payrollRoutes = require("./payroll").router;
 const performanceRoutes = require("./performance").router;
 
+const { staffReadLimit } = require("../hq/lifecycle/legacy");
+
 const router = express.Router();
+const limit = staffReadLimit();
+// "mine" and "me" routes return the caller's own scope and stay open.
+const unlessOwn = (req, res, next) => (/^\/(me|mine)(\/|$)/.test(req.path) ? next() : limit(req, res, next));
 
 router.use(authenticate);
 
-router.use("/accounts", accountsRoutes);
-router.use("/employees", employeesRoutes);
-router.use("/departments", departmentsRoutes);
-router.use("/attendance", attendanceRoutes);
-router.use("/leaves", leavesRoutes);
-router.use("/payroll", payrollRoutes);
+router.use("/accounts", unlessOwn, accountsRoutes);
+router.use("/employees", unlessOwn, employeesRoutes);
+router.use("/departments", unlessOwn, departmentsRoutes);
+router.use("/attendance", unlessOwn, attendanceRoutes);
+router.use("/leaves", unlessOwn, leavesRoutes);
+router.use("/payroll", unlessOwn, payrollRoutes);
 router.use("/hiring", hiringRoutes);
-router.use("/performance", performanceRoutes);
-router.use("/documents", documentsRoutes);
+router.use("/performance", unlessOwn, performanceRoutes);
+router.use("/documents", unlessOwn, documentsRoutes);
 
 module.exports = router;

@@ -239,6 +239,13 @@ const announcements = (deps, event) => settle(deps, event, async (hq) => {
 
 // --- Exits ------------------------------------------------------------------
 async function exits(deps, event) {
+  // Mail left behind by an older account endpoint when Mail was unreachable.
+  if (event.type === "account.mail.offboard") {
+    const account = await deps.prisma.adminUser.findUnique({ where: { id: event.payload.accountId }, select: { status: true } });
+    // Access returned through a review since then: nothing is taken away again.
+    if (account && account.status !== "ACTIVE" && (await deps.offboardMail({ accountId: event.payload.accountId, actorId: null, trigger: "ACCOUNT_ENDED_RETRY" })).status === "FAILED") throw transient("MAIL_OFFBOARD_FAILED");
+    return settle(deps, event, async () => {});
+  }
   const { caseId, stepId, cutoff } = event.payload;
   if (cutoff) return settle(deps, event, async (hq) => {
     const row = await hq.raw("OFFBOARDING", caseId, { lock: true });
@@ -284,7 +291,7 @@ async function onDead(hq, event, code) {
     if (row?.state === "SCHEDULED") await hq.save("CHANGE", row, { state: "REVIEW_REQUIRED" });
   }
   let ownerId = null;
-  if (event.queue === "exits") {
+  if (event.queue === "exits" && payload.caseId) {
     const exit = await hq.raw("OFFBOARDING", payload.caseId);
     ownerId = exit?.createdBy || null;
     if (payload.stepId) {
