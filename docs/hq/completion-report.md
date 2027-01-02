@@ -17,13 +17,13 @@ The backend and its release path are built and tested. Staging still runs the ea
 | New tables, constraints, indexes, triggers | 96, 514, 554, 91 |
 | Migrations before and after | 44, 51 |
 
-## Tests before this release
+## Tests
 
 On disposable databases, with real PostgreSQL, Nginx and ClamAV, and an emulator for S3 and KMS.
 
 | Run | Result |
 | --- | --- |
-| Whole API suite | 1,928 tests. The first run had 1 failure and 4 skips; see below. |
+| Whole API suite in GitHub Actions, commit `65626d6` ([run 53321239541](https://github.com/CosmicforgeHealthnet/centralize-admin/actions/runs/53321239541)) | **1,928 tests, 1,928 passed, 0 failed, 0 skipped** |
 | HQ journeys through the built image, in a copy of the staging layout | All passed, including the CMO journey through the running API |
 | Release gate on a populated 44-file database | Passed: [migrations.md](migrations.md) lists the cases |
 | Previous release on the new schema | 8 of 8 |
@@ -31,8 +31,7 @@ On disposable databases, with real PostgreSQL, Nginx and ClamAV, and an emulator
 | Load, queue and worker failure | Every target met ([performance.md](performance.md)) |
 | Manifest, migration safety, secret scan, network guard, production dependency audit | Passed, no known vulnerability |
 
-- The failure was a guard on the older e-mail code, which HQ had changed. HQ no longer changes it, and the guard passes unedited.
-- Three skips needed Nginx; they passed after it was installed. One needs IPv6, which the test machine lacks; GitHub has it. CI now fails when any test is skipped.
+- CI now fails when any test is skipped. The nine tests skipped before this work all run there.
 - No test was removed, weakened or skipped.
 
 ## Regression of existing functions
@@ -55,7 +54,8 @@ Defects found and fixed are listed in [security.md](security.md#defects-found-an
 | --- | --- |
 | Why earlier deployments failed | The host compared each release with one fixed list of 44 migrations. That list could only be changed after a successful deployment, which needed the change first. |
 | Correction | A gate that verifies each release from its signed GitHub identity, its exact image and the accepted history. Later additive migrations need nobody on the host. |
-| Running release | The earlier one, `6d54360`. A refused release no longer touches it. |
+| First release with the new path | Tested and built as `admin-backend@sha256:d335337b53c4714c0c2df69292c69b2cd53cef4d99f630559cf8145b2181f5f7`, then refused: the gate is not installed yet. |
+| Running release | The earlier one, `6d54360`. The refused release did not touch or restart it. |
 | Migrations 45 to 51 | Not applied yet |
 | HQ worker, evidence volume, keys and switches | Set up by the deployment itself after the gate accepts the release |
 | Production and `main` | Not touched |
