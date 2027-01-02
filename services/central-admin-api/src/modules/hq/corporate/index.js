@@ -5,6 +5,7 @@
 
 const { op, t, z } = require("../registry");
 const resources = require("../../../shared/hq/resources");
+const { encodeCursor, decodeCursor } = require("../../../shared/hq/pagination");
 const { hqError, notFound } = require("../../../shared/hq/request-errors");
 const { Decimal, digest, plain } = require("../../../shared/hq/values");
 const { bumpEpoch } = require("../../../shared/auth/hq-actor");
@@ -331,14 +332,18 @@ op("GET", "/history", "history.read", { summary: "Effective versions of one item
     if (!resources.has(query.targetType) || !resources.get(query.targetType).history) throw notFound();
     if (query.at) return { items: [await hq.asOf(query.targetType, query.targetId, query.at)], meta: { asOf: query.at.toISOString(), coverage: "COMPLETE", nextCursor: null } };
     const row = await hq.load(query.targetType, query.targetId);
+    const limit = query.limit || 25;
+    const binding = { actor: hq.actor, route: hq.op.id, filters: { type: query.targetType, id: query.targetId }, sort: "revision" };
+    const now = { now: hq.now.getTime(), env: hq.deps.env };
+    const from = query.cursor ? decodeCursor(binding, query.cursor, now)[0] : null;
     const limits = hq.policy.match(resources.get(query.targetType).readAction, resources.get(query.targetType).dims, row)?.fields || [];
-    const rows = await hq.db.hqRevision.findMany({ where: { entityId: hq.entityId, resourceType: query.targetType, resourceId: query.targetId }, orderBy: { revision: "desc" }, take: 101 });
-    const items = rows.slice(0, 100).map((r, i) => {
+    const rows = await hq.db.hqRevision.findMany({ where: { entityId: hq.entityId, resourceType: query.targetType, resourceId: query.targetId, ...(from ? { revision: { lt: from } } : {}) }, orderBy: { revision: "desc" }, take: limit + 1 });
+    const items = rows.slice(0, limit).map((r, i) => {
       const before = rows[i + 1]?.snapshot || {};
       const changed = Object.keys(r.snapshot).filter((k) => !["updatedAt", "version"].includes(k) && JSON.stringify(r.snapshot[k]) !== JSON.stringify(before[k]) && (!limits.length || limits.includes(k)));
       return { revision: r.revision, validFrom: r.validFrom.toISOString(), recordedAt: r.recordedAt.toISOString(), reason: r.reason, changeId: r.changeId, changes: rows[i + 1] ? Object.fromEntries(changed.map((k) => [k, { from: before[k] ?? null, to: r.snapshot[k] ?? null }])) : {} };
     });
-    return { items, meta: { asOf: hq.now.toISOString(), coverage: rows.length > 100 ? "PARTIAL" : "COMPLETE", nextCursor: null } };
+    return { items, meta: { asOf: hq.now.toISOString(), coverage: "COMPLETE", nextCursor: rows.length > limit ? encodeCursor(binding, [items.at(-1).revision], now) : null } };
   } });
 
 // --- Obligations --------------------------------------------------------------------------

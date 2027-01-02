@@ -34,6 +34,65 @@ async function visitor({ origin, calls, concurrency }) {
   return { elapsed: performance.now() - started, rows: [...out] };
 }
 
+// Memory still in use after a full clean-up.
+function retained() {
+  require("node:v8").setFlagsFromString("--expose-gc");
+  const gc = require("node:vm").runInNewContext("gc");
+  gc(); gc();
+  return Math.round(process.memoryUsage().heapUsed / 1048576);
+}
+
+// What this process and its database use, sampled while the load runs.
+function meter(prisma, database) {
+  const { monitorEventLoopDelay } = require("node:perf_hooks");
+  const lag = monitorEventLoopDelay({ resolution: 10 });
+  lag.enable();
+  const begin = { heap: retained(), at: performance.now(), cpu: process.cpuUsage() };
+  const seen = { rss: 0, heap: 0, connections: 0, waiting: 0 };
+  const timer = setInterval(async () => {
+    const m = process.memoryUsage();
+    seen.rss = Math.max(seen.rss, m.rss); seen.heap = Math.max(seen.heap, m.heapUsed);
+    const [c] = await prisma.$queryRaw`SELECT count(*)::int AS n, count(*) FILTER (WHERE "wait_event_type" = 'Lock')::int AS w FROM pg_stat_activity WHERE "datname" = ${database}`.catch(() => [{ n: 0, w: 0 }]);
+    seen.connections = Math.max(seen.connections, c.n); seen.waiting = Math.max(seen.waiting, c.w);
+  }, 250);
+  return () => {
+    clearInterval(timer); lag.disable();
+    const used = process.cpuUsage(begin.cpu);
+    return { heapBeforeMb: begin.heap, heapPeakMb: Math.round(seen.heap / 1048576), heapAfterMb: retained(), processPeakMb: Math.round(seen.rss / 1048576), cpuCores: Number(((used.user + used.system) / 1000 / (performance.now() - begin.at)).toFixed(2)), eventLoopDelayP99Ms: Math.round(lag.percentile(99) / 1e6), connections: seen.connections, waitingForLocks: seen.waiting };
+  };
+}
+
+// 2,000 notices at once, three workers, one of them dying with its jobs.
+async function background(w, people, own) {
+  const { createHqWorker } = require("../../src/modules/hq/worker");
+  const { eventRow } = require("../../src/shared/hq/event-contracts");
+  const { claim } = require("../../src/modules/hq/worker/queue");
+  await w.worker.drain({ max: 100_000 });
+  const COUNT = Number(process.env.HQ_PERF_EVENTS) || 2000;
+  const now = new Date();
+  const TITLE = "Load notice";
+  await w.prisma.hqOutbox.createMany({ data: Array.from({ length: COUNT }, (_, i) => eventRow({ now }, "request.late", { aggregateType: "REQUEST", aggregateId: crypto.randomUUID(), entityId: w.entityId, payload: { recipients: [people[i % people.length].personId], title: TITLE, resource: { type: "WORK", id: own.get(people[i % people.length].personId) } } })) });
+  const lost = await claim(w.prisma, { workerId: "dies", limit: 10 });
+  const workers = [1, 2, 3].map((n) => createHqWorker({ deps: w.deps, workerId: `load-${n}`, logger: w.deps.logger }));
+  const begin = performance.now();
+  await Promise.all(workers.map((one) => one.drain({ max: 100_000 })));
+  const seconds = (performance.now() - begin) / 1000;
+  const waits = (await w.prisma.hqOutbox.findMany({ where: { type: "request.late", state: "DONE", occurredAt: now }, select: { finishedAt: true } })).map((e) => e.finishedAt - now);
+  const notices = () => w.prisma.hqNotice.count({ where: { title: TITLE, channel: "IN_APP" } });
+  const before = await notices();
+  await w.prisma.hqOutbox.updateMany({ where: { id: { in: lost.map((e) => e.id) } }, data: { leaseUntil: new Date(0) } });
+  const back = performance.now();
+  await w.worker.drain({ max: 1000 });
+  return { events: COUNT, workers: 3, perSecond: Math.round((COUNT - lost.length) / seconds), queueDelayMs: summary(waits), crashed: lost.length, heldUntilLeaseEnds: before === COUNT - lost.length, recoveredMs: Math.round(performance.now() - back), delivered: await notices(), lostOrRepeated: Math.abs(COUNT - await notices()) };
+}
+
+async function schedules(w) {
+  const { RULES } = require("../../src/modules/hq/worker/scheduler");
+  const out = {};
+  for (const rule of Object.keys(RULES)) { const begin = performance.now(); await w.worker.schedule([rule]); out[rule] = Math.round(performance.now() - begin); }
+  return out;
+}
+
 async function main() {
   // Counts every statement and remembers the slowest, for the query plans.
   const { Client } = require("pg");
@@ -100,6 +159,8 @@ async function main() {
     const call = ([name, , list, make], i) => { const p = pick(list, i); const [method, path, body] = make(p, i); return { name, method, path, body, token: p.token }; };
     const report = { environment: { node: process.version, postgres: (await w.prisma.$queryRaw`SELECT current_setting('server_version') AS v`)[0].v, cpus: require("node:os").cpus().length, api: "one process" }, size, concurrency: CONCURRENCY, limits: LIMITS, scenarios: [] };
 
+    const database = new URL(w.url).pathname.slice(1);
+    const stopMeter = meter(w.prisma, database);
     for (const s of scenarios.filter(([name]) => !process.env.HQ_PERF_ONLY || new RegExp(process.env.HQ_PERF_ONLY).test(name))) {
       // A founder alone may make 600 requests a minute, so that list is shorter.
       const samples = s[2].length === 1 ? Math.min(SAMPLES, 250) : SAMPLES;
@@ -128,8 +189,19 @@ async function main() {
       report.scenarios.push(entry);
       console.error(`${entry.passed ? "ok  " : "SLOW"} ${s[0].padEnd(32)} p50 ${entry.p50} p95 ${entry.p95} max ${entry.max} ms, ${entry.statements} statements, ${entry.perSecond}/s ${Object.keys(row.errors)[0] || ""}`);
     }
+    if (!process.env.HQ_PERF_ONLY) {
+      report.load = stopMeter();
+      const stop = meter(w.prisma, database);
+      report.background = await background(w, staff, own);
+      report.background.use = stop();
+      report.schedulesMs = await schedules(w);
+      await w.prisma.$executeRaw`SELECT pg_stat_force_next_flush()`.catch(() => {});
+      report.fullScans = await w.prisma.$queryRaw`SELECT "relname" AS "table", "seq_scan"::int AS "scans", ("seq_tup_read" / GREATEST("seq_scan", 1))::int AS "rowsEach", "n_live_tup"::int AS "rows", "idx_scan"::int AS "indexScans" FROM pg_stat_user_tables WHERE "n_live_tup" > 5000 ORDER BY "seq_tup_read" DESC LIMIT 12`;
+      console.error(JSON.stringify({ load: report.load, background: report.background, schedulesMs: report.schedulesMs, fullScans: report.fullScans }, null, 1));
+      if (report.background.lostOrRepeated) process.exitCode = 1;
+    }
     if (process.argv[2]) fs.writeFileSync(process.argv[2], `${JSON.stringify(report, null, 2)}\n`);
-    process.exitCode = report.scenarios.every((s) => s.passed) ? 0 : 1;
+    if (!report.scenarios.every((s) => s.passed)) process.exitCode = 1;
   } finally { await w.close(); }
 }
 
@@ -141,4 +213,4 @@ async function explain(url, { text, values }) {
 }
 
 if (process.env.HQ_PERF_CHILD) process.once("message", async (job) => process.send(await visitor(job)));
-else main().then(() => process.exit(), (error) => { console.error(error); process.exit(1); });
+else main().then(() => process.exit(process.exitCode || 0), (error) => { console.error(error); process.exit(1); });

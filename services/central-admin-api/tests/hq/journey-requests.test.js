@@ -109,7 +109,7 @@ test("request management journey", async (t) => {
     const request = await w.decide(made.id, [s.head, s.faye]);
     assert.notEqual(request.status, "APPROVED");
     assert.match(request.blockedReason, /MANDATE/);
-    assert.equal(await prisma.hqReservation.count(), 0);
+    assert.equal(await prisma.hqReservation.count({ where: { entityId: w.entityId } }), 0);
   });
 
   await step("a policy is drafted, simulated, reviewed, published and retired", async () => {
@@ -146,7 +146,7 @@ test("request management journey", async (t) => {
     const b = await s.eze.raw("POST", "/requests", { body, key });
     assert.equal(a.data.id, b.data.id);
     assert.equal((await s.eze.fail("POST", "/requests", { body: { ...body, purpose: "Another purpose" }, key })).code, "DUPLICATE_KEY_BODY");
-    assert.equal(await prisma.hqRequest.count({ where: { purpose: "Repeat safety" } }), 1);
+    assert.equal(await prisma.hqRequest.count({ where: { entityId: w.entityId, purpose: "Repeat safety" } }), 1);
   });
 
   await step("requests, policies and outcomes can be listed", async () => {
@@ -156,6 +156,6 @@ test("request management journey", async (t) => {
     const seen = (await s.eze.get("/requests?limit=100")).items.map((r) => r.id);
     const rows = await prisma.hqRequest.findMany({ where: { id: { in: seen } } });
     assert.ok(rows.length && rows.every((r) => [r.requesterId, r.beneficiaryId, r.assignedToId].includes(s.eze.personId)));
-    assert.ok(seen.length < await prisma.hqRequest.count());
+    assert.ok(seen.length < await prisma.hqRequest.count({ where: { entityId: w.entityId } }));
   });
 });

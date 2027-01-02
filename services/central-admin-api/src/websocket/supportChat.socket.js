@@ -1,9 +1,11 @@
 const { mainPrisma } = require("../shared/config/mainDatabase");
-const { prisma } = require("../shared/config/database");
-const jwt = require("jsonwebtoken");
+const { socketAccess } = require("./socket-access");
+
+const RECHECK_MS = 15_000;
 
 class SupportChatSocket {
-  constructor(io) {
+  constructor(io, { access = socketAccess() } = {}) {
+    this.access = access;
     this.io = io;
     this.onlineAgents = new Map(); // adminId -> socketId
   }
@@ -18,24 +20,21 @@ class SupportChatSocket {
 
         if (!token) return next(new Error("No token provided"));
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-        // Load admin from admin DB
-        const admin = await prisma.adminUser.findUnique({
-          where: { id: decoded.sub },
-        });
-
-        if (!admin || admin.status !== "ACTIVE") {
-          return next(new Error("Unauthorized"));
-        }
+        const { admin, still } = await this.access(token);
 
         socket.adminId = admin.id;
         socket.admin = admin;
+        socket.stillAllowed = () => still().then((fresh) => { socket.admin = fresh; return true; }, () => false);
         next();
       } catch (err) {
         next(new Error("Invalid token"));
       }
     });
+
+    // Access can end while the connection is open: an exit, a logout or an
+    // expired session closes it here, whether or not anything is being said.
+    this.recheck = setInterval(() => this.closeEnded().catch((err) => console.error("support socket recheck failed:", err.code || err.name)), RECHECK_MS);
+    this.recheck.unref();
 
     this.io.on("connection", (socket) => {
       console.log(`Admin agent connected: ${socket.admin.email}`);
@@ -45,7 +44,18 @@ class SupportChatSocket {
     console.log("Support chat WebSocket initialized");
   }
 
+  // Ends every connection (of one room, or of all) whose session no longer holds.
+  async closeEnded(room) {
+    const sockets = [...this.io.sockets.values()].filter((socket) => !room || socket.rooms.has(room));
+    await Promise.all(sockets.map(async (socket) => { if (!(await socket.stillAllowed())) socket.disconnect(true); }));
+  }
+
   handleConnection(socket) {
+    socket.use(async (_packet, next) => {
+      if (await socket.stillAllowed()) return next();
+      socket.disconnect(true);
+    });
+
     // Track agent
     this.onlineAgents.set(socket.adminId, socket.id);
 
@@ -170,6 +180,7 @@ class SupportChatSocket {
       });
 
       // Emit to everyone in the room (including sender for confirmation)
+      await this.closeEnded(roomId);
       this.io.to(roomId).emit("new_support_message", message);
     } catch (err) {
       console.error("handleSendMessage error:", err);

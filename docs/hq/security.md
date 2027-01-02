@@ -23,10 +23,16 @@ A hidden record answers 404, like one that does not exist. A visible record with
 | Check | Evidence | Result |
 | --- | --- | --- |
 | 40 departments, heads and employees see only their own | `isolation` | Pass |
-| Every operation without a session | `isolation`, all 243 | Refused |
-| Every operation with unknown fields, missing key or missing version | `isolation` | Refused |
-| Every operation outside an employee's rights | `isolation` | Refused |
-| Sensitive operations without recent two-factor | `isolation` | Refused |
+| Every operation without a session | `catalogue`, 243 of 243 | 401 |
+| Every operation that takes input, with unknown, missing or wrongly typed fields | `catalogue`, 147, 143 and 143 operations | 400 |
+| Every change to an existing record, without its version and with an old one | `catalogue`, 90 and 90 operations | 428, 412 |
+| Every operation that needs a duty, as an employee without it | `catalogue`, 152 of 152 | 403, nothing changed |
+| Every role on every operation outside its published actions | `isolation`, 2,344 of 2,344 combinations | 403 |
+| Every sensitive operation without recent two-factor | `catalogue`, 97 of 97 | 403, nothing changed |
+| Every record operation on an absent record, and on another company's, department's and product's record | `catalogue`, 126, 119, 119 and 119 operations | 404, or 403 where everyone may read it |
+| A SUPER tier with every older right, compared with a plain employee, on every operation | `boundaries` | No difference |
+| Older staff routes with enforcement on | `legacy-routes`, 84 of 84 | 403 |
+| Cookie session with a foreign origin, or a missing or wrong CSRF token | `boundaries` | 403 |
 | Two accounts, contractor, delegate, requester and beneficiary as reviewer | `integrity`, `journey-requests` | Refused |
 | Direct database changes to audit, ballots, decisions and signed versions | `migration` | Refused by PostgreSQL |
 | Deactivation through each older route | `legacy` | Sessions, tokens and HQ authority end at once |
@@ -45,7 +51,28 @@ A hidden record answers 404, like one that does not exist. A visible record with
 | Exported names could hold spreadsheet formulas | Code could run on opening | Neutralized |
 | A company could close while obligations were open | Lost obligations | Closure refused until settled |
 | A refusal was answered before its audit entry was saved | A crash in between could lose the entry | The entry is saved first |
+| A person who does not exist was answered differently on people and assignment routes | It could be used to test IDs | 404, as elsewhere |
+| A requester could split spending by writing different grouping keys | A spending limit could be passed | Linked by supplier, beneficiary and requester, whatever is written |
+| A repeated command that waited for the first answered with an older view | Two different answers to one command | The repeat reads the state again after waiting |
+| Platform faults had no owner and no operator could see them | Nobody would react | One issue per served company, with an owner |
+| E-mail choice and quiet hours were saved but never used | A setting without effect | Applied, or the page says it is not available |
+| A late service request and an ended policy exception told nobody | Missed deadlines | Escalated and announced once |
+| The support chat connection checked the wrong key and never checked again | Valid sessions could be refused, and an open connection outlived its session | The API's own session rule, repeated while the connection is open |
+| Invalid input on two older pages and a request from a foreign origin answered 500 | Looked like a fault | 400 and 403 |
+| HQ accepted bodies up to 64 KB | The specification says 10 KB | 10 KB |
+
+## The release path
+
+| Rule | How it is kept |
+| --- | --- |
+| GitHub has no root and no database access on staging | It can only ask the release gate, through a socket that one account may open |
+| A request counts only for this repository, `staging`, this workflow and this commit | Short-lived identity token, verified on the host |
+| SQL is never trusted because it arrived | It must equal the files of the commit, keep the accepted history and only add to the schema |
+| Nothing is marked as applied by hand | Backup, rehearsal, one application, schema comparison, then the receipt |
+| Keys never leave the host | Made by the release image inside a volume; only fingerprints are printed |
+
+Tested by `.github/scripts/tests`: `staging-release-gate-test.py`, `staging-release-gate-replica.sh`, `staging-lifecycle-test.sh` and `staging-deploy-replica.sh`.
 
 ## Limits of this report
 
-It was produced by the team that wrote the code, using automated tests. No independent penetration test was done. Evidence storage and virus scanning were tested with local substitutes, not with the staging services.
+It was produced by the team that wrote the code, using automated tests. No independent penetration test was done. Evidence storage and scanning were tested with a real volume and a real ClamAV, and with an emulator for S3 and KMS.

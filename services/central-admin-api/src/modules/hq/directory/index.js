@@ -323,7 +323,11 @@ op("GET", "/people/{id}/assignments", "appointment.read", { summary: "One person
       const held = grantScope ? await hq.db.hqGrant.findMany({ where: { AND: [grantScope, { appointmentId: a.id, revokedAt: null }] }, include: { roleVersionRef: { select: { name: true, revision: true } } } }) : [];
       return { officeTitle: a.officeRef.title, officeKind: a.officeRef.kind, departmentId: a.officeRef.departmentId, unitId: a.officeRef.unitId, roles: held.map((g) => ({ grantId: g.id, role: g.roleVersionRef.name, revision: g.roleVersionRef.revision, expiresAt: g.expiresAt })) };
     } });
-    if (!page.items.length) return page;
+    if (!page.items.length) {
+      // A person outside the caller's reach answers like one who does not exist.
+      if (!query.cursor && params.id !== hq.me && !(await hq.list("APPOINTMENT", { query: { limit: 1 }, where: { personId: params.id } })).items.length) await hq.load("PERSON", params.id);
+      return page;
+    }
     const accounts = (await hq.db.hqAccountLink.findMany({ where: { personId: params.id, linkStatus: "VERIFIED", validTo: null }, select: { adminUserId: true } })).map((l) => l.adminUserId);
     const projects = await hq.db.projectMember.findMany({ where: { adminUserId: { in: accounts } }, include: { project: { select: { id: true, title: true } } }, take: 20 });
     page.items[0].projects = projects.map((p) => p.project); // participation, never authority
@@ -393,10 +397,10 @@ op("POST", "/plans/{id}/submit", "plan.submit", { summary: "Send a plan for revi
 // --- Service catalogue --------------------------------------------------------------------------
 op("GET", "/services", "offer.read", { summary: "Published services", list: true, query: { category: t.label(80).optional(), query: t.label(80).optional() },
   async run(hq, { query }) {
-    const drafts = hq.policy.has("offer.manage");
-    const page = await hq.list("SERVICE", { query, where: { ...(drafts ? { status: { not: "RETIRED" } } : { status: "PUBLISHED" }), ...(query.category ? { category: query.category } : {}), ...(query.query ? { publicTitle: { contains: query.query, mode: "insensitive" } } : {}) }, map: async (row) => { const type = await hq.db.hqRequestType.findFirst({ where: { serviceOfferId: row.id, status: "PUBLISHED" } }); return { requestTypeId: type?.id || null, evidenceRequired: Boolean(type?.schema?.evidenceRequired), manages: Boolean(hq.policy.match("offer.manage", resources.get("SERVICE").dims, row)) }; } });
+    const managed = hq.where("SERVICE", "offer.manage");
+    const page = await hq.list("SERVICE", { query, where: { AND: [managed ? { OR: [{ status: "PUBLISHED" }, { AND: [{ status: { not: "RETIRED" } }, managed] }] } : { status: "PUBLISHED" }], ...(query.category ? { category: query.category } : {}), ...(query.query ? { publicTitle: { contains: query.query, mode: "insensitive" } } : {}) }, map: async (row) => { const type = await hq.db.hqRequestType.findFirst({ where: { serviceOfferId: row.id, status: "PUBLISHED" } }); return { requestTypeId: type?.id || null, evidenceRequired: Boolean(type?.schema?.evidenceRequired), manages: Boolean(hq.policy.match("offer.manage", resources.get("SERVICE").dims, row)) }; } });
     // A requester sees the public label, never the receiving team's setup.
-    return { items: page.items.filter((i) => i.status === "PUBLISHED" || i.manages).map((i) => (i.manages ? i : { id: i.id, version: i.version, status: i.status, publicTitle: i.publicTitle, category: i.category, firstResponseMins: i.firstResponseMins, requestTypeId: i.requestTypeId, evidenceRequired: i.evidenceRequired })), meta: page.meta };
+    return { items: page.items.map((i) => (i.manages ? i : { id: i.id, version: i.version, status: i.status, publicTitle: i.publicTitle, category: i.category, firstResponseMins: i.firstResponseMins, requestTypeId: i.requestTypeId, evidenceRequired: i.evidenceRequired })), meta: page.meta };
   } });
 op("POST", "/services", "offer.manage", { summary: "Draft a service", body: { departmentId: t.id, code: t.code, intakeType: t.code, ownerOfficeId: t.id, calendarId: t.id, responseMins: t.int(15, 100_000), escalationId: t.id, title: t.name.optional(), category: t.label(80).optional() },
   async run(hq, { body }) {

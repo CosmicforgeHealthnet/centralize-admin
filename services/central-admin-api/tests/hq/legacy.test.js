@@ -60,6 +60,40 @@ test("older entry points", async (t) => {
       assert.equal((await prisma.hqPerson.findUnique({ where: { id: person.personId } })).status, "SUSPENDED");
     }
   });
+  await step("an open live connection ends with the session", async () => {
+    const { EventEmitter } = require("node:events");
+    const SupportChat = require("../../src/websocket/supportChat.socket");
+    const { socketAccess } = require("../../src/websocket/socket-access");
+    // The real class and access rule, on connections without a network.
+    const io = Object.assign(new EventEmitter(), { sockets: new Map(), use(fn) { this.admit = fn; } });
+    const chat = new SupportChat(io, { access: socketAccess({ client: prisma }) });
+    chat.initialize();
+    t.after(() => clearInterval(chat.recheck));
+    const connect = (who) => new Promise((resolve, reject) => {
+      const socket = Object.assign(new EventEmitter(), { id: crypto.randomUUID(), rooms: new Set(["room"]), handshake: { auth: { token: who.token }, headers: {} }, use(fn) { this.guard = fn; }, disconnect() { io.sockets.delete(this.id); this.closed = true; } });
+      io.admit(socket, (error) => { if (error) return reject(error); io.sockets.set(socket.id, socket); io.emit("connection", socket); return resolve(socket); });
+    });
+    const leaver = await w.signIn((await account("liveleaver", { tier: "ADMIN" })).id);
+    const stays = await connect(s.admin);
+    const ends = await connect(leaver);
+    await chat.closeEnded();
+    assert.deepEqual([stays.closed, ends.closed], [undefined, undefined]);
+    const r = await call(s.hr, "PATCH", `/api/admin-users/${leaver.accountId}/deactivate`, {});
+    assert.equal(r.status, 200);
+    let passed = false;
+    const late = ends.guard([], () => { passed = true; });
+    await late;
+    assert.deepEqual([passed, ends.closed], [false, true], "nothing more is accepted");
+    await assert.rejects(connect(leaver), /Invalid token/);
+    io.sockets.set(ends.id, Object.assign(ends, { closed: false }));
+    await chat.closeEnded("room");
+    assert.deepEqual([stays.closed, ends.closed], [undefined, true], "nothing more is delivered");
+  });
+  await step("invalid input on the older pages is a clear refusal, not a server error", async () => {
+    const r = await call(s.hr, "PATCH", `/api/admin-users/${s.dev.id}`, { tier: "KING" });
+    assert.deepEqual([r.status, r.body.errors[0].field], [400, "tier"]);
+    assert.equal((await call(s.hr, "POST", `/api/admin-users/${s.dev.id}/reset-password`, {})).status, 400);
+  });
   await step("reactivating the login does not restore HQ access", async () => {
     for (const [method, path, body] of [["PATCH", "/api/hrm/accounts/:id/status", { status: "ACTIVE" }], ["PUT", "/api/hrm/accounts/:id", { status: "ACTIVE" }], ["PUT", "/api/hrm/employees/:id/employment", { status: "ACTIVE" }], ["PATCH", "/api/admin-users/:id/activate", {}]]) {
       const r = await call(s.hr, method, path.replace(":id", s.One.accountId), body);
@@ -165,7 +199,9 @@ test("older entry points", async (t) => {
     for (let i = 0; i < 2; i += 1) await w.worker.schedule(["payConflicts"]);
     const issues = await prisma.hqExceptionCase.findMany({ where: { kind: "PAY_EVIDENCE_CONFLICT" } });
     assert.equal(issues.length, 1);
-    assert.ok(!JSON.stringify(issues[0]).includes("800"));
+    // No amount in anything readable; random IDs, the digest and times may hold any digits.
+    const { id, entityId, resourceId, ownerId, fingerprint, ...readable } = issues[0];
+    assert.ok(!/800/.test(JSON.stringify(readable, (_k, v) => (/^\d{4}-\d\d-\d\dT/.test(v) ? undefined : v))), JSON.stringify(readable));
   });
   await step("a report never carries a live spreadsheet formula", async () => {
     await prisma.adminUser.update({ where: { id: s.dev.id }, data: { name: "=HYPERLINK(\"http://x\")" } });

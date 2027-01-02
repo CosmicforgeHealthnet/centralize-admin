@@ -52,6 +52,7 @@ async function main({ env = process.env } = {}) {
   const { authSchema } = require("./shared/auth");
   const deps = createHqDeps({ prisma, env, config, logger, authSchema });
   deps.offboardMail = createMailOffboarder({ prisma, env });
+  deps.sendNoticeEmail = createNoticeMailer();
   Object.assign(deps, createProbes({ prisma, env }));
   const begin = async () => {
     if (!(await deps.schema.isReady()) || !(await authSchema.isReady())) return false;
@@ -88,6 +89,17 @@ function createMailOffboarder({ prisma, env }) {
   };
 }
 
+// Fixed wording: an e-mail preview must never show what the notice is about.
+// The same transport and sender as the older notices, with a message ID of its
+// own: a repeated delivery can be recognised.
+async function sendNotice(mail) {
+  const transporter = await require("./shared/config/mailer").createTransporter();
+  await transporter.sendMail({ from: `"${process.env.EMAIL_FROM_NAME || "Cosmicforge Admin"}" <${process.env.EMAIL_FROM}>`, ...mail });
+}
+function createNoticeMailer(send = sendNotice) {
+  return ({ to, messageId }) => send({ to, messageId: `<hq-${messageId}@notices.cosmicforge>`, subject: "You have a new update in CosmicForge HQ", html: "<p>Something in CosmicForge HQ needs your attention. Sign in and open your inbox to see it.</p><p>You receive this because you chose e-mail notices. You can change that in your preferences.</p>" });
+}
+
 if (require.main === module) main().catch((error) => { logger.error(`[HQWorker] fatal: ${error.message}`); process.exit(1); });
 
-module.exports = { main, createMailOffboarder, createProbes };
+module.exports = { main, createMailOffboarder, createNoticeMailer, createProbes };

@@ -52,12 +52,16 @@ async function presentResult(hq, { type, id, status, extra }) {
 async function runCommand({ prisma, op, identity, request, deps, correlationId }) {
   const bodyDigest = digest({ method: op.method, target: request.routeTarget, entity: identity.entityId || null, assignment: identity.assignmentId || null, version: request.ifMatch ?? null, body: request.body ?? null });
   return transact(prisma, async (tx) => {
-    const now = await deps.now(tx);
-    const actor = await resolveActor(tx, { ...identity, now });
-    const policy = await policyFor(tx, actor, deps);
-    const hq = new HqContext({ db: tx, op, actor, policy, now, correlationId, deps });
-    hq.request = request;
-    if (!policy.has(op.action)) throw hqError("SCOPE_DENIED");
+    const open = async () => {
+      const at = await deps.now(tx);
+      const who = await resolveActor(tx, { ...identity, now: at });
+      const context = new HqContext({ db: tx, op, actor: who, policy: await policyFor(tx, who, deps), now: at, correlationId, deps });
+      context.request = request;
+      if (!context.policy.has(op.action)) throw hqError("SCOPE_DENIED");
+      return context;
+    };
+    const hq = await open();
+    const { now, actor, policy } = hq;
 
     const scope = { entityId: actor.entityId, actorId: actor.personId, method: op.method, routeTarget: request.routeTarget, key: request.idempotencyKey };
     const claimed = await tx.$queryRaw`INSERT INTO "hq_receipts" ("id","entity_id","actor_id","method","route_target","key","digest","status","created_at","expires_at")
@@ -66,7 +70,10 @@ async function runCommand({ prisma, op, identity, request, deps, correlationId }
     if (!claimed.length) {
       const receipt = await tx.hqReceipt.findFirst({ where: scope });
       if (!receipt || receipt.digest !== bodyDigest) throw hqError("DUPLICATE_KEY_BODY");
-      const data = { ...(await presentResult(hq, { type: receipt.responseType, id: receipt.responseId, extra: receipt.extra })), ...(op.reveal ? await op.reveal(hq, receipt.responseId) : {}) };
+      // The twin may have waited here for the first to commit. Its own clock and
+      // authority are older than the result it returns, so both are read again.
+      const later = await open();
+      const data = { ...(await presentResult(later, { type: receipt.responseType, id: receipt.responseId, extra: receipt.extra })), ...(op.reveal ? await op.reveal(later, receipt.responseId) : {}) };
       return { httpStatus: receipt.httpStatus, data, replayed: true, type: receipt.responseType, id: receipt.responseId, version: receipt.responseVersion };
     }
 

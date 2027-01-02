@@ -78,6 +78,8 @@
     "mail:client:generate": "node scripts/mail/generate-web-client.js",
     "mail:client:check": "node scripts/mail/generate-web-client.js --check",
     "hq:worker": "node src/hq-worker.js",
+    "hq:traceability": "node scripts/hq/traceability.js",
+    "hq:acceptance": "node scripts/hq/acceptance.js",
     "hq:contract": "node scripts/hq/contract.js",
     "hq:seed:check": "node scripts/hq/seed.js --check",
     "hq:seed": "node scripts/hq/seed.js",

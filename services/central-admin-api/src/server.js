@@ -119,6 +119,7 @@ const startServer = async () => {
   let intelligenceSchedulers = null;
   let advertisingExecution = null;
   let mailWatchdog = null;
+  let hqWatch = null;
   try {
     const socialConfig = validateSocialOperationsEnvironment();
     logger.info(
@@ -158,6 +159,9 @@ const startServer = async () => {
       logger.warn(`[MailOps] API alert watchdog not started: ${error?.message}`);
     }
 
+    hqWatch = require("./modules/hq/platform/watch").createWorkerWatch({ deps: app.locals.hq, logger });
+    hqWatch.start();
+
     server.listen(PORT, () => {
       logger.info(
         `Admin server running on port ${PORT} [${process.env.NODE_ENV}]` +
@@ -180,6 +184,7 @@ const startServer = async () => {
         }
         await advertisingExecution?.shutdownWorkers();
         await mailWatchdog?.stop?.().catch(() => {});
+        hqWatch?.stop();
         await intelligenceSchedulers?.stop();
         await marketingSyncCron?.stop();
         await prisma.$disconnect();

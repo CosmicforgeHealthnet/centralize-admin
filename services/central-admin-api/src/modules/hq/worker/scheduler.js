@@ -13,7 +13,7 @@ const approvals = require("../requests/approvals");
 const execution = require("../requests/execution");
 const appointments = require("../directory/appointments");
 const exceptions = require("../platform/exceptions");
-const { holders, requireStaff } = require("../people");
+const { holders, requireStaff, activeAppointments } = require("../people");
 const { nextOccurrence } = require("../calendar");
 const { once } = require("./queue");
 const { projectPayslip, loadPayEvidence, PAYSLIP_INCLUDE } = require("../../hrm/payroll/payslip.projection");
@@ -98,6 +98,38 @@ const RULES = {
       const waiting = row.claimedBy || row.assigneeId;
       const recipients = waiting ? [waiting, row.alternateId] : await approvals.candidates(hq, { step: row, request: row.requestRef, payload: row.requestVersionRef.normalizedPayload });
       hq.emit("review.due", { aggregateType: "STEP", aggregateId: id, aggregateVersion: row.version, payload: { recipients: recipients.filter(Boolean), title: "A decision is overdue", resource: { type: "REQUEST", id: row.requestId } } });
+      return true;
+    });
+  },
+  // A service nobody picked up in its published response time goes to the
+  // office the department named for that.
+  async responses({ prisma, now, each }) {
+    const due = await prisma.$queryRaw`SELECT r."id", r."entity_id" AS "entityId" FROM "hq_requests" r
+      WHERE r."respond_by" < ${now} AND r."assigned_to_id" IS NULL AND r."status" IN ('IN_REVIEW', 'APPROVED', 'EXECUTING', 'BLOCKED')
+        AND NOT EXISTS (SELECT 1 FROM "hq_exception_cases" c WHERE c."entity_id" = r."entity_id" AND c."kind" = 'SERVICE_RESPONSE_LATE' AND c."resource_id" = r."id"::text)
+      ORDER BY r."respond_by" LIMIT 200`;
+    return each(due, "hq_requests", async (hq, id) => {
+      const row = await hq.db.hqRequest.findUnique({ where: { id }, include: { typeVersionRef: { include: { serviceOfferRef: true } } } });
+      if (row.assignedToId || !(await firstTime(hq, "response.late", id, row.respondBy.toISOString()))) return false;
+      const offer = row.typeVersionRef.serviceOfferRef;
+      const staff = offer?.escalationId ? await activeAppointments(hq.db, { entityId: hq.entityId, officeId: offer.escalationId, at: hq.now }) : [];
+      const people = [...new Set(staff.map((a) => a.personId))].filter((p) => p !== row.requesterId);
+      hq.emit("request.late", { aggregateType: "REQUEST", aggregateId: id, aggregateVersion: row.version, payload: { requestId: id, recipients: people, title: "A service request passed its response time", resource: { type: "SERVICE_REQUEST", id } } });
+      await exceptions.raise(hq, { kind: "SERVICE_RESPONSE_LATE", severity: people.length ? "WARNING" : "HIGH", title: "A service request passed its response time", departmentId: row.destinationDepartmentId, resourceType: "REQUEST", resourceId: id, ownerId: people[0] || null });
+      return true;
+    });
+  },
+  // A policy exception stops counting at its own end, whether or not a renewal
+  // is being reviewed. The people concerned are told once.
+  async exceptionsEnded({ prisma, now, each }) {
+    const ended = await prisma.$queryRaw`SELECT r."id", r."entity_id" AS "entityId" FROM "hq_requests" r JOIN "hq_request_versions" v ON v."id" = r."current_version_id"
+      WHERE r."family" = 'POLICY_EXCEPTION' AND r."status" IN ('APPROVED', 'SUCCEEDED') AND v."normalized_payload"->'fields'->>'endsAt' <= ${now.toISOString()}
+        AND NOT EXISTS (SELECT 1 FROM "hq_outbox" o WHERE o."aggregate_id" = r."id"::text AND o."type" = 'request.ended')
+      ORDER BY r."updated_at" LIMIT 200`;
+    return each(ended, "hq_requests", async (hq, id) => {
+      const row = await hq.db.hqRequest.findUnique({ where: { id }, include: { requestStepRequestIdList: { where: { claimedBy: { not: null } }, select: { claimedBy: true } } } });
+      if (!(await firstTime(hq, "exception.ended", row.currentVersionId))) return false;
+      hq.emit("request.ended", { aggregateType: "REQUEST", aggregateId: id, aggregateVersion: row.version, payload: { requestId: id, recipients: [...new Set([row.requesterId, ...row.requestStepRequestIdList.map((s) => s.claimedBy)])], title: "An approved exception has ended", resource: { type: "REQUEST", id } } });
       return true;
     });
   },

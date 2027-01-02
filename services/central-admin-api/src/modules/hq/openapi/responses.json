@@ -3886,7 +3886,7 @@
          "null",
          "string"
         ],
-        "format": "uuid"
+        "format": "text"
        },
        "resourceType": {
         "types": [
@@ -4022,6 +4022,7 @@
     },
     "ownerName": {
      "types": [
+      "null",
       "string"
      ],
      "format": "text"
@@ -4506,7 +4507,6 @@
     "operationId",
     "permittedActions",
     "purpose",
-    "result",
     "rowCount",
     "status",
     "type",
@@ -5506,6 +5506,7 @@
     },
     "assigneeName": {
      "types": [
+      "null",
       "string"
      ],
      "format": "text"
@@ -8591,6 +8592,7 @@
     },
     "myVote": {
      "types": [
+      "null",
       "string"
      ],
      "format": "text"
@@ -11728,6 +11730,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -13452,6 +13460,7 @@
        },
        "requestTypeId": {
         "types": [
+         "null",
          "string"
         ],
         "format": "uuid"
@@ -13467,6 +13476,66 @@
         "types": [
          "integer",
          "null"
+        ]
+       },
+       "calendarId": {
+        "format": "uuid",
+        "types": [
+         "null",
+         "string"
+        ]
+       },
+       "code": {
+        "format": "text",
+        "types": [
+         "null",
+         "string"
+        ]
+       },
+       "departmentId": {
+        "format": "uuid",
+        "types": [
+         "null",
+         "string"
+        ]
+       },
+       "escalationId": {
+        "format": "uuid",
+        "types": [
+         "null",
+         "string"
+        ]
+       },
+       "intakeType": {
+        "format": "text",
+        "types": [
+         "null",
+         "string"
+        ]
+       },
+       "manages": {
+        "types": [
+         "boolean"
+        ]
+       },
+       "queueOfficeId": {
+        "format": "uuid",
+        "types": [
+         "null",
+         "string"
+        ]
+       },
+       "revision": {
+        "types": [
+         "integer",
+         "null"
+        ]
+       },
+       "updatedAt": {
+        "format": "date-time",
+        "types": [
+         "null",
+         "string"
         ]
        }
       },
@@ -14969,6 +15038,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -15531,6 +15606,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -15969,6 +16050,12 @@
     "version": {
      "types": [
       "integer",
+      "null"
+     ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
       "null"
      ]
     }
@@ -17130,6 +17217,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -17723,6 +17816,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -18196,6 +18295,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -18625,6 +18730,12 @@
     "version": {
      "types": [
       "integer",
+      "null"
+     ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
       "null"
      ]
     }
@@ -20203,6 +20314,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -20963,6 +21080,12 @@
     "version": {
      "types": [
       "integer",
+      "null"
+     ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
       "null"
      ]
     }
@@ -21857,6 +21980,12 @@
     "version": {
      "types": [
       "integer",
+      "null"
+     ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
       "null"
      ]
     }
@@ -22764,6 +22893,12 @@
     "version": {
      "types": [
       "integer",
+      "null"
+     ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
       "null"
      ]
     }
@@ -29202,6 +29337,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -29496,6 +29637,12 @@
     "version": {
      "types": [
       "integer",
+      "null"
+     ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
       "null"
      ]
     }
@@ -31681,6 +31828,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -31974,6 +32127,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -32265,6 +32424,12 @@
     "version": {
      "types": [
       "integer",
+      "null"
+     ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
       "null"
      ]
     }
@@ -32620,6 +32785,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -32966,6 +33137,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -33241,6 +33418,12 @@
     "version": {
      "types": [
       "integer",
+      "null"
+     ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
       "null"
      ]
     }
@@ -33568,6 +33751,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -33867,6 +34056,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -34158,6 +34353,12 @@
     "version": {
      "types": [
       "integer",
+      "null"
+     ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
       "null"
      ]
     }
@@ -37032,6 +37233,12 @@
       "integer",
       "null"
      ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
+      "null"
+     ]
     }
    },
    "required": [
@@ -38261,6 +38468,12 @@
     "version": {
      "types": [
       "integer",
+      "null"
+     ]
+    },
+    "exceptionInForce": {
+     "types": [
+      "boolean",
       "null"
      ]
     }
@@ -41374,12 +41587,100 @@
       "string"
      ],
      "format": "uuid"
+    },
+    "actorId": {
+     "format": "uuid",
+     "types": [
+      "null",
+      "string"
+     ]
+    },
+    "body": {
+     "format": "text",
+     "types": [
+      "null",
+      "string"
+     ]
+    },
+    "cycle": {
+     "types": [
+      "integer",
+      "null"
+     ]
+    },
+    "endAt": {
+     "format": "date-time",
+     "types": [
+      "null",
+      "string"
+     ]
+    },
+    "fromPersonId": {
+     "format": "uuid",
+     "types": [
+      "null",
+      "string"
+     ]
+    },
+    "kind": {
+     "format": "text",
+     "types": [
+      "null",
+      "string"
+     ]
+    },
+    "mentionIds": {
+     "items": null,
+     "types": [
+      "array",
+      "null"
+     ]
+    },
+    "minutes": {
+     "types": [
+      "integer",
+      "null"
+     ]
+    },
+    "proofIds": {
+     "items": null,
+     "types": [
+      "array",
+      "null"
+     ]
+    },
+    "recordedAt": {
+     "format": "date-time",
+     "types": [
+      "null",
+      "string"
+     ]
+    },
+    "startAt": {
+     "format": "date-time",
+     "types": [
+      "null",
+      "string"
+     ]
+    },
+    "supersedesId": {
+     "format": "uuid",
+     "types": [
+      "null",
+      "string"
+     ]
+    },
+    "toPersonId": {
+     "format": "uuid",
+     "types": [
+      "null",
+      "string"
+     ]
     }
    },
    "required": [
     "id",
     "permittedActions",
-    "status",
     "workId"
    ]
   }
@@ -43648,6 +43949,11 @@
       "string"
      ],
      "format": "text"
+    },
+    "emailAvailable": {
+     "types": [
+      "boolean"
+     ]
     }
    },
    "required": [

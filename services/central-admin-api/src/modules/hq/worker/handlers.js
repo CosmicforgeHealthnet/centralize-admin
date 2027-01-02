@@ -20,6 +20,8 @@ const exceptions = require("../platform/exceptions");
 const exporter = require("../platform/exports");
 const { accountOf } = require("../people");
 const { finish, once } = require("./queue");
+const { isQuiet } = require("../calendar");
+const { inForce } = require("../platform/settings-rule");
 
 const EXPORT_TTL_MS = 24 * 3_600_000;
 const transient = (code) => Object.assign(new Error(code), { code, transient: true });
@@ -48,7 +50,41 @@ async function notice(hq, { eventId, personId, category, title, resource = null,
   const adminUserId = await accountOf(hq.db, personId, { required: false });
   if (!adminUserId) return null;
   const legacy = await notifications.createNotificationWithClient(hq.db, { adminUserId, icon: ICON[category] || "check", title, subtitle: "CosmicForge HQ" });
-  return hq.db.hqNotice.create({ data: { ...key, entityId: hq.entityId ?? null, category, title, mandatory, resourceType: resource?.type || null, resourceId: resource?.id || null, notificationId: legacy.id } });
+  const row = await hq.db.hqNotice.create({ data: { ...key, entityId: hq.entityId ?? null, category, title, mandatory, resourceType: resource?.type || null, resourceId: resource?.id || null, notificationId: legacy.id } });
+  await alsoByEmail(hq, [row]);
+  return row;
+}
+
+// The optional second channel. It is a separate event, so a mail outage never
+// holds an in-app notice back, and it says only that something is waiting.
+async function alsoByEmail(hq, rows) {
+  if (!hq.deps.config.noticeEmail || !rows.length) return;
+  const wanted = new Set((await hq.db.hqPreference.findMany({ where: { personId: { in: rows.map((r) => r.personId) }, channels: { array_contains: ["EMAIL"] } }, select: { personId: true } })).map((p) => p.personId));
+  for (const r of rows) if (wanted.has(r.personId)) hq.emit("notice.email", { aggregateType: "NOTICE", aggregateId: r.id, payload: { noticeId: r.id } });
+}
+
+// Own quiet hours first, then the company's. Mandatory notices go at any time.
+async function quietNow(hq, personId) {
+  const own = await hq.db.hqPreference.findUnique({ where: { personId } });
+  const company = own?.quietHours || !hq.entityId ? null : await hq.db.hqSettingVersion.findFirst({ where: { entityId: hq.entityId, departmentId: null, key: "quietHours", ...inForce(hq.now) }, orderBy: { revision: "desc" } });
+  return isQuiet(own?.quietHours || company?.typedValue, hq.now, own?.zone || "UTC");
+}
+
+async function noticeEmail(deps, event) {
+  const plan = await runSystem({ prisma: deps.prisma, deps, action: event.type, entityId: event.entityId, correlationId: event.correlationId, async work(hq) {
+    const row = await hq.db.hqNotice.findUnique({ where: { id: event.payload.noticeId } });
+    const key = row && { sourceEventId: row.sourceEventId, personId: row.personId, channel: "EMAIL" };
+    if (!row || row.readAt || row.state !== "DELIVERED" || await hq.db.hqNotice.findUnique({ where: { sourceEventId_personId_channel: key } })) return null;
+    const preference = await hq.db.hqPreference.findUnique({ where: { personId: row.personId } });
+    const accountId = preference?.channels.includes("EMAIL") && await accountOf(hq.db, row.personId, { required: false });
+    const account = accountId && await hq.db.adminUser.findUnique({ where: { id: accountId }, select: { email: true, status: true } });
+    if (account?.status !== "ACTIVE") return null;
+    const resource = row.resourceType ? { type: row.resourceType, id: row.resourceId } : null;
+    if (!row.mandatory && !(await readable(hq, row.personId, resource))) return null;
+    return { to: account.email, quiet: !row.mandatory && await quietNow(hq, row.personId), record: { ...key, entityId: row.entityId, category: row.category, title: row.title, mandatory: row.mandatory, resourceType: row.resourceType, resourceId: row.resourceId } };
+  } });
+  if (plan && !plan.quiet) await deps.sendNoticeEmail({ to: plan.to, messageId: event.eventId }).catch(() => { throw transient("NOTICE_EMAIL_FAILED"); });
+  return settle(deps, event, async (hq) => { if (plan) await hq.db.hqNotice.create({ data: { ...plan.record, state: plan.quiet ? "SUPPRESSED" : "DELIVERED" } }); });
 }
 
 // Obsolete reminders never arrive: the step, work or request moved on.
@@ -98,7 +134,7 @@ async function deliver(hq, event) {
 
 const suppressSteps = (hq, requestId) => hq.db.hqNotice.updateMany({ where: { resourceType: "REQUEST", resourceId: requestId, category: "DECISION", readAt: null, state: "DELIVERED" }, data: { state: "SUPPRESSED" } });
 
-const notices = (deps, event) => settle(deps, event, async (hq) => {
+const notices = (deps, event) => event.type === "notice.email" ? noticeEmail(deps, event) : settle(deps, event, async (hq) => {
   if (["decision.recorded", "request.outcome"].includes(event.type)) {
     const open = await hq.db.hqRequestStep.count({ where: { requestId: event.payload.requestId, state: { in: ["READY", "CLAIMED"] } } });
     if (!open) await suppressSteps(hq, event.payload.requestId);
@@ -234,6 +270,7 @@ const announcements = (deps, event) => settle(deps, event, async (hq) => {
   await hq.db.notification.createMany({ data: rows.map((r) => ({ id: r.notificationId, adminUserId: accounts.get(r.personId), icon: "bell", title: row.title, subtitle: "CosmicForge HQ", isRead: false })) });
   await hq.db.hqNotice.createMany({ data: rows.map((r) => ({ id: r.noticeId, entityId: hq.entityId, personId: r.personId, category: "ANNOUNCEMENT", sourceEventId: event.eventId, title: row.title, resourceType: "ANNOUNCEMENT", resourceId: row.id, notificationId: r.notificationId })) });
   await hq.db.hqDelivery.createMany({ data: [...rows.map((r) => ({ entityId: hq.entityId, announcementId: row.id, recipientId: r.personId, state: "DELIVERED", attempt: 1, deliveredAt: hq.now, noticeId: r.noticeId })), ...people.filter((id) => !accounts.has(id)).map((id) => ({ entityId: hq.entityId, announcementId: row.id, recipientId: id, state: "SUPPRESSED", attempt: 1 }))] });
+  await alsoByEmail(hq, rows.map((r) => ({ id: r.noticeId, personId: r.personId })));
   await hq.save("ANNOUNCEMENT", row, { state: "PUBLISHED" });
 });
 

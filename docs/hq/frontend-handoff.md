@@ -19,6 +19,9 @@ No page, layout, navigation or style changed in Phase 1. This is what a later fr
 | Edited meanwhile | `412 STALE_VERSION`: reload and let the person compare |
 | Missing version | `428 PRECONDITION_REQUIRED`: send `If-Match` |
 | Switched off | `503 POLICY_UNAVAILABLE`: say HQ is not available here |
+| Size | A JSON body may be 10 KB. Larger text belongs in an uploaded file; `413` means too large. |
+| Policy exceptions | `exceptionInForce` on a request: `true` in force, `false` ended or not started, `null` not an exception |
+| E-mail notices | `emailAvailable` on the preferences says whether e-mail can be chosen here |
 | Unknown | Show `UNKNOWN` as unknown, never as zero, paid or healthy |
 
 ## Files

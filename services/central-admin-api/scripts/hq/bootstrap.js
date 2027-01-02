@@ -15,14 +15,22 @@ const { seedGlobal, seedEntity, TEMPLATES } = require("../../src/modules/hq/seed
 const grants = require("../../src/modules/hq/access/grants");
 const { main, readInput, assertTarget } = require("./common");
 
+const SYNTHETIC = "SYN-";
+
 const INPUT = z.strictObject({
   database: z.string().min(1).max(63), environment: t.environment, changeReference: t.label(200, 6),
-  company: z.strictObject({ code: t.code, legalName: t.name, country: t.country, currency: t.currency, zone: t.zone, registrationRef: t.reference.optional() }),
+  // A synthetic company proves a staging release. It has a fixed ID, so the
+  // runtime can be limited to it, and it never stands in the way of the real one.
+  synthetic: z.literal(true).optional(),
+  company: z.strictObject({ id: t.id.optional(), code: t.code, legalName: t.name, country: t.country, currency: t.currency, zone: t.zone, registrationRef: t.reference.optional() }),
   founder: z.strictObject({ accountId: t.id, title: t.name }), alternate: z.strictObject({ accountId: t.id, title: t.name }),
   reviewers: z.array(t.id).length(2), departments: z.union([z.literal("ALL"), z.array(z.string().regex(/^D\d{2}$/))]).optional(),
 }).superRefine((v, ctx) => {
   const people = [v.founder.accountId, v.alternate.accountId];
   if (new Set(people).size !== 2) ctx.addIssue({ code: "custom", message: "The alternate must be a different person from the Founder" });
+  if (Boolean(v.synthetic) !== v.company.code.startsWith(SYNTHETIC)) ctx.addIssue({ code: "custom", message: `Codes starting with ${SYNTHETIC} are for synthetic companies, and only for them` });
+  if (v.synthetic && v.environment !== "STAGING") ctx.addIssue({ code: "custom", message: "A synthetic company exists only in staging" });
+  if (!v.synthetic && v.company.id) ctx.addIssue({ code: "custom", message: "Only a synthetic company has a chosen ID" });
   if (new Set(v.reviewers).size !== 2 || v.reviewers.includes(v.founder.accountId)) ctx.addIssue({ code: "custom", message: "Two different reviewers, neither the Founder, are required" });
 });
 
@@ -32,9 +40,12 @@ async function bootstrap({ prisma, deps, input: raw, apply = false }) {
   const input = parsed.data;
   await assertTarget(prisma, deps, input);
   const inputHash = digest(input);
-  const done = await prisma.hqTransitionRun.findFirst({ where: { kind: "BOOTSTRAP", dryRun: false, state: "COMPLETED" } });
+  // The real root and each synthetic one are separate; the kind tells them apart.
+  const kind = input.synthetic ? "BOOTSTRAP_SYNTHETIC" : "BOOTSTRAP";
+  const rival = { parentId: null, ...(input.synthetic ? { code: input.company.code } : { NOT: { code: { startsWith: SYNTHETIC } } }) };
+  const done = await prisma.hqTransitionRun.findFirst({ where: { kind, dryRun: false, state: "COMPLETED", ...(input.synthetic ? { inputHash } : {}) } });
   if (done?.inputHash === inputHash) return { ok: true, applied: false, unchanged: true, runId: done.id, counts: done.counts };
-  if (done || await prisma.hqEntity.count({ where: { parentId: null } })) throw new Error("A root company already exists. Bootstrap never replaces it");
+  if (done || await prisma.hqEntity.count({ where: rival })) throw new Error("A root company already exists. Bootstrap never replaces it");
 
   for (const id of new Set([input.founder.accountId, input.alternate.accountId, ...input.reviewers])) {
     const account = await prisma.adminUser.findUnique({ where: { id }, select: { status: true, mfaEnrollment: { select: { enrolledAt: true } } } });
@@ -45,17 +56,17 @@ async function bootstrap({ prisma, deps, input: raw, apply = false }) {
   const departments = input.departments === "ALL" ? TEMPLATES.map((d) => d.code) : input.departments || [];
   const plan = { rootCompanies: 1, people: 2, appointments: 2, groupGrants: 2, plannedDepartments: departments.length };
   if (!apply) {
-    await prisma.hqTransitionRun.upsert({ where: { kind_inputHash_dryRun: { kind: "BOOTSTRAP", inputHash, dryRun: true } }, create: { kind: "BOOTSTRAP", inputHash, dryRun: true, counts: plan, state: "COMPLETED", finishedAt: new Date(), changeReference: input.changeReference, targetEnvironment: input.environment }, update: { counts: plan, finishedAt: new Date() } });
+    await prisma.hqTransitionRun.upsert({ where: { kind_inputHash_dryRun: { kind, inputHash, dryRun: true } }, create: { kind, inputHash, dryRun: true, counts: plan, state: "COMPLETED", finishedAt: new Date(), changeReference: input.changeReference, targetEnvironment: input.environment }, update: { counts: plan, finishedAt: new Date() } });
     return { ok: true, applied: false, plan, inputHash };
   }
   return runSystem({ prisma, deps, action: "bootstrap", work: async (hq) => {
     await hq.db.$queryRawUnsafe("SELECT pg_advisory_xact_lock(hashtextextended('hq:bootstrap', 0))::text");
-    if (await hq.db.hqEntity.count({ where: { parentId: null } })) throw new Error("A root company already exists. Bootstrap never replaces it");
-    const run = await hq.create("MIGRATION_RUN", { kind: "BOOTSTRAP", inputHash, dryRun: false, counts: plan, changeReference: input.changeReference, targetEnvironment: input.environment });
+    if (await hq.db.hqEntity.count({ where: rival })) throw new Error("A root company already exists. Bootstrap never replaces it");
+    const run = await hq.create("MIGRATION_RUN", { kind, inputHash, dryRun: false, counts: plan, changeReference: input.changeReference, targetEnvironment: input.environment });
     await seedGlobal(hq.db);
     const { company } = input;
     // The root company is its own group.
-    const entityId = require("node:crypto").randomUUID();
+    const entityId = company.id || require("node:crypto").randomUUID();
     const groupId = entityId;
     hq.actor = { entityId, personId: null };
     await hq.create("ENTITY", { id: entityId, groupId, code: company.code, legalName: company.legalName, kind: "GROUP", country: company.country, baseCurrency: company.currency, zone: company.zone, registrationRef: company.registrationRef || null, state: "ACTIVE", validFrom: hq.now }, { reason: "Recorded bootstrap" });
@@ -81,4 +92,4 @@ async function bootstrap({ prisma, deps, input: raw, apply = false }) {
 }
 
 if (require.main === module) main(({ prisma, deps, args }) => bootstrap({ prisma, deps, input: readInput(args.input), apply: args.apply }));
-module.exports = { bootstrap, INPUT };
+module.exports = { bootstrap, INPUT, SYNTHETIC };

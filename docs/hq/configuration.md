@@ -1,6 +1,6 @@
 # Environment configuration
 
-Names and meaning only. Values belong in the staging env file or secret manager and never in the repository. `services/central-admin-api/.env.example` holds the same list.
+Names and meaning only. Secret values never go into the repository. On staging the switches come from `infrastructure/hq/staging-runtime.env`, which is reviewed and deployed like code, and the keys are made on the host by the deployment. `services/central-admin-api/.env.example` holds the same list.
 
 ## Switches
 
@@ -30,22 +30,27 @@ These fixes on older routes do not depend on any switch: no account deletion, se
 | --- | --- | --- |
 | `HQ_EVIDENCE_STORAGE_DIR` | no | Absolute directory on a mounted, backed-up volume. The API and the worker must both mount it at the same path. |
 | `HQ_EVIDENCE_ENCRYPTION_KEYS` | **yes** | Keyring, `h1:<base64 of 32 bytes>`, comma-separated. Keep old keys while files use them. |
+| `HQ_EVIDENCE_ENCRYPTION_KEYS_FILE` | no | Path of an owner-only file with the same keyring. Used when the variable above is empty. Staging uses this. |
+| `AUTH_MFA_ENCRYPTION_KEYS_FILE` | no | The same for the two-factor keyring |
 | `HQ_EVIDENCE_ENCRYPTION_ACTIVE_KEY` | no | ID of the key for new files, such as `h1`. |
 | `HQ_EVIDENCE_CLAMD_HOST`, `HQ_EVIDENCE_CLAMD_PORT` | no | ClamAV daemon. Port defaults to 3310. |
 
 Without the directory or keys, uploads answer 503. Without the scanner, files stay quarantined and cannot be downloaded. Neither case is reported as success.
 
-## Worker container
+## Notices by e-mail
 
-| Variable | Where | Meaning |
+| Variable | Default | Meaning |
 | --- | --- | --- |
-| `HQ_WORKER_NETWORK` | `.env` beside the worker's compose file | Docker network of the staging app |
-| `HQ_WORKER_IMAGE` | set by the workflow | The image the API runs |
+| `HQ_NOTICE_EMAIL` | off | `true` lets people choose e-mail notices. They use the account e-mail sender (`EMAIL_*`) and say only that something is waiting. |
+
+The specification asks for the existing Mail queue. Mail has no system sender until an owner sets up a mailbox for one (decision B8), so HQ uses the sender that already delivers invitations and password resets.
 
 ## Tests only
 
 | Variable | Meaning |
 | --- | --- |
 | `HQ_TEST_DATABASE_URL` | Disposable local PostgreSQL for `tests/hq` |
+| `HQ_COVERAGE_DIR` | Records what each test proved, for `npm run hq:acceptance` |
+| `HQ_DEPLOYED_ORIGIN` | Runs the journeys against an API that is already running |
 | `HQ_SHAPES_DIR` | Records response shapes for the OpenAPI document |
-| `HQ_PERF_SAMPLES`, `HQ_PERF_ONLY`, `HQ_PERF_SQL` | Load exercise |
+| `HQ_PERF_SAMPLES`, `HQ_PERF_ONLY`, `HQ_PERF_SQL`, `HQ_PERF_EVENTS` | Load exercise |

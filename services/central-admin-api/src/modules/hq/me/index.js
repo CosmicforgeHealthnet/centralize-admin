@@ -15,7 +15,8 @@ const { zoned, localDate, addDays } = require("../calendar");
 const { OPEN } = require("../work/service");
 
 const DAY = 86_400_000;
-resources.define("PREFERENCE", { model: "HqPreference", status: null, tenant: false, readAction: "self.preferences", dims: { self: ["personId"] }, fields: ["locale", "zone", "channels", "quietHours", "updatedAt"] });
+resources.define("PREFERENCE", { model: "HqPreference", status: null, tenant: false, readAction: "self.preferences", dims: { self: ["personId"] }, fields: ["locale", "zone", "channels", "quietHours", "updatedAt"],
+  extend: async (row, hq) => ({ emailAvailable: hq.deps.config.noticeEmail }) });
 resources.define("SAVED_VIEW", { model: "HqSavedView", status: null, readAction: "self.view", dims: { self: ["ownerId"] }, fields: ["name", "type", "filters", "sort", "updatedAt"] });
 resources.define("FOLLOW", { model: "HqFollow", status: "state", readAction: "self.follow", dims: { self: ["ownerId"] }, fields: ["targetType", "targetId", "updatedAt"] });
 resources.define("NOTICE", { model: "HqNotice", status: "state", tenant: false, readAction: "self.inbox", scopeWhere: (hq) => ({ OR: [{ entityId: hq.entityId }, { entityId: null }] }), dims: { self: ["personId"] }, orderBy: { field: "createdAt", dir: "desc" }, fields: ["category", "mandatory", "title", "resourceType", "resourceId", "createdAt", "readAt", "ackAt"] });

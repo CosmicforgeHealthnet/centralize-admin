@@ -12,7 +12,9 @@ HQ is a module of the existing API: `services/central-admin-api/src/modules/hq`,
 | `src/modules/hq/seed/`, `actions.js` | 40 departments, 19 roles, 13 policies, 13 request types, 195 actions |
 | `src/shared/auth/hq-actor.js`, `hq-policy.js` | Who is acting, and what one grant allows |
 | `src/shared/hq/` | Transaction, context, validation, paging, errors |
-| `scripts/hq/` | Seed, bootstrap, reconcile, access comparison, contract |
+| `scripts/hq/` | Seed, bootstrap, reconcile, access comparison, contract, requirements, operation acceptance, runtime keys and checks |
+| `.github/scripts/staging-hq-runtime.sh`, `infrastructure/hq/` | What a staging deployment sets up for HQ, and its switches |
+| `.github/scripts/ca-staging-release-gate.py` | The host's check of each release and its migrations |
 
 Every operation passes the same steps: session, input check, company and position, two-factor, authority, version, change, audit, event, response. A new operation is one `op(...)` entry; it cannot skip a step.
 
@@ -28,7 +30,7 @@ Every operation passes the same steps: session, input check, company and positio
 | An export expires after 24 hours and downloads once | Short exposure |
 | A health reading older than 90 seconds is unknown | A stopped check is not a healthy one |
 | HQ does not connect to the legacy Main database, even to test it | The specification forbids relying on it |
-| The worker is a separate container, installed once and then kept on the API's image | A worker fault cannot take the API down |
+| The worker is a separate container that every deployment puts on the API's image | A worker fault cannot take the API down |
 
 ## Changes to older routes
 
@@ -40,6 +42,8 @@ Active without any switch:
 - Payslips say paid only with matching evidence.
 - HR documents are visible to their owner, or with the `hrm/documents` view right.
 - Exported text can no longer start a spreadsheet formula.
+- A support chat connection ends with its session.
+- Invalid input on the administrator and notification pages answers 400 instead of 500, and a foreign origin 403.
 
 ## Checks
 
@@ -47,5 +51,6 @@ Active without any switch:
 cd services/central-admin-api
 npm run hq:contract        # document, router and register agree
 npm run hq:seed:check      # seed data is complete
+npm run hq:traceability    # every requirement names code and a test that exist
 npm run test:hq            # needs a disposable local PostgreSQL
 ```

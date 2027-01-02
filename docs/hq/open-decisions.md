@@ -13,15 +13,14 @@ None of these could be settled in code. Until each is done, the related part sta
 | B5 | Which source proves a payment | Finance | Pay shows as recorded or unknown, never paid |
 | B6 | Signatories, legal boundaries and obligation owners for each company | Company secretary and Legal | No mandate exists |
 | B7 | Review intervals, the longest emergency term, retention periods and sponsors for service identities | Security and Legal | The defaults in the seeded policies apply |
+| B8 | Which mailbox sends HQ notices through Mail, and whether e-mail notices are wanted at all | Mail owner | Notices appear in the app only (`HQ_NOTICE_EMAIL` is off) |
 
 ## Work on the staging host
 
 | ID | Dependency | Who can do it | Until then |
 | --- | --- | --- | --- |
-| E1 | The host's migration policy must list the 51-file manifest | Operator with root on the staging host ([runbook, step 2](deployment-runbook.md)) | The gate refuses every new API image and restores the previous one. This happened on 2 January 2027. |
-| E2 | HQ switches in the staging env file | Operator | HQ answers 503 |
-| E3 | HQ worker container | Operator, once | No background work |
-| E4 | Evidence volume, encryption key and ClamAV | Operator | Uploads answer 503, or files stay quarantined |
+| E1 | One installation of the release gate, as root | A person who may run the privileged staging workflow ([runbook, step 2](deployment-runbook.md#one-time-install-the-release-gate)) | The earlier gate refuses every release with more than 44 migrations and the previous image stays |
+| E4 | A second copy, off the host, of the evidence files and, separately, of the key volume | Operator | One copy a day is kept on the same host; losing the host loses the files |
 | E5 | The legacy Main DEV database was already failing before this work | Its owner | Older dashboard figures stay degraded; HQ does not use it |
 
 ## Phase boundaries

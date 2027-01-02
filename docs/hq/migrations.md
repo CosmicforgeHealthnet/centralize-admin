@@ -35,6 +35,11 @@ Run on disposable PostgreSQL 16 by `tests/hq/migration.test.js` and the existing
 | Previous API release (`6d54360`) on the new schema | Pass, see [Rollback rehearsal](#rollback-rehearsal) |
 | Manifest order, digest and Admin database target | `db:manifest:verify`, `db:replay:verify`, `db:admin:guard` and the migration CI tests pass |
 | Wrong database, environment or changed order | Refused before anything is read |
+| The release gate with all 51 files, from a populated 44-file database: backup, rehearsal, one application each, comparison, receipt | Pass (`staging-release-gate-replica.sh`) |
+| The gate with a changed earlier file, a file that drops something, a foreign or expired token, or another commit | Refused, and the running release stays |
+| The next additive migration through the gate, without a new installation | Pass |
+| A release interrupted between two files | The next run applies only what is missing |
+| After activation the running release compares receipts, checksums and tables with its own files | `scripts/release/verify-schema.js`, part of every staging deployment |
 
 ## Rollback rehearsal
 

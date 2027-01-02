@@ -12,7 +12,7 @@ const EVENTS = Object.freeze({
   "work.assigned": "notices", "work.returned": "notices", "work.submitted": "notices", "work.completed": "notices", "work.cancelled": "notices",
   "work.commented": "notices", "work.overdue": "notices",
   "request.submitted": "notices", "step.ready": "notices", "decision.recorded": "notices", "request.superseded": "projections",
-  "request.assigned": "notices", "request.outcome": "notices", "execution.unknown": "notices", "execution.confirmed": "notices",
+  "request.assigned": "notices", "request.late": "notices", "request.ended": "notices", "notice.email": "notices", "request.outcome": "notices", "execution.unknown": "notices", "execution.confirmed": "notices",
   "execution.dispatch": "executions",
   "evidence.scan.requested": "evidence", "export.requested": "exports", "announcement.due": "announcements",
   "obligation.due": "notices", "review.due": "notices", "health.changed": "projections", "exception.changed": "notices",

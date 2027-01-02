@@ -1369,6 +1369,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -1697,6 +1699,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "decisions", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -1868,6 +1872,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -2021,6 +2027,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -2183,6 +2191,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -2330,6 +2340,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -2477,6 +2489,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -2630,6 +2644,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -2873,6 +2889,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "closure", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executedByHq", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -3020,6 +3038,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -3882,6 +3902,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -4309,6 +4331,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -5326,6 +5350,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["id", "permittedActions", "purpose", "updatedAt", "version"]
         "202":
           description: "Accepted. Follow statusUrl; the change is not applied yet"
@@ -5497,6 +5523,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["id", "permittedActions", "purpose", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -5887,6 +5915,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requesterId", "requesterName", "respondBy", "status", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -7031,6 +7061,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "digest", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requestId", "requestVersionId", "requesterId", "requesterName", "respondBy", "status", "statusUrl", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -7491,6 +7523,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "digest", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requestId", "requestVersionId", "requesterId", "requesterName", "respondBy", "status", "statusUrl", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -7750,6 +7784,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "digest", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requestId", "requestVersionId", "requesterId", "requesterName", "respondBy", "status", "statusUrl", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -8033,6 +8069,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "digest", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requestId", "requestVersionId", "requesterId", "requesterName", "respondBy", "status", "statusUrl", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -8614,6 +8652,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "digest", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requestId", "requestVersionId", "requesterId", "requesterName", "respondBy", "status", "statusUrl", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -8781,6 +8821,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "digest", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requestId", "requestVersionId", "requesterId", "requesterName", "respondBy", "status", "statusUrl", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -10284,6 +10326,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "digest", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requestId", "requestVersionId", "requesterId", "requesterName", "respondBy", "status", "statusUrl", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -11005,7 +11049,7 @@ paths:
                       motionVersion:
                         type: ["integer", "null"]
                       myVote:
-                        type: "string"
+                        type: ["string", "null"]
                       outcome:
                         description: "Structured detail; its content depends on the type of record"
                       permittedActions:
@@ -14241,6 +14285,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "digest", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requestId", "requestVersionId", "requesterId", "requesterName", "respondBy", "status", "statusUrl", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -15630,6 +15676,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["departmentId", "id", "permittedActions", "status", "updatedAt", "version"]
         "202":
           description: "Accepted. Follow statusUrl; the change is not applied yet"
@@ -15763,6 +15811,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["departmentId", "id", "permittedActions", "status", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -16167,6 +16217,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["departmentId", "id", "permittedActions", "status", "updatedAt", "version"]
         "202":
           description: "Accepted. Follow statusUrl; the change is not applied yet"
@@ -16321,6 +16373,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["departmentId", "id", "permittedActions", "status", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -17236,12 +17290,35 @@ paths:
                             publicTitle:
                               type: ["string", "null"]
                             requestTypeId:
-                              type: "string"
+                              type: ["string", "null"]
                               format: "uuid"
                             status:
                               type: ["string", "null"]
                             version:
                               type: ["integer", "null"]
+                            calendarId:
+                              type: ["string", "null"]
+                              format: "uuid"
+                            code:
+                              type: ["string", "null"]
+                            departmentId:
+                              type: ["string", "null"]
+                              format: "uuid"
+                            escalationId:
+                              type: ["string", "null"]
+                              format: "uuid"
+                            intakeType:
+                              type: ["string", "null"]
+                            manages:
+                              type: "boolean"
+                            queueOfficeId:
+                              type: ["string", "null"]
+                              format: "uuid"
+                            revision:
+                              type: ["integer", "null"]
+                            updatedAt:
+                              type: ["string", "null"]
+                              format: "date-time"
                           required: ["category", "evidenceRequired", "firstResponseMins", "id", "publicTitle", "requestTypeId", "status", "version"]
                     required: ["items"]
                   meta:
@@ -17617,6 +17694,8 @@ paths:
                         format: "date-time"
                       version:
                         type: ["integer", "null"]
+                      exceptionInForce:
+                        type: ["boolean", "null"]
                     required: ["assignedDueAt", "assignedToId", "beneficiaryId", "beneficiaryName", "blockedReason", "closedAt", "createdAt", "currentRevision", "currentVersionId", "departmentId", "destinationDepartmentId", "digest", "draft", "dueAt", "executions", "family", "id", "parentRelation", "parentRequestId", "permittedActions", "purpose", "readiness", "requestId", "requestVersionId", "requesterId", "requesterName", "respondBy", "status", "statusUrl", "submittedVersion", "typeKey", "typeVersionId", "updatedAt", "version"]
         default:
           $ref: "#/components/responses/Error"
@@ -20830,7 +20909,42 @@ paths:
                       workId:
                         type: ["string", "null"]
                         format: "uuid"
-                    required: ["id", "permittedActions", "status", "workId"]
+                      actorId:
+                        type: ["string", "null"]
+                        format: "uuid"
+                      body:
+                        type: ["string", "null"]
+                      cycle:
+                        type: ["integer", "null"]
+                      endAt:
+                        type: ["string", "null"]
+                        format: "date-time"
+                      fromPersonId:
+                        type: ["string", "null"]
+                        format: "uuid"
+                      kind:
+                        type: ["string", "null"]
+                      mentionIds:
+                        type: ["array", "null"]
+                        items: {}
+                      minutes:
+                        type: ["integer", "null"]
+                      proofIds:
+                        type: ["array", "null"]
+                        items: {}
+                      recordedAt:
+                        type: ["string", "null"]
+                        format: "date-time"
+                      startAt:
+                        type: ["string", "null"]
+                        format: "date-time"
+                      supersedesId:
+                        type: ["string", "null"]
+                        format: "uuid"
+                      toPersonId:
+                        type: ["string", "null"]
+                        format: "uuid"
+                    required: ["id", "permittedActions", "workId"]
         default:
           $ref: "#/components/responses/Error"
   "/work/{id}/time":
@@ -22777,6 +22891,8 @@ paths:
                         type: ["integer", "null"]
                       zone:
                         type: ["string", "null"]
+                      emailAvailable:
+                        type: "boolean"
                     required: ["channels", "id", "locale", "permittedActions", "quietHours", "updatedAt", "version", "zone"]
         default:
           $ref: "#/components/responses/Error"
@@ -24891,7 +25007,6 @@ paths:
                               type: ["string", "null"]
                             resourceId:
                               type: ["string", "null"]
-                              format: "uuid"
                             resourceType:
                               type: ["string", "null"]
                             severity:
@@ -24968,7 +25083,7 @@ paths:
                         type: ["string", "null"]
                         format: "uuid"
                       ownerName:
-                        type: "string"
+                        type: ["string", "null"]
                       permittedActions:
                         type: "array"
                         items:
@@ -26222,7 +26337,7 @@ paths:
                         type: ["string", "null"]
                       version:
                         type: ["integer", "null"]
-                    required: ["bytes", "createdAt", "departmentId", "expiresAt", "failureCode", "fields", "filter", "id", "operationId", "permittedActions", "purpose", "result", "rowCount", "status", "type", "version"]
+                    required: ["bytes", "createdAt", "departmentId", "expiresAt", "failureCode", "fields", "filter", "id", "operationId", "permittedActions", "purpose", "rowCount", "status", "type", "version"]
         default:
           $ref: "#/components/responses/Error"
   "/it/catalogue":
@@ -26718,7 +26833,7 @@ paths:
                         type: ["string", "null"]
                         format: "uuid"
                       assigneeName:
-                        type: "string"
+                        type: ["string", "null"]
                       createdAt:
                         type: ["string", "null"]
                         format: "date-time"

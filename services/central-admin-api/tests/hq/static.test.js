@@ -24,3 +24,7 @@ test("no HQ source is a stub", () => {
 test("HQ never opens a product database or bridge itself", () => {
   for (const file of files) assert.doesNotMatch(fs.readFileSync(file, "utf8"), /BRIDGE_(URL|TOKEN)|_DATABASE_URL|new PrismaClient|require\("pg"\)/, path.relative(root, file));
 });
+test("every requirement names code and a test that exist", () => {
+  require("../../src/modules/hq");
+  assert.deepEqual(require("../../scripts/hq/traceability").build().problems, []);
+});

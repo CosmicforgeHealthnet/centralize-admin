@@ -41,10 +41,16 @@ resources.define("REQUEST", {
     return {
       requesterName: people.get(row.requesterId) || null, beneficiaryName: people.get(row.beneficiaryId) || null, typeKey: type.key, readiness: type.availability,
       submittedVersion: version && { id: version.id, number: version.number, digest: version.digest, submittedAt: version.submittedAt, payload: redact(version.normalizedPayload, type.schema, [row.requesterId, row.beneficiaryId].includes(hq.me)), evidenceIds: party ? version.evidenceRefs : [] },
-      draft: draft && { revision: draft.revision, payload: draft.payload, evidenceIds: draft.evidenceRefs, reason: draft.revisionReason }, executions,
+      draft: draft && { revision: draft.revision, payload: draft.payload, evidenceIds: draft.evidenceRefs, reason: draft.revisionReason }, executions, exceptionInForce: inForce(row, version, hq.now),
     };
   },
 });
+// Whether an approved exception counts at this moment; null for everything else.
+function inForce(row, version, now) {
+  const { startsAt, endsAt } = version?.normalizedPayload?.fields || {};
+  if (row.family !== "POLICY_EXCEPTION" || !endsAt) return null;
+  return ["APPROVED", "SUCCEEDED"].includes(row.status) && new Date(startsAt || 0) <= now && now < new Date(endsAt);
+}
 // Personal answers stay with the person they concern. A reviewer decides on the
 // rest and is told that something was withheld.
 function redact(payload, schema, mine) {

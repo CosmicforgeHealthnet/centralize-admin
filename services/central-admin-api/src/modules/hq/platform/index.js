@@ -35,7 +35,7 @@ const SETTINGS = {
 const SETTING_KEYS = Object.keys(SETTINGS);
 const settingScope = z.strictObject({ departmentId: t.id.optional() });
 const scopeKey = (departmentId) => (departmentId ? `DEPARTMENT:${departmentId}` : "ENTITY");
-const inForce = (now) => ({ status: "PUBLISHED", validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] });
+const { inForce } = require("./settings-rule");
 
 op("GET", "/settings", "settings.read", { summary: "Effective settings", query: { departmentId: t.id.optional(), key: z.enum(SETTING_KEYS).optional() },
   async run(hq, { query }) {

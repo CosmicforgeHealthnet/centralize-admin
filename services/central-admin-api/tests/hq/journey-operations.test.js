@@ -68,7 +68,7 @@ test("department operations journey", async (t) => {
     await w.act(s.a, "POST", `/work/${s.work}/respond`, ["WORK", s.work], { choice: "ACCEPT" });
     assert.equal((await s.a.fail("POST", `/work/${s.work}/start`, { ifMatch: (await w.row("WORK", s.work)).version, body: {} })).code, "INVALID_TRANSITION");
     const edge = await prisma.hqWorkEdge.findFirst({ where: { workId: s.work } });
-    await s.head.raw("DELETE", `/work/${s.work}/dependencies/${edge.id}`, { ifMatch: (await w.row("WORK", s.work)).version }).then((r) => assert.ok(r.status < 300, JSON.stringify(r.body)));
+    await s.head.delete(`/work/${s.work}/dependencies/${edge.id}`, (await w.row("WORK", s.work)).version);
     await w.act(s.a, "POST", `/work/${s.work}/start`, ["WORK", s.work], {});
     await w.act(s.head, "POST", `/work/${s.work}/checklist`, ["WORK", s.work], { label: "Figures checked", required: true, order: 1 });
     const row = await w.row("WORK", s.work);
@@ -96,7 +96,7 @@ test("department operations journey", async (t) => {
     assert.ok(file.buffer.equals(PDF));
     assert.ok((await get()).status >= 400);
     await assert.rejects(w.upload(s.a, { type: "WORK", id: s.work }, { fileName: "bad.pdf", content: Buffer.from("MZ not a pdf at all, it is a program") }), /does not match its declared type/);
-    assert.equal(await prisma.hqEvidence.count({ where: { fileName: "bad.pdf", state: "AVAILABLE" } }), 0);
+    assert.equal(await prisma.hqEvidence.count({ where: { entityId: w.entityId, fileName: "bad.pdf", state: "AVAILABLE" } }), 0);
   });
   await step("recurring work is created once per due date", async () => {
     const schedule = await s.head.post("/schedules", { templateRef: { title: "Daily stand-up notes", assigneeId: s.a.personId, priority: "LOW", dueInMinutes: 60 }, zone: "Africa/Lagos", frequency: "DAILY", interval: 1, localTime: "08:00", startsAt: later(-60) });
@@ -104,7 +104,7 @@ test("department operations journey", async (t) => {
     await w.worker.schedule(["recurringWork"]);
     await w.worker.schedule(["recurringWork"]);
     await w.worker.drain();
-    assert.equal(await prisma.hqWorkItem.count({ where: { title: "Daily stand-up notes" } }), 1);
+    assert.equal(await prisma.hqWorkItem.count({ where: { entityId: w.entityId, title: "Daily stand-up notes" } }), 1);
     for (const state of ["PAUSE", "RESUME", "END"]) await w.act(s.head, "POST", `/schedules/${schedule.id}/state`, ["SCHEDULE", schedule.id], { state, reason: "Synthetic change" });
     assert.ok((await s.head.get("/schedules")).items.length);
   });
@@ -112,7 +112,7 @@ test("department operations journey", async (t) => {
   await step("people keep their own views, follows, preferences and inbox", async () => {
     const view = await s.a.post("/me/views", { name: "My open work", type: "WORK", filters: { state: "ASSIGNED" } });
     assert.ok((await s.a.get("/me/views")).items.length);
-    assert.ok((await s.a.raw("DELETE", `/me/views/${view.id}`)).status < 300);
+    await s.a.delete(`/me/views/${view.id}`);
     await s.a.put(`/me/follows/WORK/${s.work}`, { enabled: true });
     await s.a.put("/me/preferences", { locale: "en", zone: "Africa/Lagos", channels: ["IN_APP"], quietHours: { from: "22:00", to: "06:00" } });
     await w.worker.drain();
@@ -136,7 +136,7 @@ test("department operations journey", async (t) => {
     const input = { audienceScope: { departmentId: s.deptId }, title: "Office closed Friday", body: "The synthetic office is closed.", publishAt: later(0), expiresAt: later(1440) };
     await s.head.post("/announcements", { ...input, approvalRef: await w.approval(s.head, "notice.publish", { input, departmentId: s.deptId, reviewer: founder }) });
     await w.worker.drain();
-    { const r = await prisma.hqAnnouncement.findFirst(); const o = await prisma.hqOutbox.findFirst({ where: { type: "announcement.due" } }); assert.equal(r.state, "PUBLISHED", JSON.stringify([r, o], (k, v) => (typeof v === "bigint" ? String(v) : v))); }
+    { const r = await prisma.hqAnnouncement.findFirst({ where: { entityId: w.entityId } }); const o = await prisma.hqOutbox.findFirst({ where: { entityId: w.entityId, type: "announcement.due" } }); assert.equal(r.state, "PUBLISHED", JSON.stringify([r, o], (k, v) => (typeof v === "bigint" ? String(v) : v))); }
     assert.equal((await s.a.get("/announcements")).items.length, 1);
     assert.equal((await s.ops.get("/announcements")).items.length, 0);
   });
@@ -157,7 +157,7 @@ test("department operations journey", async (t) => {
     for (const [event, extra] of [["ACK", {}], ["ASSIGN", { ownerId: s.ops.personId }], ["ESCALATE", { ownerId: s.ops.personId }], ["RESOLVE", { evidenceIds: [evidenceId] }], ["REOPEN", {}]]) await w.act(s.ops, "POST", `/exceptions/${incident.id}/events`, ["EXCEPTION", incident.id], { event, reason: "Synthetic handling", ...extra });
     assert.equal((await s.ops.get(`/exceptions/${incident.id}`)).timeline.length, 5);
     assert.ok((await s.ops.get("/exceptions")).items.length);
-    const job = await prisma.hqOutbox.findFirst({ where: { state: "DONE", queue: "notices" } });
+    const job = await prisma.hqOutbox.findFirst({ where: { entityId: w.entityId, state: "DONE", queue: "notices" } });
     await prisma.hqOutbox.update({ where: { id: job.id }, data: { state: "DEAD" } });
     await s.ops.post(`/jobs/${job.id}/retry`, { reason: "Cause was fixed" });
     await w.worker.drain();
@@ -199,8 +199,11 @@ test("department operations journey", async (t) => {
     await w.act(founder, "POST", `/offboarding/${exit.id}/handover`, ["OFFBOARDING", exit.id], { assignments: left.filter((x) => !x.ownerId).slice(0, 1).map((x) => ({ workId: x.id, assigneeId: s.head.personId })), reason: "Head takes it over" });
     let view = await founder.get(`/offboarding/${exit.id}`);
     const mail = view.steps.find((x) => x.type === "MAIL");
-    assert.equal(mail.status, "FAILED");
-    {
+    // A fault can only be put into a process of our own. A deployed release
+    // reports what Mail really did: done, or left for its owner to confirm.
+    if (w.deployed) assert.ok(["SUCCEEDED", "UNRESOLVED"].includes(mail.status), mail.status);
+    else assert.equal(mail.status, "FAILED");
+    if (!w.deployed) {
       w.deps.offboardMail = async () => ({ status: "COMPLETED" });
       await w.act(founder, "POST", `/offboarding/${exit.id}/retry`, ["OFFBOARDING", exit.id], { stepId: mail.id, reason: "Mail is back" });
       await w.worker.drain();

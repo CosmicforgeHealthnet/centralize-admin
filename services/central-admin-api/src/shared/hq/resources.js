@@ -6,7 +6,7 @@
 // actions all go through this one definition.
 
 const { Prisma } = require("../../generated/admin-client");
-const { plain, z } = require("./values");
+const { plain } = require("./values");
 
 const registry = new Map();
 const models = new Map(Prisma.dmmf.datamodel.models.map((m) => [m.name, m]));
@@ -49,23 +49,4 @@ function project(resource, row, { fields = [], omit = [] } = {}) {
   return out;
 }
 
-const SCALARS = {
-  String: () => z.string(), Int: () => z.number().int(), BigInt: () => z.string(), Boolean: () => z.boolean(),
-  DateTime: () => z.string(), Decimal: () => z.string(), Json: () => z.any(),
-};
-function schemaOf(resource) {
-  const shape = { id: z.string() };
-  if (resource.versioned) shape.version = z.number().int();
-  if (resource.status) shape.status = z.string().nullable().optional();
-  for (const name of resource.fields) {
-    const column = resource.columns.get(name);
-    let field = SCALARS[column.type]();
-    if (column.isList) field = z.array(field);
-    if (!column.isRequired || column.type === "Json") field = field.nullable();
-    shape[name] = field.optional();
-  }
-  shape.permittedActions = z.array(z.string()).optional();
-  return z.looseObject(shape);
-}
-
-module.exports = { define, get, has, types, project, schemaOf };
+module.exports = { define, get, has, types, project };

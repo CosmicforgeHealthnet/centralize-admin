@@ -19,7 +19,7 @@ test("CMO to offboarding business journey", async (t) => {
     assert.equal(entity.parentId, null);
   });
   await step("02 its organizational structure is registered", async () => {
-    const site = await founder.post("/sites", { kind: "OFFICE", code: "LAG", name: "Lagos office", geography: "NG-LA", zone: "Africa/Lagos", ownerId: founder.personId });
+    const site = await founder.post("/sites", { kind: "OFFICE", code: `LAG${w.tag}`, name: "Lagos office", geography: "NG-LA", zone: "Africa/Lagos", ownerId: founder.personId });
     s.siteId = site.id;
     const org = await founder.get("/departments?limit=100");
     assert.equal(org.items.length, 40);
@@ -47,7 +47,7 @@ test("CMO to offboarding business journey", async (t) => {
     assert.equal((await s.cmo.get(`/departments/${w.departments.D23}`)).id, w.departments.D23);
   });
   await step("07 the CMO creates an Email Marketing unit", async () => {
-    const unit = await s.cmo.post("/units", { departmentId: w.departments.D23, code: "EMAIL", name: "Email Marketing", remit: "Plans and prepares email campaigns" });
+    const unit = await s.cmo.post("/units", { departmentId: w.departments.D23, code: `EMAIL${w.tag}`, name: `Email Marketing${w.tag && ` ${w.tag}`}`, remit: "Plans and prepares email campaigns" });
     s.unitId = unit.id;
     assert.equal(unit.status, "ACTIVE");
   });
@@ -115,7 +115,7 @@ test("CMO to offboarding business journey", async (t) => {
     assert.equal((await s.finn.fail("GET", `/evidence/${s.proofId}`)).status, 404);
   });
   await step("18 temporary Finance review access is requested", async () => {
-    s.endsAt = iso(Date.now() + 20 * 60_000);
+    s.endsAt = iso(Date.now() + (w.deployed ? 45_000 : 20 * 60_000));
     const draft = await s.finn.post("/requests", { typeVersionId: w.type("ACCESS"), targetScope: w.scope({ departmentId: w.departments.D23, purpose: "Budget check", resourceRef: { type: "WORK", id: s.workId } }), purpose: "Check the brief against the approved budget line", fields: { actions: ["work.read"], fields: ["title", "dueAt", "priority"], startsAt: iso(Date.now()), endsAt: s.endsAt } });
     await s.finn.post(`/requests/${draft.id}/submit`, { draftVersion: draft.draft?.revision ?? 1 }, draft.version);
     s.accessRequest = draft.id;
@@ -138,6 +138,11 @@ test("CMO to offboarding business journey", async (t) => {
     const real = w.deps.now;
     const at = async (ms, run) => { w.deps.now = async () => new Date(ms); try { return await run(); } finally { w.deps.now = real; } };
     const end = Date.parse(s.endsAt);
+    if (w.deployed) { // the running API has only real time
+      await new Promise((resolve) => { setTimeout(resolve, Math.max(0, end + 50 - Date.now())); });
+      assert.equal((await s.finn.fail("GET", `/work/${s.workId}`)).status, 404);
+      return;
+    }
     await at(end - 1, () => s.finn.get(`/work/${s.workId}`));
     assert.equal((await at(end, () => s.finn.fail("GET", `/work/${s.workId}`))).status, 404);
   });

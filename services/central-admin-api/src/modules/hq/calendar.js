@@ -36,6 +36,14 @@ function zoned(date, time, zone) {
   return new Date(high);
 }
 
+// Is the local time inside { from, to }? The period may cross midnight.
+function isQuiet(hours, instant, zone) {
+  if (!hours?.from || !hours?.to || hours.from === hours.to) return false;
+  const p = parts(instant, zone);
+  const now = `${pad(p.h)}:${pad(p.min)}`;
+  return hours.from < hours.to ? now >= hours.from && now < hours.to : now >= hours.from || now < hours.to;
+}
+
 const addDays = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
@@ -97,4 +105,4 @@ async function addWorkingMinutes(hq, calendarId, start, minutes) {
   return workingDeadline(version, start, minutes);
 }
 
-module.exports = { zoned, parts, localDate, nextOccurrence, workingDeadline, addWorkingMinutes, calendarAt, addDays };
+module.exports = { isQuiet, zoned, parts, localDate, nextOccurrence, workingDeadline, addWorkingMinutes, calendarAt, addDays };

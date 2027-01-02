@@ -273,7 +273,14 @@ NODE
 # --------------------------------------------------------------------------
 # Migrations.
 # --------------------------------------------------------------------------
-migration_sql() { docker exec "$APP" cat "$MIGRATION_DIR/$1"; }
+# The release gate checks a candidate image before it runs: it hands over the
+# files it read from that image in a root-only directory. Staging only.
+MIGRATION_SOURCE="${CA_MIGRATION_SOURCE:-}"
+if [[ -n "$MIGRATION_SOURCE" ]]; then
+  [[ "$target" == staging && -d "$MIGRATION_SOURCE" && ! -L "$MIGRATION_SOURCE" && "$(stat -c '%u %a' "$MIGRATION_SOURCE")" == '0 700' ]] || { echo 'CA_MIGRATION_SOURCE must be a root-only staging directory.' >&2; exit 2; }
+fi
+readonly MIGRATION_SOURCE
+migration_sql() { if [[ -n "$MIGRATION_SOURCE" ]]; then cat "$MIGRATION_SOURCE/$1"; else docker exec "$APP" cat "$MIGRATION_DIR/$1"; fi; }
 
 check_files() { # every window file present in the image with the manifest checksum
   local entry order file sha got bad=0
@@ -458,7 +465,7 @@ migrate_preflight() {
   pass "$target identity (containers, project, volume, network); app runs on $DEST"
   info "manual migration window: orders $RANGE ($MIGRATION_COUNT files, manifest of this commit)"
   check_files || { fail 'migration files in the running image'; return 1; }
-  pass "all $MIGRATION_COUNT migration files ($RANGE) present in the running $target image with the manifest checksums"
+  pass "all $MIGRATION_COUNT migration files ($RANGE) present in the ${MIGRATION_SOURCE:+candidate release, not the }running $target image with the manifest checksums"
   local rows; rows="$(ledger_rows "$DEST")"
   info "ledger rows for $RANGE in $DEST: $rows"
   if [[ "$rows" == "$MIGRATION_COUNT" ]]; then
@@ -534,6 +541,14 @@ SQL
   apply_all "$DEST" || { fail "apply stopped; files before the failing one are committed and recorded in the ledger. Rollback scripts: docs/sql/*-rollback.sql. Backup: $run_dir/$DEST.dump"; return 1; }
   verify_applied "$DEST" || { fail "verification after apply failed; backup: $run_dir/$DEST.dump"; return 1; }
   pass "orders $PENDING_FROM-${RANGE#*-} applied to $DEST: $MIGRATION_COUNT ledger rows for $RANGE with manifest checksums, every created object present"
+  if [[ -n "$MIGRATION_SOURCE" ]]; then
+    # The candidate replaces the app next. The running release must still work
+    # on the new schema: it is what a failed activation returns to.
+    verify_app 15 || { fail "the running $target release does not verify on the new schema; do not activate the candidate"; return 1; }
+    [[ "$(mail_flags)" == "$flags_before" ]] || { fail 'Mail flags changed'; return 1; }
+    pass "the running $target release still verifies on the new schema (no restart)"
+    return 0
+  fi
   # Restart (same container, same config) so the app re-reads schema readiness.
   docker restart -t 30 "$APP" >/dev/null
   verify_app 45 || { fail "$target app did not verify after restart (schema changes are additive; investigate)"; return 1; }
@@ -966,6 +981,9 @@ storage_setup() {
     # The mounts now live in the mounts file; the deploy override pins the image only.
     local image owner; image="$(app_image)"; owner="$(stat -c '%U:%G' "$STAGING_OVERRIDE")"
     printf 'services:\n  app:\n    image: %s\n    pull_policy: never\n' "$image" > "$STAGING_OVERRIDE.new"
+    # The HQ part, written by the staging deployment, is kept.
+    local hq; hq="$(dirname "$STAGING_OVERRIDE")/hq"
+    if [[ -f "$hq/app-service.yml" && -f "$hq/app-volumes.yml" ]]; then { cat "$hq/app-service.yml"; printf 'volumes:\n'; cat "$hq/app-volumes.yml"; } >> "$STAGING_OVERRIDE.new"; fi
     chown "$owner" "$STAGING_OVERRIDE.new"; chmod 644 "$STAGING_OVERRIDE.new"; mv "$STAGING_OVERRIDE.new" "$STAGING_OVERRIDE"
     pass 'staging deploy override pins the image only (image unchanged)'
   fi

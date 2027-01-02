@@ -6,7 +6,8 @@ Start with the [completion report](completion-report.md) for what is done and wh
 | --- | --- |
 | [implementation.md](implementation.md) | Structure and design choices |
 | [progress.md](progress.md) | Status of each work package |
-| [traceability.md](traceability.md) | Requirement to code, tables, operations and tests |
+| [traceability.md](traceability.md) | 133 requirements, each with its code and tests (generated) |
+| [operation-acceptance.md](operation-acceptance.md) | What was proven for each operation (generated) |
 | [endpoint-register.md](endpoint-register.md) | 243 operations and who may call them (generated) |
 | [permission-reference.md](permission-reference.md) | 195 actions and 19 roles (generated) |
 | [phase1.openapi.yaml](phase1.openapi.yaml) | API contract (generated) |

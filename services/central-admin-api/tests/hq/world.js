@@ -18,16 +18,32 @@ async function createWorld(options = {}) {
   options = { logger: debug, ...options };
   const h = await start(options);
   const { createHqWorker } = require("../../src/modules/hq/worker");
-  const worker = createHqWorker({ deps: h.deps, workerId: `test-${crypto.randomUUID()}`, logger: options.logger });
-  const w = { ...h, worker, people: {}, departments: {}, units: {}, offices: {} };
+  const worker = h.deployed ? deployedWorker(h) : createHqWorker({ deps: h.deps, workerId: `test-${crypto.randomUUID()}`, logger: options.logger });
+  // `tag` keeps the codes of one run apart where a company is used again.
+  const w = { ...h, worker, tag: h.live ? crypto.randomBytes(3).toString("hex").toUpperCase() : "", people: {}, departments: {}, units: {}, offices: {} };
 
-  const [founder, alternate, second] = [await h.account("Fola Founder"), await h.account("Ada Alternate"), await h.account("Bola Reviewer")];
+  // The live synthetic company keeps its leaders between runs.
+  const leader = async (name) => {
+    const kept = h.live && await h.prisma.adminUser.findUnique({ where: { email: `${name.toLowerCase().replace(" ", "-")}@synthetic.example.invalid` }, select: { id: true } });
+    if (kept) await h.prisma.adminUser.update({ where: { id: kept.id }, data: { status: "ACTIVE" } });
+    return kept?.id || h.account(name, h.live ? { email: `${name.toLowerCase().replace(" ", "-")}@synthetic.example.invalid` } : {});
+  };
+  const [founder, alternate, second] = [await leader("Fola Founder"), await leader("Ada Alternate"), await leader("Bola Reviewer")];
   w.bootstrapInput = {
     database: new URL(h.url).pathname.slice(1), environment: "STAGING", changeReference: "CHG-0001 recorded bootstrap",
     company: { code: "CFG", legalName: "CosmicForge Synthetic Group", country: "NG", currency: "NGN", zone: "Africa/Lagos", registrationRef: "RC-TEST-1" },
     founder: { accountId: founder, title: "Founder and Group CEO" }, alternate: { accountId: alternate, title: "Independent Alternate" }, reviewers: [alternate, second], departments: "ALL",
   };
+  if (h.deployed) {
+    w.bootstrapInput.synthetic = true;
+    Object.assign(w.bootstrapInput.company, { code: h.live ? "SYN-ACCEPTANCE" : `SYN-${crypto.randomBytes(4).toString("hex").toUpperCase()}`, registrationRef: undefined, ...(h.live ? { id: h.live } : {}) });
+  }
   w.boot = await bootstrap({ prisma: h.prisma, deps: h.deps, input: w.bootstrapInput, apply: true });
+  if (w.boot.unchanged) {
+    const named = async (adminUserId) => { const { personId } = await h.prisma.hqAccountLink.findFirst({ where: { adminUserId, validTo: null } }); const grant = await h.prisma.hqGrant.findFirst({ where: { personId, sourceKind: "BOOTSTRAP", revokedAt: null } }); return { personId, appointmentId: grant.appointmentId, grantId: grant.id }; };
+    Object.assign(w.boot, { entityId: h.live, founder: await named(founder), alternate: await named(alternate) });
+  }
+  if (h.deployed) w.close = async () => { try { await archive(w, [founder, alternate, second]); } finally { await h.close(); } };
   w.entityId = w.boot.entityId;
   w.founder = Object.assign(await h.signIn(founder), { personId: w.boot.founder.personId });
   w.alternate = Object.assign(await h.signIn(alternate), { personId: w.boot.alternate.personId });
@@ -80,7 +96,7 @@ async function createWorld(options = {}) {
   // A department changes state only through an assessed and approved change.
   w.departmentState = async (id, state) => {
     const row = await w.row("DEPARTMENT", id);
-    const effectiveAt = iso(Date.now() + 400);
+    const effectiveAt = iso(Date.now() + (w.deployed ? 5_000 : 400));
     const change = await w.founder.post("/changes", { kind: "DEPARTMENT_STATE", targetRef: { type: "DEPARTMENT", id, version: row.version }, effectiveAt, reason: "Synthetic state change", successorMap: [] });
     const assessed = await w.founder.post(`/changes/${change.id}/impact`, { evidenceIds: [], externalAssessments: ["PEOPLE", "WORK", "RECORDS", "ACCESS", "FINANCE", "PRODUCTS"].map((area) => ({ area, status: "CLEAR" })) }, change.version);
     const sent = await w.founder.post(`/changes/${change.id}/submit`, { impactVersion: assessed.impactVersion, requestedDate: effectiveAt }, assessed.version);
@@ -89,14 +105,14 @@ async function createWorld(options = {}) {
     await w.founder.post(`/departments/${id}/state`, { state, effectiveAt: iso(Date.now()), changeId: change.id }, (await w.row("DEPARTMENT", id)).version);
   };
   w.activateDepartment = async (code) => {
-    const { id } = await w.prisma.hqDepartment.findFirst({ where: { entityId: w.entityId, code } });
-    await w.departmentState(id, "ACTIVE");
+    const { id, status } = await w.prisma.hqDepartment.findFirst({ where: { entityId: w.entityId, code } });
+    if (status !== "ACTIVE") await w.departmentState(id, "ACTIVE");
     w.departments[code] = id;
     return id;
   };
   w.office = async (code, kind, title, { unitId, seats = 1, by = w.founder } = {}) => {
     const body = { kind, title, departmentId: w.departments[code], ...(unitId ? { unitId } : {}), seats };
-    const id = ["EXECUTIVE", "HOD", "DEPUTY", "MANAGER"].includes(kind) ? await w.controlled(by, "POST", "/offices", body) : (await by.post("/offices", body)).id;
+    const id = ["EXECUTIVE", "HOD", "DEPUTY"].includes(kind) ? await w.controlled(by, "POST", "/offices", body) : (await by.post("/offices", body)).id;
     w.offices[title] = id;
     return id;
   };
@@ -108,7 +124,7 @@ async function createWorld(options = {}) {
     const member = await w.founder.post("/memberships", { ...input, approvalRef });
     const { kind: officeKind } = await w.prisma.hqOffice.findUnique({ where: { id: officeId } });
     const body = { memberId: member.id, officeId, home: true, term: { startsAt: later(0), ...(endsAt ? { endsAt } : {}) }, reason: "Synthetic appointment" };
-    const appointmentId = ["EXECUTIVE", "HOD", "DEPUTY", "MANAGER"].includes(officeKind) ? await w.controlled(w.founder, "POST", "/appointments", body) : (await by.post("/appointments", body)).id;
+    const appointmentId = ["EXECUTIVE", "HOD", "DEPUTY"].includes(officeKind) ? await w.controlled(w.founder, "POST", "/appointments", body) : (await by.post("/appointments", body)).id;
     const evidenceId = await w.upload(w.founder, { type: "MEMBERSHIP", id: member.id });
     const current = await w.founder.get(`/memberships/${member.id}`);
     await w.founder.post(`/memberships/${member.id}/activate`, { appointmentId, evidenceIds: [evidenceId] }, current.version);
@@ -155,6 +171,29 @@ async function createWorld(options = {}) {
     return (await w.prisma.hqRecordVersion.findFirst({ where: { recordId: id }, orderBy: { revision: "desc" } })).id;
   };
   return w;
+}
+
+// The separate worker process does the work; these only wait for its result.
+function deployedWorker({ prisma }) {
+  const until = async (what, done, ms) => { const end = Date.now() + ms; while (!(await done())) { if (Date.now() > end) throw new Error(`The deployed worker did not finish: ${what}`); await new Promise((resolve) => { setTimeout(resolve, 250); }); } };
+  const tick = () => new Promise((resolve) => { setTimeout(resolve, 62_000); }); // the scheduler runs every minute
+  return {
+    drain: () => until("queue", async () => (await prisma.hqOutbox.count({ where: { OR: [{ state: "LEASED" }, { state: "PENDING", nextAt: { lte: new Date() } }] } })) === 0, 90_000),
+    schedule: tick,
+  };
+}
+
+// Nothing synthetic stays usable. History is kept: it cannot be deleted.
+async function archive(w, leaders) {
+  const ids = [...leaders, ...Object.values(w.people).map((p) => p.accountId)];
+  const personIds = Object.values(w.people).map((p) => p.personId);
+  const now = new Date();
+  await w.prisma.hqGrant.updateMany({ where: { personId: { in: personIds }, revokedAt: null }, data: { revokedAt: now } });
+  for (const id of ids) await w.sessions.revokeAllForUser(id, "SYNTHETIC_RUN_ENDED");
+  await w.prisma.adminUser.updateMany({ where: { id: { in: ids } }, data: { status: "INACTIVE" } });
+  const open = await w.prisma.adminSession.count({ where: { adminUserId: { in: ids }, revokedAt: null } });
+  if (open) throw new Error(`${open} synthetic sessions are still open`);
+  console.log(`HQ_SYNTHETIC ${JSON.stringify({ entityId: w.entityId, accountsClosed: ids.length, openSessions: open })}`);
 }
 
 // Ordered steps of one journey; a failed step stops the ones that need it.

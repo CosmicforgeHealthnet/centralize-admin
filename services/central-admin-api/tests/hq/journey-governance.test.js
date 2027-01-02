@@ -38,7 +38,7 @@ test("corporate governance, legal and secretariat journey", async (t) => {
     await w.controlled(founder, "POST", "/ownerships", body(entityId(), s.subsidiary, "80"));
     assert.equal((await founder.get(`/ownerships?entityId=${s.subsidiary}`)).items.length, 1);
     for (const attempt of [body(entityId(), s.subsidiary, "30"), body(s.subsidiary, entityId(), "10")]) await assert.rejects(w.controlled(founder, "POST", "/ownerships", attempt), /CONFLICTING_TERM|INVALID_SCOPE/);
-    assert.equal(await prisma.hqOwnership.count(), 1);
+    assert.equal(await prisma.hqOwnership.count({ where: { entityId: w.entityId } }), 1);
   });
   await step("sites and products are registered without activation", async () => {
     const site = await founder.post("/sites", { kind: "OFFICE", code: "ABV", name: "Abuja office", geography: "NG-FC", zone: "Africa/Lagos", ownerId: founder.personId });
@@ -50,7 +50,7 @@ test("corporate governance, legal and secretariat journey", async (t) => {
     assert.equal((await founder.fail("PATCH", `/businesses/${s.product}`, { ifMatch: (await w.row("BUSINESS", s.product)).version, body: { availability: "AVAILABLE", reason: "Not verified" } })).code, "ROUTE_UNAVAILABLE");
   });
   await step("a corporate change is assessed, approved, scheduled and applied by the worker", async () => {
-    const effectiveAt = iso(Date.now() + 2_500);
+    const effectiveAt = iso(Date.now() + (w.deployed ? 12_000 : 2_500));
     const change = await founder.post("/changes", { kind: "MOVE", sourceRef: await w.ref("BUSINESS", s.product), targetRef: await w.ref("BUSINESS", s.brand), effectiveAt, reason: "Place the product under its brand", successorMap: [] });
     assert.equal((await founder.get(`/changes/${change.id}`)).outstanding[0], "IMPACT_ASSESSMENT");
     const areas = (status) => ["PEOPLE", "WORK", "RECORDS", "ACCESS", "FINANCE", "PRODUCTS"].map((area) => ({ area, status }));
@@ -83,7 +83,7 @@ test("corporate governance, legal and secretariat journey", async (t) => {
   const vote = (who, id, choice, extra = {}) => w.act(who, "POST", `/motions/${id}/votes`, ["MOTION", id], { choice, ...extra });
   await step("a meeting freezes seats, takes one vote each and honours conflicts", async () => {
     s.minutes = await w.record(s.sec, "MINUTES", "Minutes of the synthetic meeting");
-    const meeting = await s.sec.post("/meetings", { bodyId: s.body, scheduledAt: later(0), agenda: ["Signing mandate", "End of mandate"], recordRefs: [s.minutes.id] });
+    const meeting = await s.sec.post("/meetings", { bodyId: s.body, scheduledAt: later(0), agenda: ["Signing mandate", "Spending mandate", "End of mandate"], recordRefs: [s.minutes.id] });
     s.meeting = meeting.id;
     await w.act(s.sec, "POST", `/meetings/${s.meeting}/open`, ["MEETING", s.meeting], { attendeeIds: [founder.personId, alternate.personId, s.head.personId], declarations: [{ personId: s.head.personId, agendaItem: "Signing mandate", conflict: "Related to the counterparty" }] });
     s.motion = await resolve("Signing mandate", "Grant the secretary a contract signing mandate", "MANDATE");
@@ -107,6 +107,31 @@ test("corporate governance, legal and secretariat journey", async (t) => {
     await sign(s.motion, "Signed resolution on signing");
     assert.equal((await founder.get(`/motions/${s.motion}`)).enacted, true);
     s.mandate = (await founder.post("/mandates", body)).id;
+  });
+  await step("linked spending counts together, whatever the requester writes", async () => {
+    const buyer = await w.staff("D25", "Bisi Buyer");
+    const finance = await w.staff("D15", "Faye Finance", ["FINANCE_REVIEWER"]);
+    const motion = await resolve("Spending mandate", "Grant the head of department a spending mandate", "MANDATE");
+    for (const member of [founder, alternate, s.head]) await vote(member, motion, "FOR");
+    await w.act(s.sec, "POST", `/motions/${motion}/decide`, ["MOTION", motion], { reason: "Votes counted", minutesRef: s.minutes.versionId });
+    await sign(motion, "Signed resolution on spending");
+    await founder.post("/mandates", { officeId: w.offices["Hana Head post"], actions: ["COMMIT"], category: "SOFTWARE", amounts: { currency: "NGN", perItem: "500000.00", periodCap: "2000000.00", period: "YEAR" }, alternateId: alternate.personId, term: { startsAt: later(-1) }, resolutionId: motion, exclusions: ["Barred Trader"] });
+    const spend = async (amount, fields) => {
+      const made = await buyer.post("/requests", { typeVersionId: w.type("SPENDING"), targetScope: w.scope({ departmentId: w.departments.D25 }), purpose: "Synthetic licence", fields: { amount, currency: "NGN", costCenter: "OPS", category: "SOFTWARE", justification: "Synthetic licence cost", ...fields } });
+      const evidenceId = await w.upload(buyer, { type: "REQUEST", id: made.id });
+      await w.act(buyer, "PATCH", `/requests/${made.id}`, ["REQUEST", made.id], { evidenceIds: [evidenceId] });
+      await w.act(buyer, "POST", `/requests/${made.id}/submit`, ["REQUEST", made.id], { draftVersion: (await prisma.hqRequestDraft.findFirst({ where: { requestId: made.id } })).revision });
+      const { status, blockedReason } = await w.decide(made.id, [s.head, finance]);
+      return [status, blockedReason];
+    };
+    const approved = ["APPROVED", null];
+    const over = ["BLOCKED", "MANDATE_ITEM_LIMIT_EXCEEDED"];
+    assert.deepEqual(await spend("200000.00", { supplier: "Acme Supplies", groupingKey: "A" }), approved);
+    assert.deepEqual(await spend("200000.00", { supplier: " ACME  supplies", groupingKey: "B" }), approved);
+    assert.deepEqual(await spend("200000.00", { supplier: "Acme Supplies", groupingKey: "C" }), over); // 600,000 in all
+    assert.deepEqual(await spend("400000.00", { supplier: "Other Trader", groupingKey: "A" }), over); // linked by its own key
+    assert.deepEqual(await spend("400000.00", { supplier: "Other Trader" }), approved);
+    assert.deepEqual(await spend("1000.00", { supplier: "barred trader" }), ["BLOCKED", "MANDATE_MISSING"]);
   });
   await step("a contract is reviewed by content and Legal, then signed within the mandate", async () => {
     s.contract = await w.record(s.sec, "CONTRACT", "Synthetic supply contract");

@@ -1930,7 +1930,7 @@ export interface HqResponses {
     lastSeen: string | null;
     occurrences: number | null;
     ownerId: string | null;
-    ownerName: string;
+    ownerName: string | null;
     permittedActions: Array<string>;
     resolutionRef: string | null;
     resourceId: string | null;
@@ -1982,7 +1982,7 @@ export interface HqResponses {
     operationId: string | null;
     permittedActions: Array<unknown>;
     purpose: string | null;
-    result: {
+    result?: {
       expiresAt: string | null;
       header: string;
       ticket: string;
@@ -2127,7 +2127,7 @@ export interface HqResponses {
     affectedType: string | null;
     approval: unknown;
     assigneeId: string | null;
-    assigneeName: string;
+    assigneeName: string | null;
     createdAt: string | null;
     dueAt: string | null;
     firstResponseAt: string | null;
@@ -2553,7 +2553,7 @@ export interface HqResponses {
     minutesVersionId: string | null;
     motion: string | null;
     motionVersion: number | null;
-    myVote: string;
+    myVote: string | null;
     outcome: unknown;
     permittedActions: Array<unknown>;
     reservedClass: string | null;
@@ -2971,6 +2971,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   getRequestsByIdTimeline: {
     items: Array<{
@@ -3197,9 +3198,18 @@ export interface HqResponses {
       firstResponseMins: number | null;
       id: string | null;
       publicTitle: string | null;
-      requestTypeId: string;
+      requestTypeId: string | null;
       status: string | null;
       version: number | null;
+      calendarId?: string | null;
+      code?: string | null;
+      departmentId?: string | null;
+      escalationId?: string | null;
+      intakeType?: string | null;
+      manages?: boolean;
+      queueOfficeId?: string | null;
+      revision?: number | null;
+      updatedAt?: string | null;
     }>;
   };
   getSettings: {
@@ -3402,6 +3412,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   patchDepartmentsById: {
     code: string | null;
@@ -3477,6 +3488,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   patchOfficesById: {
     departmentId: string | null;
@@ -3534,6 +3546,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   patchSitesById: {
     addressRef: string | null;
@@ -3685,6 +3698,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postAccessExplain: {
     allowed: boolean;
@@ -3766,6 +3780,7 @@ export interface HqResponses {
     unitId?: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postAppointmentsByIdEnd: {
     actingForId: string | null;
@@ -3832,6 +3847,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postBodiesByIdSeats: {
     appointmentRef: string | null;
@@ -3889,6 +3905,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postCalendars: {
     currentRevision: number | null;
@@ -4092,6 +4109,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postDepartmentsByIdState: {
     applied: boolean;
@@ -4193,6 +4211,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postEvidence: {
     bytes: number | null;
@@ -4310,6 +4329,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postExecutionsByIdReadback: {
     attempt: number | null;
@@ -4431,6 +4451,7 @@ export interface HqResponses {
     typeVersionId?: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postGrantsByIdRevoke: {
     allowedFields: Array<unknown> | null;
@@ -5281,6 +5302,7 @@ export interface HqResponses {
     unitId?: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postOwnerships: {
     assignedDueAt: string | null;
@@ -5324,6 +5346,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postPlans: {
     budgetRef: string | null;
@@ -5607,6 +5630,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postRequestsByIdAppeal: {
     assignedDueAt: string | null;
@@ -5646,6 +5670,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postRequestsByIdCancel: {
     assignedDueAt: string | null;
@@ -5685,6 +5710,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postRequestsByIdClose: {
     assignedDueAt: string | null;
@@ -5732,6 +5758,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postRequestsByIdExecute: {
     assignedDueAt: string | null;
@@ -5777,6 +5804,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postRequestsByIdReopen: {
     assignedDueAt: string | null;
@@ -5814,6 +5842,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postRequestsByIdRevise: {
     assignedDueAt: string | null;
@@ -5858,6 +5887,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postRequestsByIdSubmit: {
     assignedDueAt: string | null;
@@ -5897,6 +5927,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postRequestsByIdWithdraw: {
     assignedDueAt: string | null;
@@ -5936,6 +5967,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postReviewsByIdDecide: {
     cycle: number | null;
@@ -6298,6 +6330,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postServiceIdentitiesByIdDisable: {
     allowedActions: Array<string> | null;
@@ -6456,6 +6489,7 @@ export interface HqResponses {
     typeVersionId: string | null;
     updatedAt: string | null;
     version: number | null;
+    exceptionInForce?: boolean | null;
   };
   postSharesByIdRevoke: {
     actions: Array<string> | null;
@@ -6856,8 +6890,21 @@ export interface HqResponses {
   postWorkByIdComments: {
     id: string | null;
     permittedActions: Array<unknown>;
-    status: string | null;
+    status?: string | null;
     workId: string | null;
+    actorId?: string | null;
+    body?: string | null;
+    cycle?: number | null;
+    endAt?: string | null;
+    fromPersonId?: string | null;
+    kind?: string | null;
+    mentionIds?: Array<unknown> | null;
+    minutes?: number | null;
+    proofIds?: Array<unknown> | null;
+    recordedAt?: string | null;
+    startAt?: string | null;
+    supersedesId?: string | null;
+    toPersonId?: string | null;
   };
   postWorkByIdDependencies: {
     assignerId: string | null;
@@ -7161,5 +7208,6 @@ export interface HqResponses {
     updatedAt: string | null;
     version: number | null;
     zone: string | null;
+    emailAvailable?: boolean;
   };
 }

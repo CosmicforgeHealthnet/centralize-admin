@@ -141,7 +141,7 @@ app.use(
       if (!origin) return callback(null, true);
       if (isAllowedOrigin(origin)) return callback(null, true);
       appLogger.warn(`Blocked CORS request from: ${origin}`);
-      callback(new Error("Not allowed by CORS"));
+      callback(new (require("./shared/utils/ApiError"))(403, "Not allowed by CORS"));
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "X-Request-ID", "Idempotency-Key", "X-CSRF-Token", "If-Match", "X-HQ-Entity", "X-HQ-Assignment", "X-HQ-Download-Ticket"],
@@ -153,7 +153,6 @@ app.use(
 
 
   const jsonBodyParser = express.json({ limit: "10kb" });
-  const hqJsonParser = express.json({ limit: "64kb" });
   const socialWebhookRawParser = express.raw({ type: "*/*", limit: "10kb" });
   // Mail: provider webhooks need the exact raw bytes for signature checks;
   // mail bodies need a larger (bounded) JSON limit than the 10kb default.
@@ -174,7 +173,6 @@ app.use(
     if (isMailPath(req.originalUrl)) return mailJsonParser(req, res, next);
     // HQ files are raw bytes read by their own authenticated receiver.
     if (underPrefix(req.originalUrl, HQ_UPLOAD_PREFIX)) return next();
-    if (underPrefix(req.originalUrl, HQ_API_PREFIX)) return hqJsonParser(req, res, next);
     if (
       req.method === "POST" &&
       req.originalUrl?.startsWith("/api/v1/marketing/social/webhooks/")

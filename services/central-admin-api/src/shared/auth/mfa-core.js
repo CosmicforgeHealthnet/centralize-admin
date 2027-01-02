@@ -8,6 +8,7 @@
 // secretEncrypted. `admin_users.twoFactorEnabled` alone is NEVER MFA evidence.
 
 const crypto = require("node:crypto");
+const { secretFrom } = require("../config/secret-file");
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const STEP_SECONDS = 30;
@@ -95,10 +96,11 @@ function otpauthUri({ secretBase32, accountName, issuer = "CosmicForge HQ" }) {
 
 // ── Secret encryption (AES-256-GCM, keyring with rotation) ───────────────
 // AUTH_MFA_ENCRYPTION_KEYS = "k1:<base64 32 bytes>,k2:<base64 32 bytes>"
+// or AUTH_MFA_ENCRYPTION_KEYS_FILE = a root-only file with the same content
 // AUTH_MFA_ENCRYPTION_ACTIVE_KEY = "k2"   (defaults to the last key listed)
 function loadKeyring(env = process.env) {
   const keys = new Map();
-  for (const entry of String(env.AUTH_MFA_ENCRYPTION_KEYS || "").split(",")) {
+  for (const entry of secretFrom(env, "AUTH_MFA_ENCRYPTION_KEYS").split(",")) {
     const [id, material] = entry.trim().split(":");
     if (!id || !material) continue;
     const key = Buffer.from(material, "base64");

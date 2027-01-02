@@ -13,22 +13,38 @@ npm run hq:contract && npm run hq:seed:check
 npm test
 ```
 
-## 2. Let the host accept the new migrations
+## 2. How migrations reach staging
 
-The host keeps its own root-owned list of allowed migrations. It must equal the manifest in the new image. When they differ, the workflow restores the previous image and keeps the evidence. **Do not weaken this gate.**
+Routine migrations need nobody on the host. For every pushed release:
 
-The workflow action `install-staging-migration-gate` **cannot** do this for a commit that adds migrations. It first requires a successful `staging.yml` run on the same commit, and that run fails until the gate is updated. `migrate-apply` cannot help either, because it reads the files from the running image, which is still the old one. Migration 44 reached staging without any workflow run of the gate action, so its gate was updated on the host.
+1. CI checks the manifest, lints each new file and tests it on real PostgreSQL. It then builds the image for that commit.
+2. The deploy job signs its request with a short-lived GitHub identity token for this repository, the `staging` branch, this workflow and this commit.
+3. The release gate on the host, which runs as root, verifies the token and the image. It takes the files from that image and compares each one with the commit.
+4. The gate allows a new file only if it comes after the accepted history, leaves every earlier file unchanged, and only **adds** to the schema. Anything else is refused.
+5. The gate makes and checks a backup, rehearses on a restored copy, applies each file once, compares the schema and writes a receipt. Only then does the new image start.
+6. If a step fails, the earlier image stays or returns and the failure is reported. The gate does not restore the database over new data.
 
-An operator with root on the staging host does this:
+GitHub gets no root access and no database access. The socket takes one signed request, from the deploy account only.
 
-1. Take the exact `staging` commit and check that its `manifest.json` has the SHA-256 `77ba8d25f326d65554f4ab940afe969fa47c3402f0b9016b3595077a34105ee3`.
-2. Put these four files from that commit in one new private directory: `ca-manual-migration-window.py`, `ca-verification-reconcile.py` and `ca-mail-staging-ops.sh` from `.github/scripts`, and `manifest.json` from `services/central-admin-api/prisma/manual-migrations`.
-3. In that directory run `bash install-staging-migration-gate.sh staging`, using the script from the same commit. It changes the host's list only, not the database.
-4. In GitHub, re-run the failed job of the latest `staging.yml` run.
+### One time: install the release gate
 
-The deployment then makes a backup, rehearses files 45 to 51 on a restored copy, applies them, checks them and issues the receipt. If any step fails, it restores the previous image.
+The host still has the earlier gate. It compares the release with one fixed list of 44 files, so it refuses every release that has more. The installation needs root, once. It changes no database, container or application.
 
-Until this is done, every API push to `staging` is refused and rolled back, with a short restart of the staging API. That includes changes that have nothing to do with HQ.
+| | |
+| --- | --- |
+| Where | GitHub, Actions, **CA Mail staging operations (manual)**, Run workflow, branch `staging` |
+| `operation` | `install-staging-migration-gate` |
+| `target` | `staging` |
+| `confirm` | `INSTALL_STAGING_MIGRATION_GATE` |
+| Before it runs | The release's tests and image must have succeeded on the same commit. The deployment itself may have failed. |
+| After it | Re-run the failed job of the latest `staging.yml` run, or push the next commit |
+| Check | The workflow log ends with `Installed staging release gate`, and a deliberately invalid request is refused |
+
+Without GitHub, root on the host can run `bash install-staging-migration-gate.sh staging` in a private directory that holds these files of the exact commit, all from `.github/scripts`: `install-staging-migration-gate.sh`, `ca-staging-release-gate.py`, `ca-manual-migration-window.py`, `ca-verification-reconcile.py`, `ca-mail-staging-ops.sh` and `staging-reviewed-migrations.json`.
+
+### Later, by exception only
+
+A migration that changes or removes something is refused. Review it, add its checksum to `.github/scripts/staging-reviewed-migrations.json`, and run the same installation again.
 
 ## 3. Confirm the release
 
@@ -38,7 +54,9 @@ Do not rely on `/health` alone.
 | --- | --- |
 | Workflow run for the commit | Every job succeeded, including deploy |
 | Running image | `admin-backend:staging-<full commit SHA>` |
-| Migration receipt | 51 files, with the manifest digest of the image |
+| Migration receipt | 51 files, with the manifest digest of the image; the schema check agrees |
+| HQ worker | `HQ runtime: worker runs ... verified` in the deploy log |
+| Journeys | The `acceptance` job passed: every journey through the released image on a copy, and the CMO journey through the running API |
 | Login query and CORS check | Passed in the deploy log |
 | `GET /api/v1/hq/me/home` without a session | 401; a 404 means an older image |
 
@@ -55,26 +73,25 @@ npm run hq:access:compare -- --database=NAME --environment=STAGING
 
 The bootstrap input needs decision B1 in [open-decisions.md](open-decisions.md). Never guess it. The comparison fails until a named person has reviewed every gain.
 
-## 5. Install the worker, once
+## 5. What the deployment sets up by itself
 
-1. Copy `infrastructure/hq/docker-compose.staging.yml` to `/var/www/admin-server-staging-hq/docker-compose.yml`.
-2. Beside it, create `.env` with `HQ_WORKER_NETWORK` set to the app's Docker network.
-3. Start it with the image the API runs, in `HQ_WORKER_IMAGE`.
+`.github/scripts/staging-hq-runtime.sh` runs inside every staging deployment, as the deploy account. It creates the volumes and keys once, applies `infrastructure/hq/staging-runtime.env` to the API and the worker, starts the worker on the API's image and proves that it works. See [worker-operations.md](worker-operations.md#files-and-keys-on-staging).
 
-Later deployments keep the worker on the API's image. If evidence files are enabled, mount the same volume at the same path in both containers.
+## 6. Who is served
 
-## 6. Switch on, in this order
+Reads, changes and the worker are on for staging, but **only for one synthetic company** (`HQ_COHORT_ENTITIES`). Its people are made up, cannot receive mail, and are closed after each acceptance run. `HQ_ENFORCEMENT` is off, so older HR permissions work as before.
 
-1. `HQ_COHORT_ENTITIES` with the one test company
-2. `HQ_READS=true`, then check readiness and the home page
-3. `HQ_WORKER=true`, then wait for a fresh heartbeat
-4. `HQ_WRITES=true`, then run the CMO and offboarding journeys with test people
-5. `HQ_ENFORCEMENT=true`, after the access comparison is accepted
-6. Widen one department at a time
+To open HQ for the real company:
+
+1. Run the recorded bootstrap with the approved people (decision B1). The real company and the synthetic one never mix.
+2. Add the real company's ID to `HQ_COHORT_ENTITIES` and push.
+3. Reconcile staff and accept the access comparison.
+4. Set `HQ_ENFORCEMENT=true` and push.
+5. Open one department at a time.
 
 ## Roll back
 
-1. Set `HQ_WRITES=false` and `HQ_WORKER=false`. Reads continue and the queue is kept.
+1. Set `HQ_WRITES=false` and `HQ_WORKER=false` in `infrastructure/hq/staging-runtime.env` and push. Reads continue and the queue is kept.
 2. If the image itself is at fault, re-run the last good deployment. Keep every table.
 3. The previous release was tested on the new schema; see [migrations.md](migrations.md#rollback-rehearsal).
 4. Before resuming, check `GET /jobs`, `GET /exceptions` and any operation still running.

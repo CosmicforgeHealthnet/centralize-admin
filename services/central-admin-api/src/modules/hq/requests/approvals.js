@@ -213,17 +213,21 @@ async function reserve(hq, { request, version }) {
   const offices = (await hq.db.hqAppointment.findMany({ where: { personId: { in: voters.map((v) => v.personId) }, state: { in: ["ACTIVE", "SCHEDULED"] }, startsAt: { lte: hq.now }, OR: [{ endsAt: null }, { endsAt: { gt: hq.now } }] }, select: { officeId: true } })).map((a) => a.officeId);
   const category = f.category || request.family;
   const mandates = await hq.db.hqMandate.findMany({ where: { entityId: hq.entityId, state: "ACTIVE", officeId: { in: offices }, category, actions: { has: "COMMIT" }, currency: f.currency, perItem: { not: null }, periodCap: { not: null }, validFrom: { lte: hq.now }, OR: [{ validTo: null }, { validTo: { gt: hq.now } }] }, orderBy: [{ perItem: "asc" }, { id: "asc" }] });
-  const usable = mandates.filter((m) => !m.exclusions.includes(f.supplier || "") && (!m.personId || voters.some((v) => v.personId === m.personId)));
+  const plainName = (v) => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const usable = mandates.filter((m) => !m.exclusions.map(plainName).includes(plainName(f.supplier)) && (!m.personId || voters.some((v) => v.personId === m.personId)));
   if (!usable.length) return "MANDATE_MISSING";
   const mandate = usable[0];
   await hq.db.$queryRawUnsafe(`SELECT 1 FROM "hq_mandates" WHERE "id" = $1::uuid FOR UPDATE`, mandate.id);
-  const grouping = f.groupingKey || `${category}:${f.supplier || f.beneficiary || request.beneficiaryId || request.requesterId}`;
-  await hq.lockEntity(`commitment:${grouping}`);
+  // Requests to one supplier or person always count together. A key written by
+  // the requester can link more of them, never fewer.
+  const party = plainName(f.supplier || f.beneficiary || request.beneficiaryId || request.requesterId);
+  const grouping = `${category}:${party}`;
+  for (const key of [grouping, ...(f.groupingKey ? [`linked:${f.groupingKey}`] : [])].sort()) await hq.lockEntity(`commitment:${key}`);
   const month = hq.now.getUTCMonth();
   const period = mandate.period === "YEAR" ? `${hq.now.getUTCFullYear()}` : mandate.period === "QUARTER" ? `${hq.now.getUTCFullYear()}-Q${Math.floor(month / 3) + 1}` : `${hq.now.getUTCFullYear()}-${String(month + 1).padStart(2, "0")}`;
   const total = async (where) => new Decimal((await hq.db.hqReservation.aggregate({ _sum: { amount: true }, where: { entityId: hq.entityId, state: { in: ["RESERVED", "CONSUMED"] }, currency: f.currency, ...where } }))._sum.amount || 0);
   const amount = new Decimal(f.amount);
-  const linked = (await total({ groupingKey: grouping, period })).plus(amount);
+  const linked = (await total({ period, OR: [{ groupingKey: grouping }, ...(f.groupingKey ? [{ requestVersionRef: { normalizedPayload: { path: ["fields", "groupingKey"], equals: f.groupingKey } } }] : [])] })).plus(amount);
   const exposure = (await total({ mandateId: mandate.id, period })).plus(amount);
   if (linked.gt(mandate.perItem)) return "MANDATE_ITEM_LIMIT_EXCEEDED";
   if (exposure.gt(mandate.periodCap)) return "MANDATE_PERIOD_LIMIT_EXCEEDED";

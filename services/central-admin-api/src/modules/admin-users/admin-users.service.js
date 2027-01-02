@@ -278,6 +278,7 @@ class AdminUsersService {
   async resetUserPassword({ id, newPassword, resetBy, req }) {
     const user = await prisma.adminUser.findUnique({ where: { id } });
     if (!user) throw new ApiError(404, "User not found");
+    if (typeof newPassword !== "string" || !newPassword) throw new ApiError(400, "Enter a new password");
 
     // Prevent resetting SUPER passwords unless you are SUPER
     const resetter = await prisma.adminUser.findUnique({ where: { id: resetBy } });

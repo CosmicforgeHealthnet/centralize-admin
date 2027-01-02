@@ -79,6 +79,19 @@ test("independence and concurrency", async (t) => {
     assert.equal(again.data.id, results.find((r) => r.status === 201).data.id);
     s.work = again.data.id;
   });
+  await step("a twin that waited for the first answers with the same result, not an older view", async () => {
+    await w.staff("D34", "Kola Counsel", ["LEGAL_COUNSEL"]);
+    const body = { type: "ADVICE", clientOfficeId: w.offices["Hauwa Head post"], targetRef: await w.ref("DEPARTMENT", s.dept), dueAt: later(7 * 1440), summary: "Advice on the synthetic event terms" };
+    const key = crypto.randomUUID();
+    const first = await s.head.raw("POST", "/legal/matters", { body, key });
+    assert.equal(first.status, 201);
+    // The twin read its clock before the first one committed.
+    const real = w.deps.now;
+    let calls = 0;
+    w.deps.now = async (db) => { const at = await real(db); calls += 1; return calls < 3 ? new Date(at.getTime() - 5_000) : at; };
+    const twin = await s.head.raw("POST", "/legal/matters", { body, key }).finally(() => { w.deps.now = real; });
+    assert.deepEqual([twin.status, twin.data], [201, first.data]);
+  });
   await step("two edits of one version: one wins, the other must refresh", async () => {
     const { version } = await w.row("WORK", s.work);
     const results = await Promise.all(["HIGH", "URGENT", "MEDIUM"].map((priority) => s.head.raw("PATCH", `/work/${s.work}`, { body: { priority, reason: "Priority changed today" }, ifMatch: version })));
