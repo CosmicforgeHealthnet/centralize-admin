@@ -211,14 +211,7 @@ function createMfaService({ client, sessions, events = async () => {}, notify = 
     return { recoveryCodes };
   }
 
-  async function clearEnrollment(userId) {
-    await client.$transaction([
-      client.adminMfaEnrollment.deleteMany({ where: { adminUserId: userId } }),
-      client.adminMfaRecoveryCode.deleteMany({ where: { adminUserId: userId } }),
-      client.adminMfaChallenge.deleteMany({ where: { adminUserId: userId } }),
-      client.adminUser.update({ where: { id: userId }, data: { twoFactorEnabled: false, twoFactorSecret: null } }),
-    ]);
-  }
+  const clearEnrollment = (userId) => client.$transaction(enrollmentRemoval(client, userId));
 
   async function disable(userId, { password, code, recoveryCode, sessionId, req }) {
     const user = await loadUser(userId);
@@ -283,4 +276,13 @@ function createMfaService({ client, sessions, events = async () => {}, notify = 
   return Object.freeze({ status, startEnrollment, activate, stepUp, regenerateRecoveryCodes, disable, adminReset, createChallenge, completeChallenge, verifyFactor, isEnrolled });
 }
 
-module.exports = { createMfaService, canResetOthersMfa, CHALLENGE_TTL_MS };
+// The exact writes that remove a factor. Shared with the approved HQ recovery
+// operation, which runs them inside its own audited transaction.
+const enrollmentRemoval = (client, userId) => [
+  client.adminMfaEnrollment.deleteMany({ where: { adminUserId: userId } }),
+  client.adminMfaRecoveryCode.deleteMany({ where: { adminUserId: userId } }),
+  client.adminMfaChallenge.deleteMany({ where: { adminUserId: userId } }),
+  client.adminUser.update({ where: { id: userId }, data: { twoFactorEnabled: false, twoFactorSecret: null } }),
+];
+
+module.exports = { createMfaService, enrollmentRemoval, canResetOthersMfa, CHALLENGE_TTL_MS };
