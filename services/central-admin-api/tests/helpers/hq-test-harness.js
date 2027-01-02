@@ -1,0 +1,98 @@
+"use strict";
+
+// Real API for the HQ suites: the complete Express app, the real session and
+// MFA tables, and a disposable PostgreSQL database built by replaying every
+// reviewed migration. Only the file backend and malware scanner are local.
+
+const crypto = require("node:crypto");
+const { replayVerify, dropDatabase } = require("../../scripts/social-operations/db-replay-verify");
+
+const secret = () => crypto.randomBytes(32).toString("base64");
+const BASE = "/api/v1/hq";
+const silent = { info() {}, warn() {}, error() {}, debug() {} };
+
+async function createDatabase() {
+  const { Client } = require("pg");
+  const template = process.env.HQ_TEST_TEMPLATE_URL;
+  if (!template) return (await replayVerify({ keep: true })).replayUrl;
+  const source = new URL(template);
+  const name = `cosmicforge_social_replay_${Date.now()}${crypto.randomBytes(4).readUInt32BE(0)}`;
+  const admin = new URL(template);
+  admin.pathname = "/postgres";
+  const client = new Client({ connectionString: admin.href });
+  await client.connect();
+  await client.query(`CREATE DATABASE "${name}" TEMPLATE "${source.pathname.slice(1)}"`);
+  await client.end();
+  source.pathname = `/${name}`;
+  return source.href;
+}
+
+async function start({ env: extra = {}, scanner, logger = silent, clock = null } = {}) {
+  const url = await createDatabase();
+  Object.assign(process.env, {
+    DATABASE_URL: url, NODE_ENV: "test", ADMIN_JWT_SECRET: process.env.ADMIN_JWT_SECRET || secret(), ADMIN_JWT_REFRESH_SECRET: process.env.ADMIN_JWT_REFRESH_SECRET || secret(),
+    AUTH_MFA_ENCRYPTION_KEYS: process.env.AUTH_MFA_ENCRYPTION_KEYS || `t1:${secret()}`, AUTH_SESSION_MODE: "dual", HQ_READS: "true", HQ_WRITES: "true", HQ_WORKER: "true", HQ_ENVIRONMENT: "STAGING", ...extra,
+  });
+  const { memoryBackend, createEncryptedStore } = require("../../src/modules/mail/storage/mail-storage");
+  const { createMailEncryption } = require("../../src/modules/mail/security/mail-encryption.service");
+  const { signatureScanner } = require("../../src/modules/mail/scanning/attachment-scanner");
+  const storage = createEncryptedStore({ encryption: createMailEncryption({ keys: `h1:${secret()}` }), backend: memoryBackend() });
+  const { prisma } = require("../../src/shared/config/database");
+  const { createApp } = require("../../src/app");
+  const hqOptions = { storage, scanner: scanner || signatureScanner(), logger, ...(clock ? { now: clock } : {}) };
+  const app = createApp({ appLogger: logger, hqOptions });
+  const server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const { createSessionService } = require("../../src/shared/auth/session.service");
+  const { encryptSecret, decodeBase32 } = require("../../src/shared/auth/mfa-core");
+  const sessions = createSessionService({ client: prisma });
+  const deps = app.locals.hq;
+
+  async function account(name, { tier = "EMPLOYEE", mfa = true, status = "ACTIVE", ...data } = {}) {
+    const id = crypto.randomUUID();
+    await prisma.adminUser.create({ data: { id, email: `${name.toLowerCase().replace(/[^a-z0-9]/g, "-")}-${id.slice(0, 6)}@staff.example.invalid`, password: "test-only-hash", name, tier, status, mustChangePassword: false, ...data } });
+    if (mfa) await prisma.adminMfaEnrollment.create({ data: { adminUserId: id, enrolledAt: new Date(Date.now() - 86_400_000), secretEncrypted: encryptSecret(decodeBase32("JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"), id), updatedAt: new Date() } });
+    return id;
+  }
+
+  // Client for one signed-in account. `entity` and `assignment` only select.
+  async function signIn(accountId, { entity = null, assignment = null, mfa = true } = {}) {
+    const user = await prisma.adminUser.findUnique({ where: { id: accountId } });
+    const made = await sessions.createSession(user, { authMethod: "PASSWORD", ipAddress: "203.0.113.9", userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0", mfaVerified: mfa });
+    const client = { accountId, sessionId: made.session.id, token: made.accessToken, refresh: made.refreshToken, entity, assignment };
+    client.raw = async (method, path, { body, headers = {}, key, ifMatch, root = false } = {}) => {
+      const write = !["GET", "HEAD"].includes(method);
+      const response = await fetch(`${origin}${root ? "" : BASE}${path}`, { method, headers: {
+        authorization: `Bearer ${client.token}`, "x-forwarded-for": `198.51.${crypto.randomInt(256)}.${crypto.randomInt(256)}`, ...(client.entity ? { "x-hq-entity": client.entity } : {}), ...(client.assignment ? { "x-hq-assignment": client.assignment } : {}),
+        ...(write ? { "idempotency-key": key || crypto.randomUUID() } : {}), ...(ifMatch === undefined ? {} : { "if-match": `"${ifMatch}"` }), ...(body !== undefined && !Buffer.isBuffer(body) ? { "content-type": "application/json" } : {}), ...headers,
+      }, body: body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body) });
+      const buffer = Buffer.from(await response.arrayBuffer());
+      let json = null;
+      try { json = JSON.parse(buffer.toString("utf8")); } catch { /* binary or empty */ }
+      return { status: response.status, headers: response.headers, body: json, data: json?.data, meta: json?.meta, code: json?.code || json?.errors?.[0]?.code || null, buffer };
+    };
+    const expectOk = async (method, path, options) => {
+      const result = await client.raw(method, path, options);
+      if (result.status >= 300) throw new Error(`${method} ${path} -> ${result.status} ${JSON.stringify(result.body)}`);
+      return result.data;
+    };
+    client.get = (path, options) => expectOk("GET", path, options);
+    client.post = (path, body, ifMatch, options = {}) => expectOk("POST", path, { body, ...(ifMatch === undefined ? {} : { ifMatch }), ...options });
+    client.patch = (path, body, ifMatch, options = {}) => expectOk("PATCH", path, { body, ifMatch, ...options });
+    client.put = (path, body, ifMatch, options = {}) => expectOk("PUT", path, { body, ...(ifMatch === undefined ? {} : { ifMatch }), ...options });
+    client.fail = async (method, path, options) => {
+      const result = await client.raw(method, path, options);
+      if (result.status < 400) throw new Error(`${method} ${path} unexpectedly succeeded: ${JSON.stringify(result.body)}`);
+      return result;
+    };
+    return client;
+  }
+
+  return { prisma, app, origin, deps, storage, sessions, account, signIn, url, async close() {
+    await new Promise((resolve) => { server.close(resolve); server.closeAllConnections?.(); });
+    await prisma.$disconnect();
+    await dropDatabase(url).catch(() => {});
+  } };
+}
+
+module.exports = { start, createDatabase, silent, BASE };
