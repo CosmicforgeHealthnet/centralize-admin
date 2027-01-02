@@ -11,6 +11,6 @@
 | Closure: requirements | 133 requirements, each with code and a test ([traceability.md](traceability.md)) | Done |
 | Closure: release path | Release gate, schema check, HQ worker, keys, evidence volume, acceptance in the staging workflow | Done and rehearsed on a copy of the staging layout |
 | Closure: load | Load, resources, queue, worker failure ([performance.md](performance.md)) | Done on the test machine |
-| Staging | One installation of the release gate, as root (E1) | Waiting for a person who may run it |
-| Staging | Migrations, release, worker and acceptance on the real host | Automatic after E1 |
+| Staging | One installation of the release gate, as root (E1) | Done |
+| Staging | Migrations, release, worker and acceptance on the real host | Done: commit `12cb2c0`, see [completion-report.md](completion-report.md#staging) |
 | Real use | Founder, companies, leaders and staff | Waiting for [open-decisions.md](open-decisions.md) |

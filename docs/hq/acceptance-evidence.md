@@ -2,7 +2,7 @@
 
 Tests run the real API and worker against real PostgreSQL 16 with synthetic people. Nothing is mocked inside HQ. Names in quotes are steps in `services/central-admin-api/tests/hq/<file>.test.js`. Totals are in [completion-report.md](completion-report.md).
 
-**These results come from disposable databases.** The same journeys also run in every staging deployment; the [completion report](completion-report.md) says whether that has happened yet.
+**These results come from disposable databases.** The journeys also passed on staging, as part of the deployment of `12cb2c0` ([completion report](completion-report.md#staging)).
 
 | ID | Requirement | Evidence | Result |
 | --- | --- | --- | --- |

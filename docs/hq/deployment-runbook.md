@@ -29,7 +29,7 @@ GitHub gets no root access and no database access. The socket takes one signed r
 
 ### One time: install the release gate
 
-The host still has the earlier gate. It compares the release with one fixed list of 44 files, so it refuses every release that has more. The installation needs root, once. It changes no database, container or application.
+Done on 2 January 2027. It is needed again only when the gate's own files change or a migration is allowed by exception. It changes no database, container or application.
 
 | | |
 | --- | --- |
@@ -49,7 +49,7 @@ A migration that changes or removes something is refused. Review it, add its che
 
 ## 3. Confirm the release
 
-Do not rely on `/health` alone.
+Do not rely on `/health` alone. For a report from the host itself, run **CA Mail staging operations (manual)** with `staging-evidence` and target `staging`: exact images, gate receipt, backup, tables, earlier rows and every section of the API. It changes nothing but one synthetic account, which it closes. Run it when no other deployment is in progress; a container that restarts meanwhile fails the report.
 
 | Check | Expect |
 | --- | --- |

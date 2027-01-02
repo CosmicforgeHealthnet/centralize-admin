@@ -19,8 +19,7 @@ None of these could be settled in code. Until each is done, the related part sta
 
 | ID | Dependency | Who can do it | Until then |
 | --- | --- | --- | --- |
-| E1 | One installation of the release gate, as root | A person who may run the privileged staging workflow ([runbook, step 2](deployment-runbook.md#one-time-install-the-release-gate)) | The earlier gate refuses every release with more than 44 migrations and the previous image stays |
-| E4 | A second copy, off the host, of the evidence files and, separately, of the key volume | Operator | One copy a day is kept on the same host; losing the host loses the files |
+| E4 | Storage outside the host for the evidence files and, separately, for the key volume. The staging secret `CA_STAGING_MAIL_BACKUP_ENV` (repository address, password and access keys) was never set, and the existing Mail backup does not include HQ evidence | The owner of the storage account supplies it; then the HQ volumes must be added to the backup | One copy a day is kept on the same host, seven in all; losing the host loses the files |
 | E5 | The legacy Main DEV database was already failing before this work | Its owner | Older dashboard figures stay degraded; HQ does not use it |
 
 ## Phase boundaries
