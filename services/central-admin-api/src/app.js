@@ -22,6 +22,8 @@ const { requestContext } = require("./shared/middlewares/request-context.middlew
 const { authenticate } = require("./shared/middlewares/auth.middleware");
 const { createMailJsonParsing } = require("./modules/mail/http/body-limits");
 
+const HQ_API_PREFIX = "/api/v1/hq";
+const HQ_UPLOAD_PREFIX = "/api/v1/hq-uploads";
 const MAIL_API_PREFIX = "/api/mail/v1";
 const MAIL_WEBHOOK_PATH = `${MAIL_API_PREFIX}/webhooks/resend`;
 
@@ -34,6 +36,7 @@ function isMailRawPath(url) {
 }
 
 const REDACTED_QUERY_KEYS = /^(q|query|token|code|state|access_token|refresh_token|id_token|signature|sig|key|password|email)$/i;
+const HQ_TOKEN_PATH = new RegExp(`^(${HQ_UPLOAD_PREFIX.replace(/\//g, "\\/")}\\/)[^/?]+`);
 const MAIL_TOKEN_PATH = new RegExp(`^(${MAIL_API_PREFIX.replace(/\//g, "\\/")}\\/public\\/(?:unsubscribe|consent\\/confirm|preferences)\\/)[^/?]+`);
 
 // Logged form of a request URL: capability tokens in Mail public paths and
@@ -41,7 +44,7 @@ const MAIL_TOKEN_PATH = new RegExp(`^(${MAIL_API_PREFIX.replace(/\//g, "\\/")}\\
 function redactLoggedUrl(url) {
   const raw = String(url || "");
   const [path, query] = raw.split(/\?(.*)/s, 2);
-  const safePath = path.replace(MAIL_TOKEN_PATH, "$1[redacted]");
+  const safePath = path.replace(MAIL_TOKEN_PATH, "$1[redacted]").replace(HQ_TOKEN_PATH, "$1[redacted]");
   if (!query) return safePath;
   const params = new URLSearchParams(query);
   for (const key of [...params.keys()]) if (REDACTED_QUERY_KEYS.test(key)) params.set(key, "[redacted]");
@@ -60,6 +63,11 @@ function isMailPath(url) {
   const path = String(url || "").split("?")[0];
   return path === MAIL_API_PREFIX || path.startsWith(`${MAIL_API_PREFIX}/`);
 }
+
+const underPrefix = (url, prefix) => {
+  const path = String(url || "").split("?")[0];
+  return path === prefix || path.startsWith(`${prefix}/`);
+};
 
 function loadRoutes() {
   return {
@@ -92,6 +100,7 @@ function loadRoutes() {
     productActionRequests: require("./modules/product-action-requests"),
     verificationInbox: require("./modules/verification/inbox"),
     karryamReferralCampaigns: require("./modules/marketing/karryam-referral"),
+    hq: require("./modules/hq"),
   };
 }
 
@@ -101,6 +110,7 @@ function createApp({
   appLogger = logger,
   googleStrategyRegistrar = passport.configureGoogleStrategy,
   cloudinaryConfigurator = cloudinary.configureCloudinary,
+  hqOptions = {},
   mailHttpFactory = (options) => require("./modules/mail").createMailHttp(options),
 } = {}) {
   const googleOAuth = googleStrategyRegistrar({
@@ -134,7 +144,8 @@ app.use(
       callback(new Error("Not allowed by CORS"));
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Request-ID", "Idempotency-Key", "X-CSRF-Token"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Request-ID", "Idempotency-Key", "X-CSRF-Token", "If-Match", "X-HQ-Entity", "X-HQ-Assignment", "X-HQ-Download-Ticket"],
+    exposedHeaders: ["ETag", "Location"],
     credentials: true,
     optionsSuccessStatus: 200,
   }),
@@ -142,6 +153,7 @@ app.use(
 
 
   const jsonBodyParser = express.json({ limit: "10kb" });
+  const hqJsonParser = express.json({ limit: "64kb" });
   const socialWebhookRawParser = express.raw({ type: "*/*", limit: "10kb" });
   // Mail: provider webhooks need the exact raw bytes for signature checks;
   // mail bodies need a larger (bounded) JSON limit than the 10kb default.
@@ -160,6 +172,9 @@ app.use(
       });
     }
     if (isMailPath(req.originalUrl)) return mailJsonParser(req, res, next);
+    // HQ files are raw bytes read by their own authenticated receiver.
+    if (underPrefix(req.originalUrl, HQ_UPLOAD_PREFIX)) return next();
+    if (underPrefix(req.originalUrl, HQ_API_PREFIX)) return hqJsonParser(req, res, next);
     if (
       req.method === "POST" &&
       req.originalUrl?.startsWith("/api/v1/marketing/social/webhooks/")
@@ -276,6 +291,14 @@ app.use(
   app.use("/api/products", productGateway.productsRouter);
   app.use("/api/admin/product-integrations", productGateway.adminRouter);
   app.use("/api/admin/product-integration-grants", productGateway.adminRouter);
+  // Centralized Admin Phase 1 (off unless HQ_READS / HQ_WRITES are true).
+  const { requireAuthSchema } = require("./shared/middlewares/auth.middleware");
+  const { prisma } = require("./shared/config/database");
+  const { authSchema } = require("./shared/auth");
+  const hq = routes.hq.createHq({ prisma, env, logger: appLogger, authenticate, requireAuthSchema, authSchema, ...hqOptions });
+  app.locals.hq = hq.deps;
+  app.use(HQ_API_PREFIX, hq.router);
+  app.use(HQ_UPLOAD_PREFIX, hq.uploadRouter);
   app.post(MAIL_WEBHOOK_PATH, mailHttp.webhookHandler);
   if (mailHttp.brandWebhookHandler) app.post(`${MAIL_WEBHOOK_PATH}/brand/:slug`, mailHttp.brandWebhookHandler);
   if (mailHttp.integrationHandler) app.post(MAIL_INTEGRATION_PATH, mailHttp.integrationHandler);
