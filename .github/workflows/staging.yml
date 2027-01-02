@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     outputs:
       api_changed: ${{ steps.scope.outputs.api_changed }}
     steps:
@@ -31,18 +32,35 @@ jobs:
       - name: Test deployment scope classifier
         run: bash infrastructure/scripts/test-staging-api-change-scope.sh
 
-      - name: Classify exact push or manually selected release range
+      - name: Classify from last successful staging API deployment
         id: scope
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
           DISPATCH_BASE_SHA: ${{ inputs.api_release_base_sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           case "$EVENT_NAME" in
-            push) base_sha="$BEFORE_SHA" ;;
+            push)
+              # Workflow success alone is insufficient: the deploy job may have
+              # been skipped. Only a successful deployment job establishes a baseline.
+              base_sha=""
+              runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/staging.yml/runs?branch=staging&status=success&per_page=50" --jq '.workflow_runs[] | [.id,.head_sha,.run_attempt] | @tsv')"
+              while IFS=$'\t' read -r run_id candidate attempt; do
+                [[ -n "$run_id" && "$candidate" != "$HEAD_SHA" ]] || continue
+                git cat-file -e "${candidate}^{commit}" 2>/dev/null && git merge-base --is-ancestor "$candidate" "$HEAD_SHA" || continue
+                jobs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" --jq '.jobs[] | select(.name=="Deploy staging API to Contabo and verify login" and .conclusion=="success") | .id')"
+                if [[ -n "$jobs" ]]; then base_sha="$candidate"; break; fi
+              done <<< "$runs"
+              if [[ -z "$base_sha" ]]; then
+                echo "No verified prior API deploy found; conservatively deploying."
+                echo 'api_changed=true' >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "Last successful API deploy: $base_sha"
+              ;;
             workflow_dispatch) base_sha="$DISPATCH_BASE_SHA" ;;
             *) echo "::error::Unsupported event for API deployment classification."; exit 1 ;;
           esac
@@ -194,8 +212,37 @@ jobs:
           MAIL_WORKER_ENABLED: "false"
         run: npm run test:mail
 
-      - name: Full test suite
-        run: npm test
+      - name: Real services for the suites that need them
+        run: |
+          docker run -d --name ci-clamav -p 127.0.0.1:3310:3310 -e CLAMAV_NO_FRESHCLAMD=true \
+            -v "$GITHUB_WORKSPACE/infrastructure/mail/clamav/clamd.conf:/etc/clamav/clamd.conf:ro" clamav/clamav:1.4
+          python3 -m venv "$RUNNER_TEMP/moto"
+          "$RUNNER_TEMP/moto/bin/pip" -q install 'moto[server,s3,kms]==5.2.7'
+          nohup "$RUNNER_TEMP/moto/bin/moto_server" -H 127.0.0.1 -p 5005 > "$RUNNER_TEMP/moto.log" 2>&1 &
+          node scripts/testing/disposable-databases.js >> "$GITHUB_ENV"
+          for _ in $(seq 1 120); do docker exec ci-clamav sh -c "printf 'zPING\000' | nc -w 3 127.0.0.1 3310" 2>/dev/null | grep -q PONG && break; sleep 2; done
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:5005/moto-api/
+
+      - name: Full test suite, nothing skipped
+        env:
+          HQ_COVERAGE_DIR: ${{ runner.temp }}/hq-coverage
+          MAIL_CLAMD_LIVE_HOST: 127.0.0.1
+          MAIL_CLAMD_LIVE_PORT: "3310"
+          MAIL_S3_LIVE_ENDPOINT: http://127.0.0.1:5005
+          MAIL_KMS_LIVE_ENDPOINT: http://127.0.0.1:5005
+          MAIL_S3_LIVE_CREATE_BUCKET: "true"
+          MAIL_S3_LIVE_ACCESS_KEY_ID: testing
+          MAIL_S3_LIVE_SECRET_ACCESS_KEY: testing
+        run: |
+          mkdir -p "$HQ_COVERAGE_DIR"
+          npm test | tee "$RUNNER_TEMP/suite.log"
+          grep -qE '^(#|ℹ) skipped 0$' "$RUNNER_TEMP/suite.log" || { echo '::error::Some tests were skipped'; exit 1; }
+
+      - name: Every HQ operation is proven against every rule that applies to it
+        run: npm run hq:acceptance -- --from=${{ runner.temp }}/hq-coverage
+
+      - name: HQ contract, client and requirements register match the code
+        run: npm run hq:contract && npm run hq:traceability
 
       - name: Preserve the security-audited dependency manifest for image build
         if: github.event_name != 'pull_request'
@@ -279,11 +326,34 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
       packages: write
     outputs:
       image: ${{ steps.image.outputs.tag }}
+      digest: ${{ steps.build.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
+      - name: Wait for exact-commit Product Admin, infrastructure and layout CI
+        timeout-minutes: 50
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 2700))
+          while true; do
+            current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/staging" --jq '.object.sha')"
+            [[ "$current" == "$GITHUB_SHA" ]] || { echo "::error::Staging release superseded"; exit 1; }
+            runs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&branch=staging&event=push&per_page=100" | jq -cs '[.[].workflow_runs[]]')"
+            pending=0
+            for wf in product-admin-platform-ci.yml product-admin-infrastructure-ci.yml monorepo-layout-ci.yml; do
+              c="$(jq -r --arg p ".github/workflows/$wf" '[.[] | select(.path==$p)] | max_by(.id) | if . == null then "missing" elif .status != "completed" then "pending" else .conclusion end' <<< "$runs")"
+              echo "$wf=$c"
+              case "$c" in success) ;; pending|missing) pending=1 ;; *) exit 1 ;; esac
+            done
+            (( pending )) || break
+            (( SECONDS < deadline )) || { echo "::error::Required same-commit CI timed out"; exit 1; }
+            sleep 10
+          done
       - name: Use the exact dependency manifest verified by staging CI
         uses: actions/download-artifact@v4
         with:
@@ -300,12 +370,16 @@ jobs:
         id: image
         run: echo "tag=ghcr.io/cosmicforgehealthnet/admin-backend:staging-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
       - name: Build and publish backend (monorepo Dockerfile)
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./Dockerfile
           push: true
           tags: ${{ steps.image.outputs.tag }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=ca-staging-api
+          cache-to: type=gha,mode=max,scope=ca-staging-api,ignore-error=true
 
   deploy-staging-api:
     name: Deploy staging API to Contabo and verify login
@@ -326,7 +400,11 @@ jobs:
     permissions:
       contents: read
       packages: read
+      id-token: write # short-lived proof of this commit and job for the host gate
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Require staging-only deployment credentials
         shell: bash
         env:
@@ -339,11 +417,16 @@ jobs:
             echo "::error::Set STAGING_SSH_KEY in the staging GitHub environment. Production secrets are intentionally not used."
             exit 1
           fi
+      - name: Refuse a superseded staging release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/staging" --jq '.object.sha')" = "$GITHUB_SHA"
       - name: Deploy staging with verified OpenSSH host identity
         shell: bash
         env:
           STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
           IMAGE_TAG: ${{ needs.build-staging-image.outputs.image }}
+          IMAGE_DIGEST: ${{ needs.build-staging-image.outputs.digest }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DEPLOY_RUN_ID: ${{ github.run_id }}
@@ -362,13 +445,58 @@ jobs:
             echo "::error::Staging VPS SSH host identity changed. Refusing deployment."
             exit 1
           fi
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::The build returned no image digest."; exit 1; }
+          image_ref="ghcr.io/cosmicforgehealthnet/admin-backend@$IMAGE_DIGEST"
+          remote() {
+            ssh -T -i "$private_key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$host_keys" \
+              -o ServerAliveInterval=15 -o ServerAliveCountMax=8 \
+              -o ConnectTimeout=20 cf-staging-deploy@173.249.30.55 bash -se
+          }
+          hq_script="$(base64 -w0 .github/scripts/staging-hq-runtime.sh)"
+          hq_env="$(base64 -w0 infrastructure/hq/staging-runtime.env)"
+          # 1. Deliver the exact image. The running release is not touched.
           # Send the short-lived registry token exclusively inside the
           # encrypted SSH stdin stream, never on a remote command line.
           {
-            printf 'IMAGE_TAG=%q\n' "$IMAGE_TAG"
+            printf 'IMAGE_TAG=%q\nIMAGE_REF=%q\n' "$IMAGE_TAG" "$image_ref"
             printf 'GHCR_USER=%q\n' "$GHCR_USER"
             printf 'GHCR_TOKEN=%q\n' "$GHCR_TOKEN"
+            cat <<'STAGING_DELIVER_SCRIPT'
+          set -eu
+          # Use a disposable Docker auth configuration. Never persist the
+          # GitHub Actions token or Docker registry credentials on the VPS.
+          auth_dir="$(mktemp -d)"
+          export DOCKER_CONFIG="$auth_dir"
+          trap 'rm -rf "$auth_dir"' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin >/dev/null
+          docker pull "$IMAGE_REF"
+          docker logout ghcr.io >/dev/null 2>&1 || true
+          docker image tag "$IMAGE_REF" "$IMAGE_TAG"
+          STAGING_DELIVER_SCRIPT
+          } | remote
+          # 2. The host gate checks the release and migrates the database
+          # before anything is activated. GitHub signs, for a few minutes, that
+          # this job runs this commit and names this image.
+          gate_token="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=ca-staging-release:${IMAGE_DIGEST#sha256:}" | jq -r .value)"
+          [[ -n "$gate_token" && "$gate_token" != null ]] || { echo "::error::GitHub issued no identity token."; exit 1; }
+          echo "::add-mask::$gate_token"
+          {
+            printf 'MIGRATION_CLIENT=%q\n' "$(base64 -w0 .github/scripts/staging-migration-client.py)"
+            printf 'GATE_REQUEST=%q\n' "$(jq -cn --arg i "$image_ref" --arg t "$gate_token" --arg c "$GITHUB_SHA" '{image:$i,token:$t,commit:$c}')"
+            cat <<'STAGING_GATE_SCRIPT'
+          set -eu
+          client="$(mktemp)"
+          trap 'rm -f "$client"' EXIT
+          printf '%s' "$MIGRATION_CLIENT" | base64 -d > "$client"
+          printf '%s' "$GATE_REQUEST" | python3 -I "$client"
+          STAGING_GATE_SCRIPT
+          } | remote || { echo "::error::The staging database was not verified for this release. The running release was not changed."; exit 1; }
+          # 3. Activate, verify, and return to the previous image on failure.
+          {
+            printf 'IMAGE_TAG=%q\nIMAGE_REF=%q\n' "$IMAGE_TAG" "$image_ref"
             printf 'DEPLOY_RUN_ID=%q\n' "$DEPLOY_RUN_ID"
+            printf 'HQ_RUNTIME_SCRIPT=%q\nHQ_RUNTIME_ENV=%q\n' "$hq_script" "$hq_env"
             cat <<'STAGING_REMOTE_SCRIPT'
           set -eu
           cd /var/www/admin-server-staging
@@ -393,16 +521,8 @@ jobs:
           rollback_image="cf-admin-api:staging-rollback-$DEPLOY_RUN_ID"
           docker image tag "$old_id" "$rollback_image"
           
-          # Use a disposable Docker auth configuration. Never persist the
-          # GitHub Actions token or Docker registry credentials on the VPS.
-          auth_dir="$(mktemp -d)"
-          export DOCKER_CONFIG="$auth_dir"
-          trap 'rm -rf "$auth_dir"' EXIT
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin >/dev/null
-          docker pull "$IMAGE_TAG"
-          docker logout ghcr.io >/dev/null 2>&1 || true
-          rm -rf "$auth_dir"
-          unset DOCKER_CONFIG GHCR_TOKEN
+          # The image the gate verified is the one that is started.
+          test "$(docker image inspect -f '{{.Id}}' "$IMAGE_TAG")" = "$(docker image inspect -f '{{.Id}}' "$IMAGE_REF")"
           
           # Store override in the deploy user home; no write access to
           # the root-owned deployment directory is required.
@@ -412,25 +532,46 @@ jobs:
           # and are kept on every release and rollback. Older hosts without
           # that file keep the pilot volume in the override instead.
           mounts="docker-compose.mail-storage.yml"
+          # The HQ part (switches, evidence volume, keys) is written by
+          # staging-hq-runtime.sh prepare and kept on rollback; an older
+          # release ignores it.
+          hq="$HOME/hq"
           write_override() {
-            printf 'services:\n  app:\n    image: %s\n    pull_policy: never\n' "$1" > "$override"
-            if [ ! -f "$mounts" ] && docker volume inspect admin-server-staging-mail-store >/dev/null 2>&1; then
-              printf '    volumes: ["admin-server-staging-mail-store:/var/lib/cosmicforge-mail"]\nvolumes:\n  admin-server-staging-mail-store:\n    external: true\n' >> "$override"
-            fi
+            pilot=""
+            if [ ! -f "$mounts" ] && docker volume inspect admin-server-staging-mail-store >/dev/null 2>&1; then pilot=1; fi
+            {
+              printf 'services:\n  app:\n    image: %s\n    pull_policy: never\n' "$1"
+              if [ -f "$hq/app-service.yml" ]; then
+                sed "s|^    volumes: \[|&${pilot:+\"admin-server-staging-mail-store:/var/lib/cosmicforge-mail\", }|" "$hq/app-service.yml"
+              elif [ -n "$pilot" ]; then
+                printf '    volumes: ["admin-server-staging-mail-store:/var/lib/cosmicforge-mail"]\n'
+              fi
+              if [ -f "$hq/app-volumes.yml" ] || [ -n "$pilot" ]; then printf 'volumes:\n'; fi
+              if [ -f "$hq/app-volumes.yml" ]; then cat "$hq/app-volumes.yml"; fi
+              if [ -n "$pilot" ]; then printf '  admin-server-staging-mail-store:\n    external: true\n'; fi
+            } > "$override"
           }
+          # Product Admin gateway: read-only PIC socket mount written by
+          # product-admin-staging-ops.yml attach-gateway. Absent = unchanged.
+          gateway="docker-compose.product-admin-gateway.yml"
           deploy_app() {
-            if [ -f "$mounts" ]; then
-              docker compose -f docker-compose.yml -f "$override" -f "$mounts" up -d --no-deps --no-build --pull never --force-recreate app
-            else
-              docker compose -f docker-compose.yml -f "$override" up -d --no-deps --no-build --pull never --force-recreate app
-            fi
+            set -- -f docker-compose.yml -f "$override"
+            if [ -f "$mounts" ]; then set -- "$@" -f "$mounts"; fi
+            if [ -f "$gateway" ]; then set -- "$@" -f "$gateway"; fi
+            docker compose "$@" up -d --no-deps --no-build --pull never --force-recreate app
           }
           rollback() {
             echo "Staging release failed verification: restoring previous image."
             write_override "$rollback_image"
             deploy_app || true
-            echo "Rollback initiated. Production and staging database untouched."
+            echo "Rollback initiated. Database rollback is never attempted."
           }
+          # Evidence volume, keys and switches of HQ, before anything restarts.
+          hq_script="$(mktemp)"
+          trap 'rm -f "$hq_script"' EXIT
+          printf '%s' "$HQ_RUNTIME_SCRIPT" | base64 -d > "$hq_script"
+          export HQ_RUNTIME_ENV
+          bash "$hq_script" prepare "$IMAGE_TAG"
           write_override "$IMAGE_TAG"
           
           if ! deploy_app; then
@@ -452,6 +593,13 @@ jobs:
             exit 1
           fi
           
+          # The running release must find its own migrations recorded, with the
+          # same checksums, and its tables present.
+          if ! docker exec -w /app "$container" node scripts/release/verify-schema.js; then
+            echo "The running release does not match the staging schema."
+            rollback
+            exit 1
+          fi
           # Verify login's database, not merely the /health liveness route.
           if ! docker exec "$container" node -e '
             const { prisma } = require("./src/shared/config/database");
@@ -533,8 +681,30 @@ jobs:
               exit 1
             fi
           fi
+          # The HQ worker runs exactly the app's image and must prove it works.
+          bash "$hq_script" worker "$IMAGE_TAG" "${IMAGE_TAG##*staging-}" || { bash "$hq_script" withdraw "$rollback_image"; exit 1; }
           echo "SUCCESS: staging API, admin_users query and HTTPS login CORS verified."
           STAGING_REMOTE_SCRIPT
-          } | ssh -T -i "$private_key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$host_keys" \
-            -o ConnectTimeout=20 cf-staging-deploy@173.249.30.55 bash -se
+          } | remote
+          # 4. Business acceptance, whenever HQ or its journeys changed: every
+          # journey on a dropped copy of the database, then the CMO journey on the
+          # running API inside the synthetic company.
+          hq_digest="$(git rev-parse HEAD:services/central-admin-api/src/modules/hq HEAD:services/central-admin-api/src/shared HEAD:services/central-admin-api/tests/hq HEAD:services/central-admin-api/tests/helpers HEAD:infrastructure/hq HEAD:.github/scripts/staging-hq-runtime.sh | sha256sum | cut -d' ' -f1)"
+          {
+            printf 'IMAGE_TAG=%q\nHQ_DIGEST=%q\nDEPLOY_RUN_ID=%q\n' "$IMAGE_TAG" "$hq_digest" "$DEPLOY_RUN_ID"
+            printf 'HQ_RUNTIME_SCRIPT=%q\nHQ_RUNTIME_ENV=%q\n' "$hq_script" "$hq_env"
+            cat <<'STAGING_ACCEPTANCE_SCRIPT'
+          set -eu
+          if [ "$(cat "$HOME/hq/accepted" 2>/dev/null || true)" = "$HQ_DIGEST" ]; then echo "HQ acceptance: this HQ release was already accepted here."; exit 0; fi
+          hq_script="$(mktemp)"
+          trap 'rm -f "$hq_script"' EXIT
+          printf '%s' "$HQ_RUNTIME_SCRIPT" | base64 -d > "$hq_script"
+          export HQ_RUNTIME_ENV
+          # A release that fails its acceptance does not stay.
+          if ! bash "$hq_script" journeys "$IMAGE_TAG" || ! bash "$hq_script" live; then
+            bash "$hq_script" withdraw "cf-admin-api:staging-rollback-$DEPLOY_RUN_ID"
+            exit 1
+          fi
+          printf '%s' "$HQ_DIGEST" > "$HOME/hq/accepted"
+          STAGING_ACCEPTANCE_SCRIPT
+          } | remote || { echo "::error::HQ acceptance failed. Staging returned to the previous release."; exit 1; }

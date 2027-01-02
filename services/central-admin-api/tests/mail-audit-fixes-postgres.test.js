@@ -99,15 +99,15 @@ test("Mail audit fixes on real PostgreSQL", { timeout: 300000 }, async (t) => {
       }
     });
 
-    await t.test("D3: deleting an account with retained Mail records is a 409, not a 500; P2003 maps to 409", async () => {
+    await t.test("D3: accounts are never deleted and a delete attempt changes nothing; P2003 maps to 409", async () => {
       const emp = await makeUser("deleteMe");
       await personalMailbox(emp, "deleteme");
-      await assert.rejects(accountsService.deleteAccount({ id: emp, actor: superActor, req: REQ }), (error) => error.statusCode === 409 && /retained records/.test(error.message));
-      assert.ok(await client.adminUser.findUnique({ where: { id: emp } }), "the account is kept");
-      assert.equal(await client.mailMembership.count({ where: { adminUserId: emp, revokedAt: null } }), 0, "the delete attempt revoked Mail access");
       const plain = await makeUser("plain");
-      await accountsService.deleteAccount({ id: plain, actor: superActor, req: REQ });
-      assert.equal(await client.adminUser.findUnique({ where: { id: plain } }), null, "accounts without Mail records still delete");
+      for (const id of [emp, plain]) {
+        await assert.rejects(accountsService.deleteAccount({ id, actor: superActor, req: REQ }), (error) => error.statusCode === 405 && error.errors[0].code === "RETENTION_PROTECTED");
+        assert.ok(await client.adminUser.findUnique({ where: { id } }), "the account is kept");
+      }
+      assert.equal(await client.mailMembership.count({ where: { adminUserId: emp, revokedAt: null } }), 1, "a refused delete leaves Mail as it was");
       let status;
       let payload;
       errorHandler({ code: "P2003", message: "Foreign key constraint violated" }, {}, { locals: {}, status(code) { status = code; return this; }, json(body) { payload = body; return this; }, setHeader() {} }, () => {});

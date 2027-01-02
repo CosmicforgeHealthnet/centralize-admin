@@ -3195,6 +3195,2016 @@ exports.Prisma.MailMessageProviderIdScalarFieldEnum = {
   observedAt: 'observedAt'
 };
 
+exports.Prisma.ProductActionRequestScalarFieldEnum = {
+  id: 'id',
+  productId: 'productId',
+  module: 'module',
+  section: 'section',
+  capabilityId: 'capabilityId',
+  command: 'command',
+  commandDigest: 'commandDigest',
+  reason: 'reason',
+  approvalRequired: 'approvalRequired',
+  risk: 'risk',
+  contractRevision: 'contractRevision',
+  status: 'status',
+  requesterId: 'requesterId',
+  approverId: 'approverId',
+  decisionNote: 'decisionNote',
+  decidedAt: 'decidedAt',
+  approvalExpiresAt: 'approvalExpiresAt',
+  expiresAt: 'expiresAt',
+  executedAt: 'executedAt',
+  executionHttpStatus: 'executionHttpStatus',
+  executionReason: 'executionReason',
+  operationId: 'operationId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.HqVerificationCaseScalarFieldEnum = {
+  id: 'id',
+  productId: 'productId',
+  caseKind: 'caseKind',
+  caseReference: 'caseReference',
+  sourceService: 'sourceService',
+  subjectType: 'subjectType',
+  checkType: 'checkType',
+  subjectId: 'subjectId',
+  organizationId: 'organizationId',
+  ownerId: 'ownerId',
+  status: 'status',
+  sourceVersion: 'sourceVersion',
+  reasonCode: 'reasonCode',
+  scopeMarket: 'scopeMarket',
+  scopeOrganization: 'scopeOrganization',
+  scopeZone: 'scopeZone',
+  scopeTenant: 'scopeTenant',
+  documentRefs: 'documentRefs',
+  snapshotEtag: 'snapshotEtag',
+  observedVia: 'observedVia',
+  sourceCreatedAt: 'sourceCreatedAt',
+  sourceUpdatedAt: 'sourceUpdatedAt',
+  firstObservedAt: 'firstObservedAt',
+  lastObservedAt: 'lastObservedAt',
+  rowVersion: 'rowVersion',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.HqVerificationDecisionScalarFieldEnum = {
+  id: 'id',
+  caseId: 'caseId',
+  productId: 'productId',
+  action: 'action',
+  reasonCode: 'reasonCode',
+  note: 'note',
+  mode: 'mode',
+  status: 'status',
+  expectedVersion: 'expectedVersion',
+  capabilityId: 'capabilityId',
+  commandId: 'commandId',
+  commandDigest: 'commandDigest',
+  actionRequestId: 'actionRequestId',
+  requesterId: 'requesterId',
+  operationId: 'operationId',
+  productHttpStatus: 'productHttpStatus',
+  productStatus: 'productStatus',
+  failureReason: 'failureReason',
+  submittedAt: 'submittedAt',
+  confirmedStatus: 'confirmedStatus',
+  confirmedVersion: 'confirmedVersion',
+  confirmedAt: 'confirmedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.KarryamReferralCampaignScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  currentRevision: 'currentRevision',
+  currentTermsRevision: 'currentTermsRevision',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.KarryamReferralCampaignRevisionScalarFieldEnum = {
+  id: 'id',
+  campaignId: 'campaignId',
+  revision: 'revision',
+  content: 'content',
+  contentSha256: 'contentSha256',
+  note: 'note',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.KarryamReferralCampaignTermsScalarFieldEnum = {
+  id: 'id',
+  campaignId: 'campaignId',
+  revision: 'revision',
+  title: 'title',
+  body: 'body',
+  contentSha256: 'contentSha256',
+  requiresAcceptance: 'requiresAcceptance',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.KarryamReferralCampaignPushScalarFieldEnum = {
+  id: 'id',
+  campaignId: 'campaignId',
+  action: 'action',
+  revision: 'revision',
+  termsRevision: 'termsRevision',
+  commandId: 'commandId',
+  commandDigest: 'commandDigest',
+  expectedVersion: 'expectedVersion',
+  mode: 'mode',
+  actionRequestId: 'actionRequestId',
+  outcome: 'outcome',
+  httpStatus: 'httpStatus',
+  reason: 'reason',
+  operationId: 'operationId',
+  createdBy: 'createdBy',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.HqPersonScalarFieldEnum = {
+  id: 'id',
+  displayName: 'displayName',
+  kind: 'kind',
+  status: 'status',
+  primaryAccountId: 'primaryAccountId',
+  verifiedBy: 'verifiedBy',
+  verifiedAt: 'verifiedAt',
+  policyEpoch: 'policyEpoch',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqAccountLinkScalarFieldEnum = {
+  id: 'id',
+  personId: 'personId',
+  adminUserId: 'adminUserId',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  evidenceId: 'evidenceId',
+  linkStatus: 'linkStatus',
+  verifiedBy: 'verifiedBy',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqEntityScalarFieldEnum = {
+  id: 'id',
+  groupId: 'groupId',
+  parentId: 'parentId',
+  code: 'code',
+  legalName: 'legalName',
+  kind: 'kind',
+  registrationRef: 'registrationRef',
+  country: 'country',
+  baseCurrency: 'baseCurrency',
+  zone: 'zone',
+  state: 'state',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  changeId: 'changeId',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqEntityMemberScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  personId: 'personId',
+  kind: 'kind',
+  employmentRef: 'employmentRef',
+  sponsorId: 'sponsorId',
+  startAt: 'startAt',
+  endAt: 'endAt',
+  state: 'state',
+  suspendReason: 'suspendReason',
+  setup: 'setup',
+  approvalRef: 'approvalRef',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqPolicyEpochScalarFieldEnum = {
+  id: 'id',
+  scopeType: 'scopeType',
+  scopeId: 'scopeId',
+  epoch: 'epoch',
+  changedAt: 'changedAt'
+};
+
+exports.Prisma.HqServiceIdentityScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  name: 'name',
+  ownerId: 'ownerId',
+  purpose: 'purpose',
+  audience: 'audience',
+  allowedActions: 'allowedActions',
+  credentialRef: 'credentialRef',
+  expiresAt: 'expiresAt',
+  state: 'state',
+  disabledReason: 'disabledReason',
+  approvalRef: 'approvalRef',
+  lastRotatedAt: 'lastRotatedAt',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqLegacyMapScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  sourceType: 'sourceType',
+  sourceId: 'sourceId',
+  versionKey: 'versionKey',
+  proposedTarget: 'proposedTarget',
+  targetId: 'targetId',
+  result: 'result',
+  reason: 'reason',
+  approvedBy: 'approvedBy',
+  runId: 'runId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.HqTransitionRunScalarFieldEnum = {
+  id: 'id',
+  kind: 'kind',
+  watermark: 'watermark',
+  inputHash: 'inputHash',
+  dryRun: 'dryRun',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt',
+  counts: 'counts',
+  state: 'state',
+  lastKey: 'lastKey',
+  ownerId: 'ownerId',
+  changeReference: 'changeReference',
+  targetEnvironment: 'targetEnvironment'
+};
+
+exports.Prisma.HqAuditEntryScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  eventId: 'eventId',
+  actorKind: 'actorKind',
+  actorId: 'actorId',
+  representedOfficeId: 'representedOfficeId',
+  assignmentId: 'assignmentId',
+  decision: 'decision',
+  action: 'action',
+  resourceType: 'resourceType',
+  resourceId: 'resourceId',
+  departmentId: 'departmentId',
+  grantId: 'grantId',
+  ruleVersion: 'ruleVersion',
+  reasonCode: 'reasonCode',
+  correlationId: 'correlationId',
+  redactedDiff: 'redactedDiff',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqReceiptScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  actorId: 'actorId',
+  method: 'method',
+  routeTarget: 'routeTarget',
+  key: 'key',
+  digest: 'digest',
+  responseType: 'responseType',
+  responseId: 'responseId',
+  responseVersion: 'responseVersion',
+  httpStatus: 'httpStatus',
+  extra: 'extra',
+  status: 'status',
+  effectRef: 'effectRef',
+  createdAt: 'createdAt',
+  expiresAt: 'expiresAt'
+};
+
+exports.Prisma.HqOutboxScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  eventId: 'eventId',
+  type: 'type',
+  schemaVersion: 'schemaVersion',
+  aggregateType: 'aggregateType',
+  aggregateId: 'aggregateId',
+  aggregateVersion: 'aggregateVersion',
+  sequence: 'sequence',
+  actorRef: 'actorRef',
+  correlationId: 'correlationId',
+  causationId: 'causationId',
+  occurredAt: 'occurredAt',
+  payloadRef: 'payloadRef',
+  queue: 'queue',
+  attempt: 'attempt',
+  maxAttempts: 'maxAttempts',
+  leaseUntil: 'leaseUntil',
+  workerId: 'workerId',
+  nextAt: 'nextAt',
+  state: 'state',
+  lastErrorCode: 'lastErrorCode',
+  finishedAt: 'finishedAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.HqInboxDedupScalarFieldEnum = {
+  id: 'id',
+  eventId: 'eventId',
+  consumer: 'consumer',
+  effectKey: 'effectKey',
+  processedAt: 'processedAt'
+};
+
+exports.Prisma.HqOperationScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  kind: 'kind',
+  requestedBy: 'requestedBy',
+  departmentId: 'departmentId',
+  aggregateType: 'aggregateType',
+  aggregateId: 'aggregateId',
+  effectRef: 'effectRef',
+  status: 'status',
+  submittedAt: 'submittedAt',
+  finishedAt: 'finishedAt',
+  progress: 'progress',
+  resultType: 'resultType',
+  resultId: 'resultId',
+  lastFailureCode: 'lastFailureCode',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqOwnershipScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  ownedEntityId: 'ownedEntityId',
+  holderEntityId: 'holderEntityId',
+  partyRef: 'partyRef',
+  interestType: 'interestType',
+  capitalClass: 'capitalClass',
+  percentage: 'percentage',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  evidenceId: 'evidenceId',
+  requestVersionId: 'requestVersionId',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqSiteScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  parentSiteId: 'parentSiteId',
+  kind: 'kind',
+  code: 'code',
+  label: 'label',
+  addressRef: 'addressRef',
+  geography: 'geography',
+  zone: 'zone',
+  responsibleId: 'responsibleId',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqBusinessRefScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  kind: 'kind',
+  externalKey: 'externalKey',
+  name: 'name',
+  accountableId: 'accountableId',
+  parentId: 'parentId',
+  availability: 'availability',
+  environment: 'environment',
+  verifiedAt: 'verifiedAt',
+  capabilityStatus: 'capabilityStatus',
+  requestVersionId: 'requestVersionId',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqOrgChangeScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  kind: 'kind',
+  sourceType: 'sourceType',
+  sourceId: 'sourceId',
+  sourceVersion: 'sourceVersion',
+  targetType: 'targetType',
+  targetId: 'targetId',
+  targetVersion: 'targetVersion',
+  effectiveAt: 'effectiveAt',
+  requestId: 'requestId',
+  requestVersionId: 'requestVersionId',
+  impact: 'impact',
+  impactVersion: 'impactVersion',
+  impactDigest: 'impactDigest',
+  successorMap: 'successorMap',
+  reason: 'reason',
+  proposerId: 'proposerId',
+  appliedAt: 'appliedAt',
+  operationId: 'operationId',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqRevisionScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  resourceType: 'resourceType',
+  resourceId: 'resourceId',
+  revision: 'revision',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  snapshot: 'snapshot',
+  changeId: 'changeId',
+  reason: 'reason',
+  departmentId: 'departmentId',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqObligationScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  kind: 'kind',
+  subjectType: 'subjectType',
+  subjectId: 'subjectId',
+  ownerId: 'ownerId',
+  dueAt: 'dueAt',
+  noticeAt: 'noticeAt',
+  recurrenceMonths: 'recurrenceMonths',
+  evidenceId: 'evidenceId',
+  status: 'status',
+  occurrence: 'occurrence',
+  lastOccurrenceAt: 'lastOccurrenceAt',
+  previousId: 'previousId',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqObligationEventScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  obligationId: 'obligationId',
+  event: 'event',
+  occurrence: 'occurrence',
+  reason: 'reason',
+  evidenceIds: 'evidenceIds',
+  fromOwnerId: 'fromOwnerId',
+  toOwnerId: 'toOwnerId',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqBodyScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  kind: 'kind',
+  name: 'name',
+  chairId: 'chairId',
+  secretaryId: 'secretaryId',
+  quorumRule: 'quorumRule',
+  votingRule: 'votingRule',
+  policyRef: 'policyRef',
+  policyVersion: 'policyVersion',
+  status: 'status',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqBodySeatScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  bodyId: 'bodyId',
+  personId: 'personId',
+  position: 'position',
+  votingWeight: 'votingWeight',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  appointmentRef: 'appointmentRef',
+  endDecisionRef: 'endDecisionRef',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqMeetingScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  bodyId: 'bodyId',
+  scheduledAt: 'scheduledAt',
+  agenda: 'agenda',
+  agendaRevision: 'agendaRevision',
+  recordRefs: 'recordRefs',
+  attendees: 'attendees',
+  frozenSeats: 'frozenSeats',
+  quorumRule: 'quorumRule',
+  votingRule: 'votingRule',
+  minutesVersionId: 'minutesVersionId',
+  openedAt: 'openedAt',
+  closedAt: 'closedAt',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqResolutionScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  meetingId: 'meetingId',
+  agendaItem: 'agendaItem',
+  motion: 'motion',
+  motionVersion: 'motionVersion',
+  scope: 'scope',
+  reservedClass: 'reservedClass',
+  effectiveAt: 'effectiveAt',
+  outcome: 'outcome',
+  tally: 'tally',
+  signatureRequired: 'signatureRequired',
+  signedVersionId: 'signedVersionId',
+  minutesVersionId: 'minutesVersionId',
+  decidedAt: 'decidedAt',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqBallotScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  resolutionId: 'resolutionId',
+  personId: 'personId',
+  seatId: 'seatId',
+  choice: 'choice',
+  conflictReason: 'conflictReason',
+  representationRef: 'representationRef',
+  weight: 'weight',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqMandateScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  officeId: 'officeId',
+  personId: 'personId',
+  actions: 'actions',
+  category: 'category',
+  currency: 'currency',
+  perItem: 'perItem',
+  periodCap: 'periodCap',
+  period: 'period',
+  alternateId: 'alternateId',
+  exclusions: 'exclusions',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  resolutionId: 'resolutionId',
+  endResolutionId: 'endResolutionId',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqRecordScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  kind: 'kind',
+  ownerId: 'ownerId',
+  title: 'title',
+  classification: 'classification',
+  currentRevision: 'currentRevision',
+  signedVersionId: 'signedVersionId',
+  requestId: 'requestId',
+  retentionClass: 'retentionClass',
+  expiresAt: 'expiresAt',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqRecordVersionScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  recordId: 'recordId',
+  revision: 'revision',
+  evidenceId: 'evidenceId',
+  digest: 'digest',
+  reason: 'reason',
+  effectiveAt: 'effectiveAt',
+  signatoryId: 'signatoryId',
+  mandateId: 'mandateId',
+  signatureEvidenceId: 'signatureEvidenceId',
+  approvalRef: 'approvalRef',
+  signedAt: 'signedAt',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqDepartmentTemplateScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  divisionCode: 'divisionCode',
+  name: 'name',
+  unitSuggestions: 'unitSuggestions',
+  roleSuggestions: 'roleSuggestions',
+  leadTitle: 'leadTitle',
+  executiveOffice: 'executiveOffice',
+  toolPhase: 'toolPhase',
+  legacyValues: 'legacyValues',
+  scopeVersion: 'scopeVersion',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.HqDepartmentScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  code: 'code',
+  templateId: 'templateId',
+  name: 'name',
+  parentId: 'parentId',
+  mandate: 'mandate',
+  leadOfficeId: 'leadOfficeId',
+  serviceOwnerId: 'serviceOwnerId',
+  status: 'status',
+  startAt: 'startAt',
+  endAt: 'endAt',
+  successorId: 'successorId',
+  requestVersionId: 'requestVersionId',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqUnitScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  departmentId: 'departmentId',
+  parentId: 'parentId',
+  name: 'name',
+  code: 'code',
+  remit: 'remit',
+  status: 'status',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  successorId: 'successorId',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqOfficeScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  departmentId: 'departmentId',
+  unitId: 'unitId',
+  title: 'title',
+  kind: 'kind',
+  seats: 'seats',
+  reportsToOfficeId: 'reportsToOfficeId',
+  state: 'state',
+  founder: 'founder',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqAppointmentScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  memberId: 'memberId',
+  personId: 'personId',
+  officeId: 'officeId',
+  home: 'home',
+  actingForId: 'actingForId',
+  startsAt: 'startsAt',
+  endsAt: 'endsAt',
+  decisionRef: 'decisionRef',
+  reason: 'reason',
+  endReason: 'endReason',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqReportingLineScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  fromAppointmentId: 'fromAppointmentId',
+  toAppointmentId: 'toAppointmentId',
+  kind: 'kind',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  replacementId: 'replacementId',
+  endReason: 'endReason',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqTeamLinkScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  unitId: 'unitId',
+  teamId: 'teamId',
+  purpose: 'purpose',
+  startAt: 'startAt',
+  endAt: 'endAt',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqDepartmentPlanScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  departmentId: 'departmentId',
+  period: 'period',
+  revision: 'revision',
+  objectives: 'objectives',
+  budgetRef: 'budgetRef',
+  staffingPlan: 'staffingPlan',
+  serviceTargets: 'serviceTargets',
+  status: 'status',
+  requestId: 'requestId',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqServiceOfferScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  departmentId: 'departmentId',
+  code: 'code',
+  publicTitle: 'publicTitle',
+  intakeType: 'intakeType',
+  category: 'category',
+  queueOfficeId: 'queueOfficeId',
+  firstResponseMins: 'firstResponseMins',
+  calendarId: 'calendarId',
+  escalationId: 'escalationId',
+  revision: 'revision',
+  decisionRef: 'decisionRef',
+  status: 'status',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqCalendarScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  name: 'name',
+  departmentId: 'departmentId',
+  currentRevision: 'currentRevision',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqCalendarVersionScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  calendarId: 'calendarId',
+  revision: 'revision',
+  zone: 'zone',
+  weekdayPeriods: 'weekdayPeriods',
+  holidays: 'holidays',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  approvalRef: 'approvalRef',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqMatterScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  type: 'type',
+  clientOfficeId: 'clientOfficeId',
+  counterpartyRef: 'counterpartyRef',
+  targetType: 'targetType',
+  targetId: 'targetId',
+  summary: 'summary',
+  classification: 'classification',
+  ownerId: 'ownerId',
+  requesterId: 'requesterId',
+  dueAt: 'dueAt',
+  state: 'state',
+  clearedVersionId: 'clearedVersionId',
+  clearanceDigest: 'clearanceDigest',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqMatterMemberScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  matterId: 'matterId',
+  personId: 'personId',
+  role: 'role',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqMatterEventScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  matterId: 'matterId',
+  event: 'event',
+  officeId: 'officeId',
+  recordVersionId: 'recordVersionId',
+  restrictedNote: 'restrictedNote',
+  publicNote: 'publicNote',
+  evidenceIds: 'evidenceIds',
+  exceptions: 'exceptions',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqClauseVersionScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  code: 'code',
+  category: 'category',
+  jurisdiction: 'jurisdiction',
+  revision: 'revision',
+  recordVersionId: 'recordVersionId',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  limits: 'limits',
+  approvalRef: 'approvalRef',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqFilingScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  obligationId: 'obligationId',
+  recordVersionId: 'recordVersionId',
+  recipientRef: 'recipientRef',
+  dueAt: 'dueAt',
+  ownerId: 'ownerId',
+  state: 'state',
+  receiptEvidenceId: 'receiptEvidenceId',
+  receiptReference: 'receiptReference',
+  receivedAt: 'receivedAt',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqActionScalarFieldEnum = {
+  id: 'id',
+  key: 'key',
+  resourceType: 'resourceType',
+  sensitivity: 'sensitivity',
+  mfaMode: 'mfaMode',
+  scopeRequirements: 'scopeRequirements',
+  effects: 'effects',
+  delegable: 'delegable',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.HqRoleVersionScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  roleKey: 'roleKey',
+  revision: 'revision',
+  name: 'name',
+  scopeClass: 'scopeClass',
+  ownerOfficeId: 'ownerOfficeId',
+  departmentId: 'departmentId',
+  state: 'state',
+  assignable: 'assignable',
+  exclusions: 'exclusions',
+  rationale: 'rationale',
+  approvalRef: 'approvalRef',
+  effectiveAt: 'effectiveAt',
+  authorId: 'authorId',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqRoleActionScalarFieldEnum = {
+  id: 'id',
+  roleVersionId: 'roleVersionId',
+  actionKey: 'actionKey',
+  effect: 'effect',
+  allowedFields: 'allowedFields',
+  conditions: 'conditions'
+};
+
+exports.Prisma.HqScopeScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  departmentId: 'departmentId',
+  unitId: 'unitId',
+  productId: 'productId',
+  siteId: 'siteId',
+  market: 'market',
+  tenant: 'tenant',
+  zone: 'zone',
+  organization: 'organization',
+  environment: 'environment',
+  classification: 'classification',
+  purpose: 'purpose',
+  resourceType: 'resourceType',
+  resourceId: 'resourceId',
+  resourceVersion: 'resourceVersion',
+  relation: 'relation',
+  canonicalKey: 'canonicalKey',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqGrantScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  personId: 'personId',
+  serviceId: 'serviceId',
+  appointmentId: 'appointmentId',
+  roleVersionId: 'roleVersionId',
+  scopeId: 'scopeId',
+  sourceKind: 'sourceKind',
+  sourceRequestVersionId: 'sourceRequestVersionId',
+  purpose: 'purpose',
+  reason: 'reason',
+  allowedFields: 'allowedFields',
+  ceiling: 'ceiling',
+  ceilingCurrency: 'ceilingCurrency',
+  startsAt: 'startsAt',
+  expiresAt: 'expiresAt',
+  revokedAt: 'revokedAt',
+  revokedBy: 'revokedBy',
+  revokeReason: 'revokeReason',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqDelegationScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  grantId: 'grantId',
+  delegateId: 'delegateId',
+  representedId: 'representedId',
+  actionSubset: 'actionSubset',
+  scopeId: 'scopeId',
+  excludedActions: 'excludedActions',
+  ceiling: 'ceiling',
+  startAt: 'startAt',
+  endAt: 'endAt',
+  reason: 'reason',
+  requestVersionId: 'requestVersionId',
+  state: 'state',
+  revokedAt: 'revokedAt',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqReviewItemScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  kind: 'kind',
+  subjectGrantId: 'subjectGrantId',
+  emergencyId: 'emergencyId',
+  subjectPersonId: 'subjectPersonId',
+  departmentId: 'departmentId',
+  reviewerId: 'reviewerId',
+  cycle: 'cycle',
+  dueAt: 'dueAt',
+  outcome: 'outcome',
+  reason: 'reason',
+  evidenceId: 'evidenceId',
+  decidedAt: 'decidedAt',
+  decidedBy: 'decidedBy',
+  nextDueAt: 'nextDueAt',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqEmergencyTermScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  incidentId: 'incidentId',
+  requesterId: 'requesterId',
+  reviewerId: 'reviewerId',
+  scopeId: 'scopeId',
+  actions: 'actions',
+  purpose: 'purpose',
+  startsAt: 'startsAt',
+  endsAt: 'endsAt',
+  requestedMinutes: 'requestedMinutes',
+  reviewDue: 'reviewDue',
+  decisionReason: 'decisionReason',
+  endReason: 'endReason',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqShareScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  targetType: 'targetType',
+  targetId: 'targetId',
+  targetVersion: 'targetVersion',
+  departmentId: 'departmentId',
+  sharerId: 'sharerId',
+  recipientId: 'recipientId',
+  allowedFields: 'allowedFields',
+  actions: 'actions',
+  purpose: 'purpose',
+  sourceGrantId: 'sourceGrantId',
+  requestVersionId: 'requestVersionId',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  revokedAt: 'revokedAt',
+  revokeReason: 'revokeReason',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqWorkItemScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  taskId: 'taskId',
+  title: 'title',
+  description: 'description',
+  departmentId: 'departmentId',
+  unitId: 'unitId',
+  ownerId: 'ownerId',
+  assignerId: 'assignerId',
+  reviewerId: 'reviewerId',
+  parentId: 'parentId',
+  projectId: 'projectId',
+  priority: 'priority',
+  state: 'state',
+  cycle: 'cycle',
+  checklistVersion: 'checklistVersion',
+  scheduleId: 'scheduleId',
+  occurrenceAt: 'occurrenceAt',
+  occurrenceSlot: 'occurrenceSlot',
+  dueAt: 'dueAt',
+  overdueNotifiedAt: 'overdueNotifiedAt',
+  submittedSummary: 'submittedSummary',
+  submittedProofIds: 'submittedProofIds',
+  completedAt: 'completedAt',
+  sourceType: 'sourceType',
+  sourceId: 'sourceId',
+  sourceRequestId: 'sourceRequestId',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqWorkEdgeScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  workId: 'workId',
+  prerequisiteId: 'prerequisiteId',
+  relation: 'relation',
+  removedAt: 'removedAt',
+  removedBy: 'removedBy',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqChecklistItemScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  workId: 'workId',
+  order: 'order',
+  label: 'label',
+  required: 'required',
+  completedBy: 'completedBy',
+  completedAt: 'completedAt',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqWorkLogScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  workId: 'workId',
+  kind: 'kind',
+  cycle: 'cycle',
+  body: 'body',
+  minutes: 'minutes',
+  startAt: 'startAt',
+  endAt: 'endAt',
+  fromPersonId: 'fromPersonId',
+  toPersonId: 'toPersonId',
+  mentionIds: 'mentionIds',
+  proofIds: 'proofIds',
+  supersedesId: 'supersedesId',
+  detail: 'detail',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqScheduleScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  departmentId: 'departmentId',
+  unitId: 'unitId',
+  ownerId: 'ownerId',
+  zone: 'zone',
+  frequency: 'frequency',
+  interval: 'interval',
+  weekday: 'weekday',
+  monthDay: 'monthDay',
+  localTime: 'localTime',
+  startsAt: 'startsAt',
+  nextAt: 'nextAt',
+  stopAt: 'stopAt',
+  template: 'template',
+  state: 'state',
+  lastOccurrenceSlot: 'lastOccurrenceSlot',
+  stateReason: 'stateReason',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqEvidenceScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  ownerId: 'ownerId',
+  objectRef: 'objectRef',
+  fileName: 'fileName',
+  mediaType: 'mediaType',
+  bytes: 'bytes',
+  digest: 'digest',
+  purpose: 'purpose',
+  classification: 'classification',
+  scanState: 'scanState',
+  scanDetail: 'scanDetail',
+  scannedAt: 'scannedAt',
+  retentionUntil: 'retentionUntil',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqEvidenceLinkScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  evidenceId: 'evidenceId',
+  targetKind: 'targetKind',
+  targetId: 'targetId',
+  targetVersion: 'targetVersion',
+  purpose: 'purpose',
+  visibility: 'visibility',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqHoldScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  resourceKind: 'resourceKind',
+  resourceId: 'resourceId',
+  issuedBy: 'issuedBy',
+  authorityRef: 'authorityRef',
+  reason: 'reason',
+  releasedBy: 'releasedBy',
+  releasedAt: 'releasedAt',
+  releaseDecisionRef: 'releaseDecisionRef',
+  releaseReason: 'releaseReason',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqUploadIntentScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  evidenceId: 'evidenceId',
+  personId: 'personId',
+  tokenHash: 'tokenHash',
+  objectRef: 'objectRef',
+  maxBytes: 'maxBytes',
+  mime: 'mime',
+  targetKind: 'targetKind',
+  targetId: 'targetId',
+  expiresAt: 'expiresAt',
+  receivedAt: 'receivedAt',
+  consumedAt: 'consumedAt',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqDownloadTicketScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  tokenHash: 'tokenHash',
+  evidenceId: 'evidenceId',
+  exportId: 'exportId',
+  targetKind: 'targetKind',
+  targetId: 'targetId',
+  targetVersion: 'targetVersion',
+  requesterId: 'requesterId',
+  sessionId: 'sessionId',
+  policyEpoch: 'policyEpoch',
+  purpose: 'purpose',
+  createdAt: 'createdAt',
+  expiresAt: 'expiresAt',
+  redeemedAt: 'redeemedAt'
+};
+
+exports.Prisma.HqSavedViewScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  ownerId: 'ownerId',
+  name: 'name',
+  type: 'type',
+  filters: 'filters',
+  sort: 'sort',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqFollowScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  ownerId: 'ownerId',
+  targetType: 'targetType',
+  targetId: 'targetId',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqPreferenceScalarFieldEnum = {
+  id: 'id',
+  personId: 'personId',
+  locale: 'locale',
+  zone: 'zone',
+  channels: 'channels',
+  quietHours: 'quietHours',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqNoticeScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  personId: 'personId',
+  category: 'category',
+  channel: 'channel',
+  mandatory: 'mandatory',
+  sourceEventId: 'sourceEventId',
+  title: 'title',
+  resourceType: 'resourceType',
+  resourceId: 'resourceId',
+  notificationId: 'notificationId',
+  state: 'state',
+  createdAt: 'createdAt',
+  readAt: 'readAt',
+  ackAt: 'ackAt'
+};
+
+exports.Prisma.HqAnnouncementScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  departmentId: 'departmentId',
+  unitId: 'unitId',
+  title: 'title',
+  body: 'body',
+  publishAt: 'publishAt',
+  expiresAt: 'expiresAt',
+  approvalRef: 'approvalRef',
+  authorId: 'authorId',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqDeliveryScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  announcementId: 'announcementId',
+  recipientId: 'recipientId',
+  channel: 'channel',
+  state: 'state',
+  attempt: 'attempt',
+  deliveredAt: 'deliveredAt',
+  noticeId: 'noticeId'
+};
+
+exports.Prisma.HqExportJobScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  type: 'type',
+  departmentId: 'departmentId',
+  filter: 'filter',
+  fields: 'fields',
+  purpose: 'purpose',
+  decisionRef: 'decisionRef',
+  requesterId: 'requesterId',
+  assignmentId: 'assignmentId',
+  policyEpoch: 'policyEpoch',
+  operationId: 'operationId',
+  objectRef: 'objectRef',
+  digest: 'digest',
+  bytes: 'bytes',
+  rowCount: 'rowCount',
+  expiresAt: 'expiresAt',
+  failureCode: 'failureCode',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqRequestTypeScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  key: 'key',
+  revision: 'revision',
+  family: 'family',
+  name: 'name',
+  category: 'category',
+  schema: 'schema',
+  policyId: 'policyId',
+  handlerKey: 'handlerKey',
+  ownerOfficeId: 'ownerOfficeId',
+  serviceOfferId: 'serviceOfferId',
+  availability: 'availability',
+  status: 'status',
+  approvalRef: 'approvalRef',
+  effectiveAt: 'effectiveAt',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqApprovalPolicyScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  key: 'key',
+  revision: 'revision',
+  kind: 'kind',
+  conditions: 'conditions',
+  steps: 'steps',
+  deadlines: 'deadlines',
+  escalation: 'escalation',
+  calendarId: 'calendarId',
+  riskClass: 'riskClass',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  status: 'status',
+  approvalRef: 'approvalRef',
+  successorId: 'successorId',
+  retireReason: 'retireReason',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqRequestScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  typeVersionId: 'typeVersionId',
+  family: 'family',
+  requesterId: 'requesterId',
+  beneficiaryId: 'beneficiaryId',
+  assignmentId: 'assignmentId',
+  departmentId: 'departmentId',
+  destinationDepartmentId: 'destinationDepartmentId',
+  destinationOfficeId: 'destinationOfficeId',
+  destinationScope: 'destinationScope',
+  destinationScopeId: 'destinationScopeId',
+  purpose: 'purpose',
+  currentRevision: 'currentRevision',
+  currentVersionId: 'currentVersionId',
+  status: 'status',
+  blockedReason: 'blockedReason',
+  dueAt: 'dueAt',
+  respondBy: 'respondBy',
+  parentRequestId: 'parentRequestId',
+  parentRelation: 'parentRelation',
+  assignedToId: 'assignedToId',
+  assignedDueAt: 'assignedDueAt',
+  workId: 'workId',
+  closedAt: 'closedAt',
+  closeNote: 'closeNote',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqRequestVersionScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  requestId: 'requestId',
+  number: 'number',
+  normalizedPayload: 'normalizedPayload',
+  evidenceRefs: 'evidenceRefs',
+  digest: 'digest',
+  submittedAt: 'submittedAt',
+  policyId: 'policyId',
+  policyVersion: 'policyVersion',
+  targetType: 'targetType',
+  targetId: 'targetId',
+  targetRevision: 'targetRevision',
+  controlledAction: 'controlledAction',
+  entityEpoch: 'entityEpoch',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqRequestDraftScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  requestId: 'requestId',
+  editorId: 'editorId',
+  payload: 'payload',
+  evidenceRefs: 'evidenceRefs',
+  revision: 'revision',
+  priorVersionId: 'priorVersionId',
+  revisionReason: 'revisionReason',
+  expiresAt: 'expiresAt',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqRequestStepScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  requestVersionId: 'requestVersionId',
+  requestId: 'requestId',
+  departmentId: 'departmentId',
+  stage: 'stage',
+  slot: 'slot',
+  mandatory: 'mandatory',
+  quorum: 'quorum',
+  requiredAction: 'requiredAction',
+  assigneeId: 'assigneeId',
+  eligibleOfficeId: 'eligibleOfficeId',
+  state: 'state',
+  dueAt: 'dueAt',
+  alternateId: 'alternateId',
+  claimedAt: 'claimedAt',
+  claimedBy: 'claimedBy',
+  escalatedAt: 'escalatedAt',
+  escalationCount: 'escalationCount',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqDecisionScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  stepId: 'stepId',
+  requestVersionId: 'requestVersionId',
+  stage: 'stage',
+  personId: 'personId',
+  officeId: 'officeId',
+  decision: 'decision',
+  rationale: 'rationale',
+  evidenceIds: 'evidenceIds',
+  digest: 'digest',
+  grantId: 'grantId',
+  mfaReference: 'mfaReference',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqExecutionScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  requestVersionId: 'requestVersionId',
+  requestId: 'requestId',
+  destinationKey: 'destinationKey',
+  handler: 'handler',
+  externalRef: 'externalRef',
+  effectRef: 'effectRef',
+  attempt: 'attempt',
+  state: 'state',
+  executorId: 'executorId',
+  departmentId: 'departmentId',
+  resultType: 'resultType',
+  resultId: 'resultId',
+  safeStatus: 'safeStatus',
+  confirmedAt: 'confirmedAt',
+  lastReadbackAt: 'lastReadbackAt',
+  failureCode: 'failureCode',
+  provenNonexecution: 'provenNonexecution',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqReservationScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  mandateId: 'mandateId',
+  period: 'period',
+  groupingKey: 'groupingKey',
+  requestVersionId: 'requestVersionId',
+  amount: 'amount',
+  currency: 'currency',
+  conversionRef: 'conversionRef',
+  originalAmount: 'originalAmount',
+  originalCurrency: 'originalCurrency',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqOwnerLinkScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  domain: 'domain',
+  externalRef: 'externalRef',
+  requestVersionId: 'requestVersionId',
+  ownerStatus: 'ownerStatus',
+  outcome: 'outcome',
+  sourceUpdatedAt: 'sourceUpdatedAt',
+  lastReadbackAt: 'lastReadbackAt',
+  safeStatus: 'safeStatus',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqSettingVersionScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  departmentId: 'departmentId',
+  scopeKey: 'scopeKey',
+  key: 'key',
+  revision: 'revision',
+  typedValue: 'typedValue',
+  mandatory: 'mandatory',
+  reason: 'reason',
+  approvalId: 'approvalId',
+  restoredFrom: 'restoredFrom',
+  validFrom: 'validFrom',
+  validTo: 'validTo',
+  status: 'status',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqHealthSampleScalarFieldEnum = {
+  id: 'id',
+  component: 'component',
+  scope: 'scope',
+  environment: 'environment',
+  observedAt: 'observedAt',
+  lastSuccess: 'lastSuccess',
+  sourceRevision: 'sourceRevision',
+  state: 'state',
+  latencyMs: 'latencyMs',
+  reasonCode: 'reasonCode'
+};
+
+exports.Prisma.HqExceptionCaseScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  departmentId: 'departmentId',
+  fingerprint: 'fingerprint',
+  kind: 'kind',
+  title: 'title',
+  firstSeen: 'firstSeen',
+  lastSeen: 'lastSeen',
+  occurrences: 'occurrences',
+  severity: 'severity',
+  ownerId: 'ownerId',
+  resourceType: 'resourceType',
+  resourceId: 'resourceId',
+  state: 'state',
+  dueAt: 'dueAt',
+  resolutionRef: 'resolutionRef',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.HqExceptionEventScalarFieldEnum = {
+  id: 'id',
+  exceptionId: 'exceptionId',
+  event: 'event',
+  reason: 'reason',
+  evidenceIds: 'evidenceIds',
+  toOwnerId: 'toOwnerId',
+  severity: 'severity',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqOffboardingCaseScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  personId: 'personId',
+  memberId: 'memberId',
+  scope: 'scope',
+  effectiveAt: 'effectiveAt',
+  successorId: 'successorId',
+  reason: 'reason',
+  approvalRef: 'approvalRef',
+  cutoffAt: 'cutoffAt',
+  openItems: 'openItems',
+  retained: 'retained',
+  evidenceIds: 'evidenceIds',
+  dispositions: 'dispositions',
+  lastError: 'lastError',
+  completionRef: 'completionRef',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqExitStepScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  caseId: 'caseId',
+  type: 'type',
+  target: 'target',
+  state: 'state',
+  attempt: 'attempt',
+  outcome: 'outcome',
+  lastError: 'lastError',
+  completedAt: 'completedAt',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqWorkerHeartbeatScalarFieldEnum = {
+  id: 'id',
+  workerId: 'workerId',
+  component: 'component',
+  environment: 'environment',
+  revision: 'revision',
+  startedAt: 'startedAt',
+  beatAt: 'beatAt',
+  state: 'state',
+  detail: 'detail'
+};
+
+exports.Prisma.HqAccessComparisonScalarFieldEnum = {
+  id: 'id',
+  runId: 'runId',
+  adminUserId: 'adminUserId',
+  personId: 'personId',
+  entityId: 'entityId',
+  capability: 'capability',
+  legacyAllow: 'legacyAllow',
+  proposedAllow: 'proposedAllow',
+  delta: 'delta',
+  reason: 'reason',
+  reviewedBy: 'reviewedBy',
+  reviewedAt: 'reviewedAt',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.HqPayEvidenceScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  payslipId: 'payslipId',
+  payrollRecordId: 'payrollRecordId',
+  adminUserId: 'adminUserId',
+  currency: 'currency',
+  sourceRef: 'sourceRef',
+  sourceKind: 'sourceKind',
+  verifiedBy: 'verifiedBy',
+  verifiedAt: 'verifiedAt',
+  amount: 'amount',
+  result: 'result',
+  evidenceVersion: 'evidenceVersion',
+  supersedesId: 'supersedesId',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqItOfferScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  type: 'type',
+  code: 'code',
+  name: 'name',
+  revision: 'revision',
+  eligibility: 'eligibility',
+  siteId: 'siteId',
+  ownerId: 'ownerId',
+  approvalRef: 'approvalRef',
+  status: 'status',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqItTicketScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  memberId: 'memberId',
+  requesterId: 'requesterId',
+  kind: 'kind',
+  subject: 'subject',
+  affectedType: 'affectedType',
+  affectedId: 'affectedId',
+  urgency: 'urgency',
+  queue: 'queue',
+  departmentId: 'departmentId',
+  assigneeId: 'assigneeId',
+  workId: 'workId',
+  restricted: 'restricted',
+  accountId: 'accountId',
+  verificationRef: 'verificationRef',
+  requestRef: 'requestRef',
+  recoveryState: 'recoveryState',
+  dueAt: 'dueAt',
+  firstResponseAt: 'firstResponseAt',
+  resolvedAt: 'resolvedAt',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqItTicketEventScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  ticketId: 'ticketId',
+  event: 'event',
+  reason: 'reason',
+  evidenceIds: 'evidenceIds',
+  toPersonId: 'toPersonId',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqDeviceScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  assetRef: 'assetRef',
+  serial: 'serial',
+  model: 'model',
+  siteId: 'siteId',
+  warrantyUntil: 'warrantyUntil',
+  ownerId: 'ownerId',
+  holderId: 'holderId',
+  pendingHolderId: 'pendingHolderId',
+  dueBackAt: 'dueBackAt',
+  condition: 'condition',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqCustodyEventScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  deviceId: 'deviceId',
+  event: 'event',
+  holderId: 'holderId',
+  condition: 'condition',
+  evidenceIds: 'evidenceIds',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
+exports.Prisma.HqSecurityCaseScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  signalRefs: 'signalRefs',
+  scope: 'scope',
+  departmentId: 'departmentId',
+  impact: 'impact',
+  severity: 'severity',
+  ownerId: 'ownerId',
+  openedBy: 'openedBy',
+  conflictRoute: 'conflictRoute',
+  containedBy: 'containedBy',
+  containmentRule: 'containmentRule',
+  affectedIds: 'affectedIds',
+  containmentExpiresAt: 'containmentExpiresAt',
+  continuityOwnerId: 'continuityOwnerId',
+  restoredBy: 'restoredBy',
+  residualRisk: 'residualRisk',
+  followUpAt: 'followUpAt',
+  detectedAt: 'detectedAt',
+  containedAt: 'containedAt',
+  reviewedAt: 'reviewedAt',
+  restoredAt: 'restoredAt',
+  state: 'state',
+  version: 'version',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  createdBy: 'createdBy',
+  updatedBy: 'updatedBy'
+};
+
+exports.Prisma.HqSecurityEventScalarFieldEnum = {
+  id: 'id',
+  entityId: 'entityId',
+  caseId: 'caseId',
+  event: 'event',
+  reason: 'reason',
+  evidenceIds: 'evidenceIds',
+  detail: 'detail',
+  actorId: 'actorId',
+  recordedAt: 'recordedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -3236,7 +5246,8 @@ exports.Department = exports.$Enums.Department = {
   VERIFICATION: 'VERIFICATION',
   RTC: 'RTC',
   TELEMEDICINE: 'TELEMEDICINE',
-  OPERATIONS: 'OPERATIONS'
+  OPERATIONS: 'OPERATIONS',
+  CF_MEET_OPERATIONS: 'CF_MEET_OPERATIONS'
 };
 
 exports.AdminTier = exports.$Enums.AdminTier = {
@@ -3994,7 +6005,26 @@ exports.AuditAction = exports.$Enums.AuditAction = {
   EXECUTION_COMPENSATION_CREATED: 'EXECUTION_COMPENSATION_CREATED',
   EXECUTION_OVERRIDE_USED: 'EXECUTION_OVERRIDE_USED',
   EXECUTION_DRIFT_ACKNOWLEDGED: 'EXECUTION_DRIFT_ACKNOWLEDGED',
-  EXECUTION_OPERATION_RETRY_REVIEWED: 'EXECUTION_OPERATION_RETRY_REVIEWED'
+  EXECUTION_OPERATION_RETRY_REVIEWED: 'EXECUTION_OPERATION_RETRY_REVIEWED',
+  PRODUCT_ACTION_REQUEST_CREATED: 'PRODUCT_ACTION_REQUEST_CREATED',
+  PRODUCT_ACTION_REQUEST_APPROVED: 'PRODUCT_ACTION_REQUEST_APPROVED',
+  PRODUCT_ACTION_REQUEST_REJECTED: 'PRODUCT_ACTION_REQUEST_REJECTED',
+  PRODUCT_ACTION_REQUEST_CANCELLED: 'PRODUCT_ACTION_REQUEST_CANCELLED',
+  PRODUCT_ACTION_REQUEST_EXECUTED: 'PRODUCT_ACTION_REQUEST_EXECUTED',
+  PRODUCT_ACTION_REQUEST_EXECUTION_FAILED: 'PRODUCT_ACTION_REQUEST_EXECUTION_FAILED',
+  PRODUCT_OPERATION_SUBMITTED: 'PRODUCT_OPERATION_SUBMITTED',
+  VERIFICATION_INBOX_SYNCED: 'VERIFICATION_INBOX_SYNCED',
+  VERIFICATION_CASE_DECISION_REQUESTED: 'VERIFICATION_CASE_DECISION_REQUESTED',
+  VERIFICATION_CASE_DECISION_SUBMITTED: 'VERIFICATION_CASE_DECISION_SUBMITTED',
+  VERIFICATION_CASE_DECISION_FAILED: 'VERIFICATION_CASE_DECISION_FAILED',
+  VERIFICATION_CASE_DECISION_READBACK: 'VERIFICATION_CASE_DECISION_READBACK',
+  KARRYAM_REFERRAL_CAMPAIGN_CREATED: 'KARRYAM_REFERRAL_CAMPAIGN_CREATED',
+  KARRYAM_REFERRAL_CAMPAIGN_REVISED: 'KARRYAM_REFERRAL_CAMPAIGN_REVISED',
+  KARRYAM_REFERRAL_CAMPAIGN_TERMS_DRAFTED: 'KARRYAM_REFERRAL_CAMPAIGN_TERMS_DRAFTED',
+  KARRYAM_REFERRAL_CAMPAIGN_PUSHED: 'KARRYAM_REFERRAL_CAMPAIGN_PUSHED',
+  KARRYAM_REFERRAL_CAMPAIGN_PUSH_FAILED: 'KARRYAM_REFERRAL_CAMPAIGN_PUSH_FAILED',
+  KARRYAM_REFERRAL_CAMPAIGN_APPROVAL_REQUESTED: 'KARRYAM_REFERRAL_CAMPAIGN_APPROVAL_REQUESTED',
+  KARRYAM_REFERRAL_CAMPAIGN_LIVE_READ: 'KARRYAM_REFERRAL_CAMPAIGN_LIVE_READ'
 };
 
 exports.SectionAccessMode = exports.$Enums.SectionAccessMode = {
@@ -4594,7 +6624,110 @@ exports.Prisma.ModelName = {
   MarketingAutomationReplay: 'MarketingAutomationReplay',
   MailStorageDeletion: 'MailStorageDeletion',
   MailQuarantineDecision: 'MailQuarantineDecision',
-  MailMessageProviderId: 'MailMessageProviderId'
+  MailMessageProviderId: 'MailMessageProviderId',
+  ProductActionRequest: 'ProductActionRequest',
+  HqVerificationCase: 'HqVerificationCase',
+  HqVerificationDecision: 'HqVerificationDecision',
+  KarryamReferralCampaign: 'KarryamReferralCampaign',
+  KarryamReferralCampaignRevision: 'KarryamReferralCampaignRevision',
+  KarryamReferralCampaignTerms: 'KarryamReferralCampaignTerms',
+  KarryamReferralCampaignPush: 'KarryamReferralCampaignPush',
+  HqPerson: 'HqPerson',
+  HqAccountLink: 'HqAccountLink',
+  HqEntity: 'HqEntity',
+  HqEntityMember: 'HqEntityMember',
+  HqPolicyEpoch: 'HqPolicyEpoch',
+  HqServiceIdentity: 'HqServiceIdentity',
+  HqLegacyMap: 'HqLegacyMap',
+  HqTransitionRun: 'HqTransitionRun',
+  HqAuditEntry: 'HqAuditEntry',
+  HqReceipt: 'HqReceipt',
+  HqOutbox: 'HqOutbox',
+  HqInboxDedup: 'HqInboxDedup',
+  HqOperation: 'HqOperation',
+  HqOwnership: 'HqOwnership',
+  HqSite: 'HqSite',
+  HqBusinessRef: 'HqBusinessRef',
+  HqOrgChange: 'HqOrgChange',
+  HqRevision: 'HqRevision',
+  HqObligation: 'HqObligation',
+  HqObligationEvent: 'HqObligationEvent',
+  HqBody: 'HqBody',
+  HqBodySeat: 'HqBodySeat',
+  HqMeeting: 'HqMeeting',
+  HqResolution: 'HqResolution',
+  HqBallot: 'HqBallot',
+  HqMandate: 'HqMandate',
+  HqRecord: 'HqRecord',
+  HqRecordVersion: 'HqRecordVersion',
+  HqDepartmentTemplate: 'HqDepartmentTemplate',
+  HqDepartment: 'HqDepartment',
+  HqUnit: 'HqUnit',
+  HqOffice: 'HqOffice',
+  HqAppointment: 'HqAppointment',
+  HqReportingLine: 'HqReportingLine',
+  HqTeamLink: 'HqTeamLink',
+  HqDepartmentPlan: 'HqDepartmentPlan',
+  HqServiceOffer: 'HqServiceOffer',
+  HqCalendar: 'HqCalendar',
+  HqCalendarVersion: 'HqCalendarVersion',
+  HqMatter: 'HqMatter',
+  HqMatterMember: 'HqMatterMember',
+  HqMatterEvent: 'HqMatterEvent',
+  HqClauseVersion: 'HqClauseVersion',
+  HqFiling: 'HqFiling',
+  HqAction: 'HqAction',
+  HqRoleVersion: 'HqRoleVersion',
+  HqRoleAction: 'HqRoleAction',
+  HqScope: 'HqScope',
+  HqGrant: 'HqGrant',
+  HqDelegation: 'HqDelegation',
+  HqReviewItem: 'HqReviewItem',
+  HqEmergencyTerm: 'HqEmergencyTerm',
+  HqShare: 'HqShare',
+  HqWorkItem: 'HqWorkItem',
+  HqWorkEdge: 'HqWorkEdge',
+  HqChecklistItem: 'HqChecklistItem',
+  HqWorkLog: 'HqWorkLog',
+  HqSchedule: 'HqSchedule',
+  HqEvidence: 'HqEvidence',
+  HqEvidenceLink: 'HqEvidenceLink',
+  HqHold: 'HqHold',
+  HqUploadIntent: 'HqUploadIntent',
+  HqDownloadTicket: 'HqDownloadTicket',
+  HqSavedView: 'HqSavedView',
+  HqFollow: 'HqFollow',
+  HqPreference: 'HqPreference',
+  HqNotice: 'HqNotice',
+  HqAnnouncement: 'HqAnnouncement',
+  HqDelivery: 'HqDelivery',
+  HqExportJob: 'HqExportJob',
+  HqRequestType: 'HqRequestType',
+  HqApprovalPolicy: 'HqApprovalPolicy',
+  HqRequest: 'HqRequest',
+  HqRequestVersion: 'HqRequestVersion',
+  HqRequestDraft: 'HqRequestDraft',
+  HqRequestStep: 'HqRequestStep',
+  HqDecision: 'HqDecision',
+  HqExecution: 'HqExecution',
+  HqReservation: 'HqReservation',
+  HqOwnerLink: 'HqOwnerLink',
+  HqSettingVersion: 'HqSettingVersion',
+  HqHealthSample: 'HqHealthSample',
+  HqExceptionCase: 'HqExceptionCase',
+  HqExceptionEvent: 'HqExceptionEvent',
+  HqOffboardingCase: 'HqOffboardingCase',
+  HqExitStep: 'HqExitStep',
+  HqWorkerHeartbeat: 'HqWorkerHeartbeat',
+  HqAccessComparison: 'HqAccessComparison',
+  HqPayEvidence: 'HqPayEvidence',
+  HqItOffer: 'HqItOffer',
+  HqItTicket: 'HqItTicket',
+  HqItTicketEvent: 'HqItTicketEvent',
+  HqDevice: 'HqDevice',
+  HqCustodyEvent: 'HqCustodyEvent',
+  HqSecurityCase: 'HqSecurityCase',
+  HqSecurityEvent: 'HqSecurityEvent'
 };
 
 /**

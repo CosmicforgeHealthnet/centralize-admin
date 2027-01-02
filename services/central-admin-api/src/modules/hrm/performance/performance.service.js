@@ -20,6 +20,8 @@ function resolveEventDelegate() {
   return null;
 }
 
+const { visibleTasks } = require("../../hq/lifecycle/legacy");
+
 const eventDelegate = resolveEventDelegate();
 
 function assertEventDelegate() {
@@ -71,6 +73,7 @@ const PROJECT_WITH_TEAM_INCLUDE = {
 class PerformanceService {
   async getStats() {
     const now = new Date();
+    const shown = await visibleTasks(prisma);
     const thisMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const prevMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
 
@@ -84,15 +87,15 @@ class PerformanceService {
     ] = await Promise.all([
       prisma.adminUser.count(),
       prisma.team.count(),
-      prisma.task.count(),
+      prisma.task.count({ where: shown }),
       prisma.project.count(),
       eventDelegate ? eventDelegate.count() : Promise.resolve(0),
       prisma.adminUser.count({ where: { createdAt: { gte: thisMonthStart } } }),
       prisma.adminUser.count({ where: { createdAt: { gte: prevMonthStart, lt: thisMonthStart } } }),
       prisma.team.count({ where: { createdAt: { gte: thisMonthStart } } }),
       prisma.team.count({ where: { createdAt: { gte: prevMonthStart, lt: thisMonthStart } } }),
-      prisma.task.count({ where: { createdAt: { gte: thisMonthStart } } }),
-      prisma.task.count({ where: { createdAt: { gte: prevMonthStart, lt: thisMonthStart } } }),
+      prisma.task.count({ where: { ...shown, createdAt: { gte: thisMonthStart } } }),
+      prisma.task.count({ where: { ...shown, createdAt: { gte: prevMonthStart, lt: thisMonthStart } } }),
       prisma.project.count({ where: { createdAt: { gte: thisMonthStart } } }),
       prisma.project.count({ where: { createdAt: { gte: prevMonthStart, lt: thisMonthStart } } }),
       eventDelegate ? eventDelegate.count({ where: { createdAt: { gte: thisMonthStart } } }) : Promise.resolve(0),
@@ -117,6 +120,7 @@ class PerformanceService {
 
   async getScore() {
     const now = new Date();
+    const shown = await visibleTasks(prisma);
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
     const [
@@ -127,8 +131,8 @@ class PerformanceService {
     ] = await Promise.all([
       prisma.project.count(),
       prisma.project.count({ where: { status: "COMPLETED" } }),
-      prisma.task.count(),
-      prisma.task.count({ where: { status: "COMPLETED" } }),
+      prisma.task.count({ where: shown }),
+      prisma.task.count({ where: { ...shown, status: "COMPLETED" } }),
       prisma.attendanceLog.count({ where: { date: { gte: thirtyDaysAgo } } }),
       prisma.attendanceLog.count({ where: { status: "PRESENT", date: { gte: thirtyDaysAgo } } }),
       eventDelegate
@@ -162,6 +166,7 @@ class PerformanceService {
     const year = new Date().getUTCFullYear();
     const tasks = await prisma.task.findMany({
       where: {
+        ...(await visibleTasks(prisma)),
         createdAt: {
           gte: new Date(Date.UTC(year, 0, 1)),
           lt: new Date(Date.UTC(year + 1, 0, 1)),
@@ -203,7 +208,7 @@ class PerformanceService {
 
   async getTasks(query = {}) {
     const { page, limit, skip } = paginate(query, 8, 100);
-    const where = { ...searchWhere(String(query.search || "").trim(), ["title", "description"]) };
+    const where = { ...(await visibleTasks(prisma)), ...searchWhere(String(query.search || "").trim(), ["title", "description"]) };
     const department = normalizeDepartment(query.department);
     if (department) where.assignee = { is: { department } };
     const status = normalizeEnum(query.status, TASK_STATUSES, "status");

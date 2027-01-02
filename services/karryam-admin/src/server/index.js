@@ -13,6 +13,9 @@ const { createPool, ping } = require("../db/pool");
 const { pgNonceStore } = require("../security/nonce-store");
 const { pgAudit } = require("../audit");
 const { pgOperations } = require("../db/operations");
+const { pgAccessLog } = require("../db/access-log");
+const { createPipelineStore } = require("../sync/store");
+const { createGovernanceStore } = require("../db/governance");
 
 async function start(env = process.env, { logger = createLogger() } = {}) {
   const config = loadConfig(env);
@@ -21,7 +24,11 @@ async function start(env = process.env, { logger = createLogger() } = {}) {
   if (config.enabled) {
     pool = createPool(config.databaseUrl);
     const audit = pgAudit(pool);
-    deps = { logger, audit, nonceStore: pgNonceStore(pool), operations: pgOperations(pool), dbReady: () => ping(pool) };
+    deps = {
+      logger, audit, nonceStore: pgNonceStore(pool), operations: pgOperations(pool), accessLog: pgAccessLog(pool),
+      pipeline: createPipelineStore(pool, { serviceInstanceId: config.serviceInstanceId }), governance: createGovernanceStore(pool), dbReady: () => ping(pool),
+      pool, // scrape-time metrics (runtime role, read-only queries)
+    };
   }
   const server = createServer(createApp(config, deps), config);
   await listen(server, config.listen);

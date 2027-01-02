@@ -24,6 +24,11 @@ const scope = {
 };
 const blocker = object({ code: id("code"), detail: { type: "string", maxLength: 240 } });
 
+// approval_actions (optional, COMMAND only): the command's approval rule is
+// per product-native action. An HQ approval is required exactly when
+// params.body.action is one of these values (or is missing / not a string,
+// which fails closed); requires_independent_approval is then false and the
+// capability risk does not decide. Absent: the capability-level rule applies.
 const capability = object({
   id: id("catalogId"),
   version: id("semver"),
@@ -36,7 +41,8 @@ const capability = object({
   requires_recent_mfa: { type: "boolean" },
   requires_independent_approval: { type: "boolean" },
   request_schema: { type: ["object", "null"] },
-});
+  approval_actions: list(id("actionName"), 256),
+}, ["id", "version", "kind", "state", "risk", "description", "datasets", "blockers", "requires_recent_mfa", "requires_independent_approval", "request_schema"]);
 
 const field = object({
   name: id("fieldName"),

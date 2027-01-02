@@ -10,12 +10,13 @@ const getAllUsers = asyncHandler(async (req, res) => {
     tier,
     department,
     status,
+    actor: req.adminUser,
   });
   return ApiResponse.success(res, 200, "Users retrieved", result);
 });
 
 const getUserById = asyncHandler(async (req, res) => {
-  const user = await adminUsersService.getUserById(req.params.id);
+  const user = await adminUsersService.getUserById(req.params.id, req.adminUser);
   return ApiResponse.success(res, 200, "User retrieved", user);
 });
 
@@ -79,6 +80,7 @@ const getAuditLogs = asyncHandler(async (req, res) => {
     limit,
     adminUserId,
     action,
+    actor: req.adminUser,
   });
   return ApiResponse.success(res, 200, "Audit logs retrieved", result);
 });

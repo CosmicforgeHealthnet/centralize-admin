@@ -45,10 +45,11 @@ while IFS= read -r -d '' path; do
   esac
 
   # The production image build context copies the API service and uses the
-  # root Dockerfile. Keep this list narrow so frontend, docs, tests, and this
+  # root Dockerfile. The reviewed HQ switches and the script that applies them
+  # are part of a release too. Keep this list narrow so frontend, docs, tests, and this
   # workflow's own changes cannot authorize SSH or image publication.
   case "$path" in
-    services/central-admin-api/*|Dockerfile|.dockerignore)
+    services/central-admin-api/*|Dockerfile|.dockerignore|infrastructure/hq/*|.github/scripts/staging-hq-runtime.sh)
       printf 'true\n'
       exit 0
       ;;

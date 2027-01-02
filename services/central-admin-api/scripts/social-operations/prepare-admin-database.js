@@ -34,6 +34,9 @@ const APPROVED_ADMIN_DATABASE_MIGRATIONS = [
   "20260730_advertising_execution_sections18_24_remediation.sql",
   "20260731_advertising_execution_sections25_28.sql",
   "20260801_advertising_execution_sections25_28_remediation.sql",
+  // HQ Phase 1: tables come from the Prisma schema; this file holds only the
+  // checks, partial indexes and triggers Prisma cannot represent.
+  "20270102_07_hq_integrity.sql",
 ];
 
 function requiredSqlRange(sql, startMarker, endMarker = null) {

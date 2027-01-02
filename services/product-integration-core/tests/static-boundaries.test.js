@@ -47,3 +47,19 @@ test("process environment is read only by the config and server modules", () => 
     assert.doesNotMatch(fs.readFileSync(file, "utf8"), /process\.env/, rel);
   }
 });
+
+// Section 9.5.7 / HQ3: the legacy Central Admin Karryam dispatch module and
+// its direct access to the Karryam Dispatch operational database were removed.
+// No Central Admin API source may reach that database again.
+test("Central Admin API has no direct Karryam Dispatch database access", () => {
+  const api = path.join(__dirname, "..", "..", "central-admin-api", "src");
+  if (!fs.existsSync(api)) return;
+  const offenders = [];
+  for (const rel of fs.readdirSync(api, { recursive: true })) {
+    if (!rel.endsWith(".js") || rel.startsWith("generated") || /__tests__|\.test\.js$/.test(rel)) continue;
+    const code = fs.readFileSync(path.join(api, rel), "utf8");
+    if (/dispatchPrisma|DISPATCH_DATABASE_URL|generated\/dispatch-client/.test(code)) offenders.push(rel);
+  }
+  assert.deepEqual(offenders, [], "direct Karryam Dispatch database access in the Central Admin API");
+  assert.equal(fs.existsSync(path.join(api, "modules", "karrygo")), false, "legacy karrygo module is removed");
+});

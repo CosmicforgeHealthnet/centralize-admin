@@ -1,0 +1,1946 @@
+[
+ {
+  "method": "GET",
+  "path": "/me/contexts",
+  "action": "self.context",
+  "mfa": false,
+  "section": "Session context and employee home",
+  "effect": "active entity and appointment choices, scope labels, environment, epoch, current capability readiness."
+ },
+ {
+  "method": "GET",
+  "path": "/me/home",
+  "action": "self.home",
+  "mfa": false,
+  "section": "Session context and employee home",
+  "effect": "tasks, decisions due, unread counts, events, announcements, own requests and source states."
+ },
+ {
+  "method": "GET",
+  "path": "/me/capabilities",
+  "action": "self.context",
+  "mfa": false,
+  "section": "Session context and employee home",
+  "effect": "allowed actions, section availability, safe denial or request route."
+ },
+ {
+  "method": "GET",
+  "path": "/me/profile",
+  "action": "self.profile",
+  "mfa": false,
+  "section": "Session context and employee home",
+  "effect": "permitted fields and edit links from profile/me. Never include role mutation fields."
+ },
+ {
+  "method": "GET",
+  "path": "/me/leave",
+  "action": "self.leave",
+  "mfa": false,
+  "section": "Session context and employee home",
+  "effect": "own balance and leave requests. Bind employee from session only."
+ },
+ {
+  "method": "GET",
+  "path": "/me/attendance",
+  "action": "self.attendance",
+  "mfa": false,
+  "section": "Session context and employee home",
+  "effect": "own attendance and corrections available. Reject ranges over 93 days."
+ },
+ {
+  "method": "GET",
+  "path": "/me/documents",
+  "action": "self.document",
+  "mfa": false,
+  "section": "Session context and employee home",
+  "effect": "own file metadata and authorized download references."
+ },
+ {
+  "method": "GET",
+  "path": "/me/pay-history",
+  "action": "self.pay",
+  "mfa": true,
+  "section": "Session context and employee home",
+  "effect": "own currency, amounts and verified payment state. Restricted, no bank numbers."
+ },
+ {
+  "method": "GET",
+  "path": "/me/services",
+  "action": "self.home",
+  "mfa": false,
+  "section": "Session context and employee home",
+  "effect": "eligibility and readiness of claims, training, assets, hiring, leave and later modules."
+ },
+ {
+  "method": "GET",
+  "path": "/entities",
+  "action": "entity.read",
+  "mfa": false,
+  "section": "Companies sites and product registration",
+  "effect": "scope-limited entity list."
+ },
+ {
+  "method": "POST",
+  "path": "/entities",
+  "action": "entity.create",
+  "mfa": true,
+  "section": "Companies sites and product registration",
+  "effect": "approved change request."
+ },
+ {
+  "method": "GET",
+  "path": "/entities/{id}",
+  "action": "entity.read",
+  "mfa": false,
+  "section": "Companies sites and product registration",
+  "effect": "legal details, lineage, permitted summaries and revision."
+ },
+ {
+  "method": "PATCH",
+  "path": "/entities/{id}",
+  "action": "entity.edit",
+  "mfa": true,
+  "section": "Companies sites and product registration",
+  "effect": "revision proposal."
+ },
+ {
+  "method": "GET",
+  "path": "/ownerships",
+  "action": "ownership.read",
+  "mfa": false,
+  "section": "Companies sites and product registration",
+  "effect": "permitted interests and recorded evidence."
+ },
+ {
+  "method": "POST",
+  "path": "/ownerships",
+  "action": "ownership.change",
+  "mfa": true,
+  "section": "Companies sites and product registration",
+  "effect": "reserved decision."
+ },
+ {
+  "method": "GET",
+  "path": "/sites",
+  "action": "site.read",
+  "mfa": false,
+  "section": "Companies sites and product registration",
+  "effect": "scoped hierarchy and operating status."
+ },
+ {
+  "method": "POST",
+  "path": "/sites",
+  "action": "site.manage",
+  "mfa": false,
+  "section": "Companies sites and product registration",
+  "effect": "site draft."
+ },
+ {
+  "method": "PATCH",
+  "path": "/sites/{id}",
+  "action": "site.manage",
+  "mfa": false,
+  "section": "Companies sites and product registration",
+  "effect": "versioned site."
+ },
+ {
+  "method": "GET",
+  "path": "/businesses",
+  "action": "business.read",
+  "mfa": false,
+  "section": "Companies sites and product registration",
+  "effect": "register with confirmed capability status."
+ },
+ {
+  "method": "POST",
+  "path": "/businesses",
+  "action": "business.manage",
+  "mfa": true,
+  "section": "Companies sites and product registration",
+  "effect": "inactive business, brand or product."
+ },
+ {
+  "method": "PATCH",
+  "path": "/businesses/{id}",
+  "action": "business.manage",
+  "mfa": true,
+  "section": "Companies sites and product registration",
+  "effect": "reviewed version."
+ },
+ {
+  "method": "POST",
+  "path": "/changes",
+  "action": "change.create",
+  "mfa": false,
+  "section": "Corporate changes and obligations",
+  "effect": "DRAFT."
+ },
+ {
+  "method": "GET",
+  "path": "/changes",
+  "action": "change.read",
+  "mfa": false,
+  "section": "Corporate changes and obligations",
+  "effect": "proposals within actor scope."
+ },
+ {
+  "method": "GET",
+  "path": "/changes/{id}",
+  "action": "change.read",
+  "mfa": false,
+  "section": "Corporate changes and obligations",
+  "effect": "diff, impact, decisions and outstanding items."
+ },
+ {
+  "method": "POST",
+  "path": "/changes/{id}/impact",
+  "action": "change.assess",
+  "mfa": false,
+  "section": "Corporate changes and obligations",
+  "effect": "versioned impact covering six required areas."
+ },
+ {
+  "method": "POST",
+  "path": "/changes/{id}/submit",
+  "action": "change.submit",
+  "mfa": true,
+  "section": "Corporate changes and obligations",
+  "effect": "immutable governance request."
+ },
+ {
+  "method": "POST",
+  "path": "/changes/{id}/apply",
+  "action": "change.apply",
+  "mfa": true,
+  "section": "Corporate changes and obligations",
+  "effect": "scheduled operation or completed successor."
+ },
+ {
+  "method": "GET",
+  "path": "/history",
+  "action": "history.read",
+  "mfa": false,
+  "section": "Corporate changes and obligations",
+  "effect": "permitted effective versions and redacted diff."
+ },
+ {
+  "method": "GET",
+  "path": "/obligations",
+  "action": "obligation.read",
+  "mfa": false,
+  "section": "Corporate changes and obligations",
+  "effect": "filing, permit, insurance or contract queue."
+ },
+ {
+  "method": "POST",
+  "path": "/obligations",
+  "action": "obligation.manage",
+  "mfa": false,
+  "section": "Corporate changes and obligations",
+  "effect": "tracked obligation."
+ },
+ {
+  "method": "POST",
+  "path": "/obligations/{id}/events",
+  "action": "obligation.manage",
+  "mfa": false,
+  "section": "Corporate changes and obligations",
+  "effect": "state and next occurrence."
+ },
+ {
+  "method": "GET",
+  "path": "/bodies",
+  "action": "body.read",
+  "mfa": false,
+  "section": "Committees votes and resolutions",
+  "effect": "governing bodies and active mandates."
+ },
+ {
+  "method": "POST",
+  "path": "/bodies",
+  "action": "body.manage",
+  "mfa": true,
+  "section": "Committees votes and resolutions",
+  "effect": "governed body."
+ },
+ {
+  "method": "POST",
+  "path": "/bodies/{id}/seats",
+  "action": "body.manage",
+  "mfa": true,
+  "section": "Committees votes and resolutions",
+  "effect": "appointed seat."
+ },
+ {
+  "method": "POST",
+  "path": "/seats/{id}/end",
+  "action": "body.manage",
+  "mfa": true,
+  "section": "Committees votes and resolutions",
+  "effect": "closed seat interval."
+ },
+ {
+  "method": "GET",
+  "path": "/meetings",
+  "action": "meeting.read",
+  "mfa": false,
+  "section": "Committees votes and resolutions",
+  "effect": "authorized meetings."
+ },
+ {
+  "method": "POST",
+  "path": "/meetings",
+  "action": "meeting.manage",
+  "mfa": false,
+  "section": "Committees votes and resolutions",
+  "effect": "scheduled meeting."
+ },
+ {
+  "method": "POST",
+  "path": "/meetings/{id}/open",
+  "action": "meeting.manage",
+  "mfa": true,
+  "section": "Committees votes and resolutions",
+  "effect": "eligible seats and frozen agenda."
+ },
+ {
+  "method": "POST",
+  "path": "/meetings/{id}/motions",
+  "action": "motion.manage",
+  "mfa": false,
+  "section": "Committees votes and resolutions",
+  "effect": "motion revision."
+ },
+ {
+  "method": "GET",
+  "path": "/motions/{id}",
+  "action": "motion.read",
+  "mfa": false,
+  "section": "Committees votes and resolutions",
+  "effect": "motion, authorized tally, conflicts and state."
+ },
+ {
+  "method": "POST",
+  "path": "/motions/{id}/votes",
+  "action": "motion.vote",
+  "mfa": true,
+  "section": "Committees votes and resolutions",
+  "effect": "append ballot for actual voter."
+ },
+ {
+  "method": "POST",
+  "path": "/motions/{id}/decide",
+  "action": "motion.decide",
+  "mfa": true,
+  "section": "Committees votes and resolutions",
+  "effect": "calculated outcome and signed-record requirement."
+ },
+ {
+  "method": "POST",
+  "path": "/meetings/{id}/close",
+  "action": "meeting.manage",
+  "mfa": true,
+  "section": "Committees votes and resolutions",
+  "effect": "close with decision register."
+ },
+ {
+  "method": "GET",
+  "path": "/records",
+  "action": "record.read",
+  "mfa": false,
+  "section": "Official records holds and signatures",
+  "effect": "restricted metadata."
+ },
+ {
+  "method": "POST",
+  "path": "/records",
+  "action": "record.create",
+  "mfa": false,
+  "section": "Official records holds and signatures",
+  "effect": "DRAFT."
+ },
+ {
+  "method": "GET",
+  "path": "/records/{id}",
+  "action": "record.read",
+  "mfa": false,
+  "section": "Official records holds and signatures",
+  "effect": "metadata, permitted versions and decision links."
+ },
+ {
+  "method": "POST",
+  "path": "/records/{id}/versions",
+  "action": "record.edit",
+  "mfa": false,
+  "section": "Official records holds and signatures",
+  "effect": "immutable revision."
+ },
+ {
+  "method": "POST",
+  "path": "/records/{id}/submit",
+  "action": "record.submit",
+  "mfa": false,
+  "section": "Official records holds and signatures",
+  "effect": "required owner and Legal reviews."
+ },
+ {
+  "method": "POST",
+  "path": "/records/{id}/sign",
+  "action": "record.sign",
+  "mfa": true,
+  "section": "Official records holds and signatures",
+  "effect": "verified signature reference."
+ },
+ {
+  "method": "POST",
+  "path": "/records/{id}/archive",
+  "action": "record.archive",
+  "mfa": true,
+  "section": "Official records holds and signatures",
+  "effect": "restricted archived state."
+ },
+ {
+  "method": "GET",
+  "path": "/holds",
+  "action": "hold.read",
+  "mfa": true,
+  "section": "Official records holds and signatures",
+  "effect": "scoped active or released holds."
+ },
+ {
+  "method": "POST",
+  "path": "/holds",
+  "action": "hold.issue",
+  "mfa": true,
+  "section": "Official records holds and signatures",
+  "effect": "protected original and descendants."
+ },
+ {
+  "method": "POST",
+  "path": "/holds/{id}/release",
+  "action": "hold.release",
+  "mfa": true,
+  "section": "Official records holds and signatures",
+  "effect": "release this hold only."
+ },
+ {
+  "method": "GET",
+  "path": "/mandates",
+  "action": "mandate.read",
+  "mfa": false,
+  "section": "Official records holds and signatures",
+  "effect": "relevant authority schedule."
+ },
+ {
+  "method": "POST",
+  "path": "/mandates",
+  "action": "mandate.manage",
+  "mfa": true,
+  "section": "Official records holds and signatures",
+  "effect": "reviewed version."
+ },
+ {
+  "method": "POST",
+  "path": "/mandates/{id}/end",
+  "action": "mandate.manage",
+  "mfa": true,
+  "section": "Official records holds and signatures",
+  "effect": "expire authority and flag queued decisions."
+ },
+ {
+  "method": "GET",
+  "path": "/department-templates",
+  "action": "dept.catalogue",
+  "mfa": false,
+  "section": "Department and unit management",
+  "effect": "eligible D codes. Corporate setup only."
+ },
+ {
+  "method": "GET",
+  "path": "/departments",
+  "action": "dept.read",
+  "mfa": false,
+  "section": "Department and unit management",
+  "effect": "visible departments only."
+ },
+ {
+  "method": "POST",
+  "path": "/departments",
+  "action": "dept.create",
+  "mfa": true,
+  "section": "Department and unit management",
+  "effect": "structural review."
+ },
+ {
+  "method": "GET",
+  "path": "/departments/{id}",
+  "action": "dept.read",
+  "mfa": false,
+  "section": "Department and unit management",
+  "effect": "leadership, units, plan and safe counters."
+ },
+ {
+  "method": "PATCH",
+  "path": "/departments/{id}",
+  "action": "dept.edit",
+  "mfa": false,
+  "section": "Department and unit management",
+  "effect": "update within mandate."
+ },
+ {
+  "method": "POST",
+  "path": "/departments/{id}/state",
+  "action": "dept.lifecycle",
+  "mfa": true,
+  "section": "Department and unit management",
+  "effect": "reviewed transition."
+ },
+ {
+  "method": "GET",
+  "path": "/units",
+  "action": "unit.read",
+  "mfa": false,
+  "section": "Department and unit management",
+  "effect": "eligible units, leads and availability."
+ },
+ {
+  "method": "POST",
+  "path": "/units",
+  "action": "unit.manage",
+  "mfa": false,
+  "section": "Department and unit management",
+  "effect": "active unit within approved plan."
+ },
+ {
+  "method": "PATCH",
+  "path": "/units/{id}",
+  "action": "unit.manage",
+  "mfa": false,
+  "section": "Department and unit management",
+  "effect": "revised unit with optional TeamLink."
+ },
+ {
+  "method": "POST",
+  "path": "/units/{id}/state",
+  "action": "unit.manage",
+  "mfa": true,
+  "section": "Department and unit management",
+  "effect": "controlled transfer or suspension."
+ },
+ {
+  "method": "GET",
+  "path": "/departments/{id}/staff",
+  "action": "staff.read",
+  "mfa": false,
+  "section": "Department and unit management",
+  "effect": "permitted manager directory."
+ },
+ {
+  "method": "GET",
+  "path": "/departments/{id}/workload",
+  "action": "workload.read",
+  "mfa": false,
+  "section": "Department and unit management",
+  "effect": "assignments, overdue work and leave coverage."
+ },
+ {
+  "method": "GET",
+  "path": "/org/tree",
+  "action": "org.read",
+  "mfa": false,
+  "section": "Appointments and reporting",
+  "effect": "visible organization subtree. Maximum depth per call 5."
+ },
+ {
+  "method": "GET",
+  "path": "/offices",
+  "action": "office.read",
+  "mfa": false,
+  "section": "Appointments and reporting",
+  "effect": "positions and scoped vacancies."
+ },
+ {
+  "method": "POST",
+  "path": "/offices",
+  "action": "office.manage",
+  "mfa": false,
+  "section": "Appointments and reporting",
+  "effect": "mandate-checked position."
+ },
+ {
+  "method": "PATCH",
+  "path": "/offices/{id}",
+  "action": "office.manage",
+  "mfa": true,
+  "section": "Appointments and reporting",
+  "effect": "versioned office or review."
+ },
+ {
+  "method": "GET",
+  "path": "/appointments",
+  "action": "appointment.read",
+  "mfa": false,
+  "section": "Appointments and reporting",
+  "effect": "eligible terms, home and acting status."
+ },
+ {
+  "method": "POST",
+  "path": "/appointments",
+  "action": "appointment.assign",
+  "mfa": true,
+  "section": "Appointments and reporting",
+  "effect": "approved term or routed review."
+ },
+ {
+  "method": "POST",
+  "path": "/appointments/{id}/end",
+  "action": "appointment.end",
+  "mfa": true,
+  "section": "Appointments and reporting",
+  "effect": "close and withdraw dependent powers."
+ },
+ {
+  "method": "POST",
+  "path": "/reporting-lines",
+  "action": "line.manage",
+  "mfa": true,
+  "section": "Appointments and reporting",
+  "effect": "LINE, DOTTED or ASSURANCE edge."
+ },
+ {
+  "method": "POST",
+  "path": "/reporting-lines/{id}/end",
+  "action": "line.manage",
+  "mfa": true,
+  "section": "Appointments and reporting",
+  "effect": "history and successor."
+ },
+ {
+  "method": "GET",
+  "path": "/people/{id}/assignments",
+  "action": "appointment.read",
+  "mfa": false,
+  "section": "Appointments and reporting",
+  "effect": "filtered roles, appointments and project links."
+ },
+ {
+  "method": "POST",
+  "path": "/moves",
+  "action": "appointment.move",
+  "mfa": true,
+  "section": "Appointments and reporting",
+  "effect": "reviewed transfer."
+ },
+ {
+  "method": "GET",
+  "path": "/plans",
+  "action": "plan.read",
+  "mfa": false,
+  "section": "Department plans and shared services",
+  "effect": "authorized plan revisions."
+ },
+ {
+  "method": "POST",
+  "path": "/plans",
+  "action": "plan.manage",
+  "mfa": false,
+  "section": "Department plans and shared services",
+  "effect": "draft."
+ },
+ {
+  "method": "POST",
+  "path": "/plans/{id}/submit",
+  "action": "plan.submit",
+  "mfa": false,
+  "section": "Department plans and shared services",
+  "effect": "review by mandate. No budget commitment."
+ },
+ {
+  "method": "GET",
+  "path": "/services",
+  "action": "offer.read",
+  "mfa": false,
+  "section": "Department plans and shared services",
+  "effect": "approved request labels, evidence rules and response targets."
+ },
+ {
+  "method": "POST",
+  "path": "/services",
+  "action": "offer.manage",
+  "mfa": false,
+  "section": "Department plans and shared services",
+  "effect": "draft offer."
+ },
+ {
+  "method": "POST",
+  "path": "/services/{id}/publish",
+  "action": "offer.publish",
+  "mfa": true,
+  "section": "Department plans and shared services",
+  "effect": "approved intake version."
+ },
+ {
+  "method": "POST",
+  "path": "/shares",
+  "action": "share.request",
+  "mfa": false,
+  "section": "Department plans and shared services",
+  "effect": "access review."
+ },
+ {
+  "method": "GET",
+  "path": "/shares",
+  "action": "share.read",
+  "mfa": false,
+  "section": "Department plans and shared services",
+  "effect": "only permitted shares."
+ },
+ {
+  "method": "POST",
+  "path": "/shares/{id}/revoke",
+  "action": "share.revoke",
+  "mfa": false,
+  "section": "Department plans and shared services",
+  "effect": "immediate withdrawal at every read surface."
+ },
+ {
+  "method": "GET",
+  "path": "/department-inbox",
+  "action": "queue.read",
+  "mfa": false,
+  "section": "Department plans and shared services",
+  "effect": "received service requests."
+ },
+ {
+  "method": "POST",
+  "path": "/department-inbox/{id}/assign",
+  "action": "queue.assign",
+  "mfa": false,
+  "section": "Department plans and shared services",
+  "effect": "eligible receiving-team assignment."
+ },
+ {
+  "method": "GET",
+  "path": "/actions",
+  "action": "role.catalogue",
+  "mfa": false,
+  "section": "Roles grants and authority explanations",
+  "effect": "delegable action descriptors."
+ },
+ {
+  "method": "GET",
+  "path": "/roles",
+  "action": "role.read",
+  "mfa": false,
+  "section": "Roles grants and authority explanations",
+  "effect": "approved templates and permitted drafts."
+ },
+ {
+  "method": "POST",
+  "path": "/roles",
+  "action": "role.design",
+  "mfa": true,
+  "section": "Roles grants and authority explanations",
+  "effect": "unpublished draft."
+ },
+ {
+  "method": "POST",
+  "path": "/roles/{id}/versions",
+  "action": "role.design",
+  "mfa": true,
+  "section": "Roles grants and authority explanations",
+  "effect": "new immutable draft."
+ },
+ {
+  "method": "POST",
+  "path": "/roles/{id}/publish",
+  "action": "role.publish",
+  "mfa": true,
+  "section": "Roles grants and authority explanations",
+  "effect": "publish reviewed version. No bulk implicit grants."
+ },
+ {
+  "method": "GET",
+  "path": "/grants",
+  "action": "grant.read",
+  "mfa": false,
+  "section": "Roles grants and authority explanations",
+  "effect": "redacted rights."
+ },
+ {
+  "method": "POST",
+  "path": "/grants",
+  "action": "grant.assign",
+  "mfa": true,
+  "section": "Roles grants and authority explanations",
+  "effect": "delegated template grant or controlled request."
+ },
+ {
+  "method": "POST",
+  "path": "/grants/{id}/revoke",
+  "action": "grant.revoke",
+  "mfa": true,
+  "section": "Roles grants and authority explanations",
+  "effect": "revoke current and dependent authority."
+ },
+ {
+  "method": "GET",
+  "path": "/me/access",
+  "action": "self.access",
+  "mfa": false,
+  "section": "Roles grants and authority explanations",
+  "effect": "own rights, origin and expiry."
+ },
+ {
+  "method": "POST",
+  "path": "/access/explain",
+  "action": "access.explain",
+  "mfa": false,
+  "section": "Roles grants and authority explanations",
+  "effect": "filtered allow or safe denial. Read-only evaluation."
+ },
+ {
+  "method": "POST",
+  "path": "/access/appeals",
+  "action": "access.appeal",
+  "mfa": false,
+  "section": "Roles grants and authority explanations",
+  "effect": "independent review."
+ },
+ {
+  "method": "GET",
+  "path": "/access/changes",
+  "action": "access.review",
+  "mfa": true,
+  "section": "Roles grants and authority explanations",
+  "effect": "authorized event trail."
+ },
+ {
+  "method": "GET",
+  "path": "/delegations",
+  "action": "delegate.read",
+  "mfa": false,
+  "section": "Delegation and privileged review",
+  "effect": "eligible delegations."
+ },
+ {
+  "method": "POST",
+  "path": "/delegations",
+  "action": "delegate.create",
+  "mfa": true,
+  "section": "Delegation and privileged review",
+  "effect": "reviewed bounded term."
+ },
+ {
+  "method": "POST",
+  "path": "/delegations/{id}/revoke",
+  "action": "delegate.revoke",
+  "mfa": true,
+  "section": "Delegation and privileged review",
+  "effect": "end term, reevaluate pending decisions."
+ },
+ {
+  "method": "GET",
+  "path": "/reviews",
+  "action": "review.read",
+  "mfa": false,
+  "section": "Delegation and privileged review",
+  "effect": "due reviews or emergency follow-up."
+ },
+ {
+  "method": "POST",
+  "path": "/reviews/{id}/decide",
+  "action": "review.decide",
+  "mfa": true,
+  "section": "Delegation and privileged review",
+  "effect": "reviewed decision."
+ },
+ {
+  "method": "POST",
+  "path": "/emergencies",
+  "action": "emergency.request",
+  "mfa": true,
+  "section": "Delegation and privileged review",
+  "effect": "independent on-call request."
+ },
+ {
+  "method": "POST",
+  "path": "/emergencies/{id}/decide",
+  "action": "emergency.decide",
+  "mfa": true,
+  "section": "Delegation and privileged review",
+  "effect": "short term and review obligation or denial."
+ },
+ {
+  "method": "POST",
+  "path": "/emergencies/{id}/end",
+  "action": "emergency.end",
+  "mfa": true,
+  "section": "Delegation and privileged review",
+  "effect": "immediate revocation and evidence."
+ },
+ {
+  "method": "GET",
+  "path": "/service-identities",
+  "action": "service.read",
+  "mfa": false,
+  "section": "Delegation and privileged review",
+  "effect": "identity metadata without credentials."
+ },
+ {
+  "method": "POST",
+  "path": "/service-identities",
+  "action": "service.manage",
+  "mfa": true,
+  "section": "Delegation and privileged review",
+  "effect": "review."
+ },
+ {
+  "method": "POST",
+  "path": "/service-identities/{id}/rotate",
+  "action": "service.manage",
+  "mfa": true,
+  "section": "Delegation and privileged review",
+  "effect": "controlled reference change."
+ },
+ {
+  "method": "POST",
+  "path": "/service-identities/{id}/disable",
+  "action": "service.manage",
+  "mfa": true,
+  "section": "Delegation and privileged review",
+  "effect": "revoke and stop new work."
+ },
+ {
+  "method": "POST",
+  "path": "/memberships",
+  "action": "member.join",
+  "mfa": true,
+  "section": "Joining transferring and offboarding",
+  "effect": "invited or pending member."
+ },
+ {
+  "method": "GET",
+  "path": "/memberships/{id}",
+  "action": "member.read",
+  "mfa": false,
+  "section": "Joining transferring and offboarding",
+  "effect": "selected term, setup readiness and outstanding tasks."
+ },
+ {
+  "method": "POST",
+  "path": "/memberships/{id}/activate",
+  "action": "member.activate",
+  "mfa": true,
+  "section": "Joining transferring and offboarding",
+  "effect": "current member after verified setup."
+ },
+ {
+  "method": "POST",
+  "path": "/memberships/{id}/suspend",
+  "action": "member.suspend",
+  "mfa": true,
+  "section": "Joining transferring and offboarding",
+  "effect": "immediate restricted state."
+ },
+ {
+  "method": "POST",
+  "path": "/memberships/{id}/restore",
+  "action": "member.restore",
+  "mfa": true,
+  "section": "Joining transferring and offboarding",
+  "effect": "revalidated scope. Never restore all former grants."
+ },
+ {
+  "method": "POST",
+  "path": "/offboarding",
+  "action": "exit.start",
+  "mfa": true,
+  "section": "Joining transferring and offboarding",
+  "effect": "scheduled or immediate exit."
+ },
+ {
+  "method": "GET",
+  "path": "/offboarding/{id}",
+  "action": "exit.read",
+  "mfa": false,
+  "section": "Joining transferring and offboarding",
+  "effect": "step outcomes and retained record references."
+ },
+ {
+  "method": "POST",
+  "path": "/offboarding/{id}/handover",
+  "action": "exit.transfer",
+  "mfa": true,
+  "section": "Joining transferring and offboarding",
+  "effect": "reassignment results and unresolved items."
+ },
+ {
+  "method": "POST",
+  "path": "/offboarding/{id}/retry",
+  "action": "exit.manage",
+  "mfa": true,
+  "section": "Joining transferring and offboarding",
+  "effect": "retry a failed idempotent downstream step."
+ },
+ {
+  "method": "POST",
+  "path": "/offboarding/{id}/complete",
+  "action": "exit.close",
+  "mfa": true,
+  "section": "Joining transferring and offboarding",
+  "effect": "completion after required controls."
+ },
+ {
+  "method": "GET",
+  "path": "/accounts/{id}/sessions",
+  "action": "session.review",
+  "mfa": true,
+  "section": "Joining transferring and offboarding",
+  "effect": "masked device summaries and active times."
+ },
+ {
+  "method": "POST",
+  "path": "/accounts/{id}/revoke",
+  "action": "session.revoke",
+  "mfa": true,
+  "section": "Joining transferring and offboarding",
+  "effect": "revoke and record notification."
+ },
+ {
+  "method": "GET",
+  "path": "/work",
+  "action": "work.read",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "scoped queue."
+ },
+ {
+  "method": "POST",
+  "path": "/work",
+  "action": "work.create",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "assigned work."
+ },
+ {
+  "method": "GET",
+  "path": "/work/{id}",
+  "action": "work.read",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "actions, permitted proof, dependencies and history."
+ },
+ {
+  "method": "PATCH",
+  "path": "/work/{id}",
+  "action": "work.edit",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "revised open work."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/assign",
+  "action": "work.assign",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "recheck eligibility and alert new owner."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/respond",
+  "action": "work.respond",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "accepted or returned for assignment."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/start",
+  "action": "work.perform",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "in progress after prerequisites."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/submit",
+  "action": "work.perform",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "in review."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/review",
+  "action": "work.review",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "completed or returned for correction."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/reopen",
+  "action": "work.reopen",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "next cycle with old evidence."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/cancel",
+  "action": "work.cancel",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "cancelled and notify dependants."
+ },
+ {
+  "method": "GET",
+  "path": "/work/{id}/history",
+  "action": "work.read",
+  "mfa": false,
+  "section": "Work assignment and review",
+  "effect": "authorized assignment and decision timeline."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/children",
+  "action": "work.create",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "child in same or narrower scope."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/dependencies",
+  "action": "work.edit",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "directed edge after cycle check."
+ },
+ {
+  "method": "DELETE",
+  "path": "/work/{id}/dependencies/{edgeId}",
+  "action": "work.edit",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "remove permitted edge with retained history."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/checklist",
+  "action": "work.edit",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "checklist item."
+ },
+ {
+  "method": "PATCH",
+  "path": "/work/{id}/checklist/{itemId}",
+  "action": "work.perform",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "record actor and completion time."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/comments",
+  "action": "work.comment",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "immutable comment."
+ },
+ {
+  "method": "POST",
+  "path": "/work/{id}/time",
+  "action": "work.time",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "time entry."
+ },
+ {
+  "method": "GET",
+  "path": "/schedules",
+  "action": "schedule.read",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "visible recurring work and next occurrence."
+ },
+ {
+  "method": "POST",
+  "path": "/schedules",
+  "action": "schedule.manage",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "schedule."
+ },
+ {
+  "method": "POST",
+  "path": "/schedules/{id}/state",
+  "action": "schedule.manage",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "updated schedule."
+ },
+ {
+  "method": "POST",
+  "path": "/evidence",
+  "action": "proof.add",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "private limited upload intent."
+ },
+ {
+  "method": "POST",
+  "path": "/evidence/{id}/complete",
+  "action": "proof.add",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "verify object and scan job."
+ },
+ {
+  "method": "GET",
+  "path": "/evidence/{id}",
+  "action": "proof.read",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "status and redacted metadata."
+ },
+ {
+  "method": "POST",
+  "path": "/evidence/{id}/download",
+  "action": "proof.read",
+  "mfa": false,
+  "section": "Work details schedules and proof",
+  "effect": "short-lived authorized download handle."
+ },
+ {
+  "method": "GET",
+  "path": "/search",
+  "action": "search.use",
+  "mfa": false,
+  "section": "Search calendar and notifications",
+  "effect": "filtered records, safe highlights and next cursor."
+ },
+ {
+  "method": "GET",
+  "path": "/me/calendar",
+  "action": "self.calendar",
+  "mfa": false,
+  "section": "Search calendar and notifications",
+  "effect": "authorized events, approved leave, work deadlines and reviews."
+ },
+ {
+  "method": "GET",
+  "path": "/me/views",
+  "action": "self.view",
+  "mfa": false,
+  "section": "Search calendar and notifications",
+  "effect": "own filters. No stored results."
+ },
+ {
+  "method": "POST",
+  "path": "/me/views",
+  "action": "self.view",
+  "mfa": false,
+  "section": "Search calendar and notifications",
+  "effect": "private saved view."
+ },
+ {
+  "method": "DELETE",
+  "path": "/me/views/{id}",
+  "action": "self.view",
+  "mfa": false,
+  "section": "Search calendar and notifications",
+  "effect": "remove own definition."
+ },
+ {
+  "method": "PUT",
+  "path": "/me/follows/{type}/{id}",
+  "action": "self.follow",
+  "mfa": false,
+  "section": "Search calendar and notifications",
+  "effect": "authorized subscription or removal."
+ },
+ {
+  "method": "GET",
+  "path": "/me/inbox",
+  "action": "self.inbox",
+  "mfa": false,
+  "section": "Search calendar and notifications",
+  "effect": "eligible notices and unseen count."
+ },
+ {
+  "method": "POST",
+  "path": "/me/inbox/{id}/ack",
+  "action": "self.inbox",
+  "mfa": false,
+  "section": "Search calendar and notifications",
+  "effect": "read and acknowledged timestamps."
+ },
+ {
+  "method": "PUT",
+  "path": "/me/preferences",
+  "action": "self.preferences",
+  "mfa": false,
+  "section": "Search calendar and notifications",
+  "effect": "permitted changes."
+ },
+ {
+  "method": "POST",
+  "path": "/announcements",
+  "action": "notice.publish",
+  "mfa": true,
+  "section": "Search calendar and notifications",
+  "effect": "scoped scheduled notice."
+ },
+ {
+  "method": "GET",
+  "path": "/announcements",
+  "action": "notice.read",
+  "mfa": false,
+  "section": "Search calendar and notifications",
+  "effect": "current permitted notices."
+ },
+ {
+  "method": "POST",
+  "path": "/exports",
+  "action": "export.create",
+  "mfa": true,
+  "section": "Search calendar and notifications",
+  "effect": "restricted export job."
+ },
+ {
+  "method": "GET",
+  "path": "/exports/{id}",
+  "action": "export.read",
+  "mfa": true,
+  "section": "Search calendar and notifications",
+  "effect": "status, expiry, authorized result handle."
+ },
+ {
+  "method": "GET",
+  "path": "/request-types",
+  "action": "type.read",
+  "mfa": false,
+  "section": "Request catalogue and routing policy",
+  "effect": "current visible templates and readiness."
+ },
+ {
+  "method": "GET",
+  "path": "/request-types/{id}",
+  "action": "type.read",
+  "mfa": false,
+  "section": "Request catalogue and routing policy",
+  "effect": "input schema, evidence, approval hints and support status."
+ },
+ {
+  "method": "POST",
+  "path": "/request-types",
+  "action": "type.design",
+  "mfa": true,
+  "section": "Request catalogue and routing policy",
+  "effect": "draft version."
+ },
+ {
+  "method": "POST",
+  "path": "/request-types/{id}/publish",
+  "action": "type.publish",
+  "mfa": true,
+  "section": "Request catalogue and routing policy",
+  "effect": "approved intake version."
+ },
+ {
+  "method": "GET",
+  "path": "/policies",
+  "action": "policy.read",
+  "mfa": false,
+  "section": "Request catalogue and routing policy",
+  "effect": "authorized versions."
+ },
+ {
+  "method": "POST",
+  "path": "/policies",
+  "action": "policy.design",
+  "mfa": true,
+  "section": "Request catalogue and routing policy",
+  "effect": "draft."
+ },
+ {
+  "method": "POST",
+  "path": "/policies/{id}/simulate",
+  "action": "policy.preview",
+  "mfa": true,
+  "section": "Request catalogue and routing policy",
+  "effect": "steps, conflicts and unmet requirements. No live effect."
+ },
+ {
+  "method": "POST",
+  "path": "/policies/{id}/publish",
+  "action": "policy.publish",
+  "mfa": true,
+  "section": "Request catalogue and routing policy",
+  "effect": "effective rule and policy epoch increment."
+ },
+ {
+  "method": "POST",
+  "path": "/policies/{id}/retire",
+  "action": "policy.retire",
+  "mfa": true,
+  "section": "Request catalogue and routing policy",
+  "effect": "retire for new cases. Evaluate pending impact."
+ },
+ {
+  "method": "GET",
+  "path": "/queues",
+  "action": "queue.read",
+  "mfa": false,
+  "section": "Request catalogue and routing policy",
+  "effect": "authorized open decisions, unresolved exceptions and deadlines."
+ },
+ {
+  "method": "POST",
+  "path": "/requests",
+  "action": "request.create",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "DRAFT."
+ },
+ {
+  "method": "GET",
+  "path": "/requests",
+  "action": "request.read",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "visible records and next actor class."
+ },
+ {
+  "method": "GET",
+  "path": "/requests/{id}",
+  "action": "request.read",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "exact request, shareable decisions and outcome."
+ },
+ {
+  "method": "PATCH",
+  "path": "/requests/{id}",
+  "action": "request.edit",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "own mutable draft only."
+ },
+ {
+  "method": "POST",
+  "path": "/requests/{id}/submit",
+  "action": "request.submit",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "freeze and resolve reviewers."
+ },
+ {
+  "method": "POST",
+  "path": "/requests/{id}/revise",
+  "action": "request.revise",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "new draft with supersession links."
+ },
+ {
+  "method": "POST",
+  "path": "/requests/{id}/withdraw",
+  "action": "request.withdraw",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "stop undecided version."
+ },
+ {
+  "method": "POST",
+  "path": "/requests/{id}/cancel",
+  "action": "request.cancel",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "cancel eligible pending work or refer owner cancellation."
+ },
+ {
+  "method": "POST",
+  "path": "/requests/{id}/appeal",
+  "action": "request.appeal",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "independently assigned linked request."
+ },
+ {
+  "method": "GET",
+  "path": "/requests/{id}/timeline",
+  "action": "request.read",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "filtered creation, decision, execution and closure events."
+ },
+ {
+  "method": "POST",
+  "path": "/requests/{id}/close",
+  "action": "request.close",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "verify all required outcomes."
+ },
+ {
+  "method": "POST",
+  "path": "/requests/{id}/reopen",
+  "action": "request.reopen",
+  "mfa": false,
+  "section": "Request lifecycle and revision control",
+  "effect": "linked investigation or next review cycle."
+ },
+ {
+  "method": "GET",
+  "path": "/decisions/pending",
+  "action": "decision.read",
+  "mfa": false,
+  "section": "Decisions and owner execution",
+  "effect": "eligible independent work."
+ },
+ {
+  "method": "POST",
+  "path": "/steps/{id}/claim",
+  "action": "decision.claim",
+  "mfa": false,
+  "section": "Decisions and owner execution",
+  "effect": "exclusive claim after eligibility check."
+ },
+ {
+  "method": "POST",
+  "path": "/steps/{id}/decide",
+  "action": "decision.vote",
+  "mfa": true,
+  "section": "Decisions and owner execution",
+  "effect": "APPROVE, REJECT, CLARIFY or RETURN."
+ },
+ {
+  "method": "POST",
+  "path": "/steps/{id}/reassign",
+  "action": "decision.route",
+  "mfa": true,
+  "section": "Decisions and owner execution",
+  "effect": "revalidated pending assignment."
+ },
+ {
+  "method": "POST",
+  "path": "/steps/{id}/escalate",
+  "action": "decision.escalate",
+  "mfa": false,
+  "section": "Decisions and owner execution",
+  "effect": "eligible next reviewer, unchanged vote count."
+ },
+ {
+  "method": "POST",
+  "path": "/requests/{id}/execute",
+  "action": "execution.start",
+  "mfa": true,
+  "section": "Decisions and owner execution",
+  "effect": "local effect or operation references."
+ },
+ {
+  "method": "GET",
+  "path": "/executions/{id}",
+  "action": "execution.read",
+  "mfa": false,
+  "section": "Decisions and owner execution",
+  "effect": "redacted state, attempts and owner reference."
+ },
+ {
+  "method": "POST",
+  "path": "/executions/{id}/readback",
+  "action": "execution.check",
+  "mfa": true,
+  "section": "Decisions and owner execution",
+  "effect": "authorized owner status check without repeat submission."
+ },
+ {
+  "method": "POST",
+  "path": "/executions/{id}/retry",
+  "action": "execution.retry",
+  "mfa": true,
+  "section": "Decisions and owner execution",
+  "effect": "retry only after proven nonexecution."
+ },
+ {
+  "method": "POST",
+  "path": "/executions/{id}/correct",
+  "action": "execution.correct",
+  "mfa": true,
+  "section": "Decisions and owner execution",
+  "effect": "linked correction request."
+ },
+ {
+  "method": "GET",
+  "path": "/operations/{id}",
+  "action": "operation.read",
+  "mfa": false,
+  "section": "Decisions and owner execution",
+  "effect": "owned job, last progress, safe error, retry eligibility and resultRef."
+ },
+ {
+  "method": "GET",
+  "path": "/settings",
+  "action": "settings.read",
+  "mfa": false,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "effective values with provenance and revision."
+ },
+ {
+  "method": "POST",
+  "path": "/settings",
+  "action": "settings.edit",
+  "mfa": true,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "draft or review."
+ },
+ {
+  "method": "POST",
+  "path": "/settings/{id}/publish",
+  "action": "settings.publish",
+  "mfa": true,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "versioned policy change."
+ },
+ {
+  "method": "POST",
+  "path": "/settings/{id}/restore",
+  "action": "settings.publish",
+  "mfa": true,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "new compensating version."
+ },
+ {
+  "method": "GET",
+  "path": "/readiness",
+  "action": "health.read",
+  "mfa": false,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "per-domain state, freshness, source and reason."
+ },
+ {
+  "method": "GET",
+  "path": "/exceptions",
+  "action": "exception.read",
+  "mfa": false,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "active issues."
+ },
+ {
+  "method": "GET",
+  "path": "/exceptions/{id}",
+  "action": "exception.read",
+  "mfa": false,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "evidence and timeline."
+ },
+ {
+  "method": "POST",
+  "path": "/exceptions/{id}/events",
+  "action": "exception.manage",
+  "mfa": false,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "transition."
+ },
+ {
+  "method": "GET",
+  "path": "/jobs",
+  "action": "job.read",
+  "mfa": true,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "redacted worker status and pending retries."
+ },
+ {
+  "method": "POST",
+  "path": "/jobs/{id}/retry",
+  "action": "job.retry",
+  "mfa": true,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "retry eligibility and receipt."
+ },
+ {
+  "method": "GET",
+  "path": "/audit",
+  "action": "audit.read",
+  "mfa": true,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "scoped immutable entries."
+ },
+ {
+  "method": "GET",
+  "path": "/migration-runs/{id}",
+  "action": "migration.read",
+  "mfa": true,
+  "section": "Settings readiness and operational exceptions",
+  "effect": "aggregate reconciliation evidence and unresolved counts."
+ },
+ {
+  "method": "GET",
+  "path": "/it/catalogue",
+  "action": "it.catalogue",
+  "mfa": false,
+  "section": "Internal IT and staff technology",
+  "effect": "approved software, devices, entitlements and request forms."
+ },
+ {
+  "method": "POST",
+  "path": "/it/catalogue",
+  "action": "it.catalogue.manage",
+  "mfa": true,
+  "section": "Internal IT and staff technology",
+  "effect": "approved catalogue revision."
+ },
+ {
+  "method": "POST",
+  "path": "/it/tickets",
+  "action": "it.open",
+  "mfa": false,
+  "section": "Internal IT and staff technology",
+  "effect": "staff ticket and response deadline."
+ },
+ {
+  "method": "GET",
+  "path": "/it/tickets",
+  "action": "it.read",
+  "mfa": false,
+  "section": "Internal IT and staff technology",
+  "effect": "own or assigned support cases."
+ },
+ {
+  "method": "GET",
+  "path": "/it/tickets/{id}",
+  "action": "it.read",
+  "mfa": false,
+  "section": "Internal IT and staff technology",
+  "effect": "redacted timeline and approver outcome."
+ },
+ {
+  "method": "POST",
+  "path": "/it/tickets/{id}/events",
+  "action": "it.handle",
+  "mfa": false,
+  "section": "Internal IT and staff technology",
+  "effect": "transition."
+ },
+ {
+  "method": "POST",
+  "path": "/it/devices",
+  "action": "device.register",
+  "mfa": false,
+  "section": "Internal IT and staff technology",
+  "effect": "inventory reference."
+ },
+ {
+  "method": "GET",
+  "path": "/it/devices",
+  "action": "device.read",
+  "mfa": false,
+  "section": "Internal IT and staff technology",
+  "effect": "custody register."
+ },
+ {
+  "method": "POST",
+  "path": "/it/devices/{id}/custody",
+  "action": "device.transfer",
+  "mfa": true,
+  "section": "Internal IT and staff technology",
+  "effect": "custody event."
+ },
+ {
+  "method": "POST",
+  "path": "/it/recovery",
+  "action": "recovery.open",
+  "mfa": true,
+  "section": "Internal IT and staff technology",
+  "effect": "restricted recovery case. No authenticator secret."
+ },
+ {
+  "method": "GET",
+  "path": "/it/metrics",
+  "action": "it.report",
+  "mfa": false,
+  "section": "Internal IT and staff technology",
+  "effect": "provisioning delay, unresolved age and overdue returns."
+ },
+ {
+  "method": "POST",
+  "path": "/legal/matters",
+  "action": "legal.intake",
+  "mfa": false,
+  "section": "Legal matters and company records",
+  "effect": "opened matter."
+ },
+ {
+  "method": "GET",
+  "path": "/legal/matters",
+  "action": "legal.read",
+  "mfa": false,
+  "section": "Legal matters and company records",
+  "effect": "assigned contract, claim and dispute queue."
+ },
+ {
+  "method": "GET",
+  "path": "/legal/matters/{id}",
+  "action": "legal.read",
+  "mfa": true,
+  "section": "Legal matters and company records",
+  "effect": "authorized chronology and restricted records."
+ },
+ {
+  "method": "POST",
+  "path": "/legal/matters/{id}/events",
+  "action": "legal.manage",
+  "mfa": true,
+  "section": "Legal matters and company records",
+  "effect": "negotiation, advice or decision."
+ },
+ {
+  "method": "GET",
+  "path": "/legal/clauses",
+  "action": "clause.read",
+  "mfa": false,
+  "section": "Legal matters and company records",
+  "effect": "approved applicable wording and limits."
+ },
+ {
+  "method": "POST",
+  "path": "/legal/clauses",
+  "action": "clause.manage",
+  "mfa": true,
+  "section": "Legal matters and company records",
+  "effect": "immutable version."
+ },
+ {
+  "method": "POST",
+  "path": "/legal/matters/{id}/clearance",
+  "action": "legal.decide",
+  "mfa": true,
+  "section": "Legal matters and company records",
+  "effect": "decision scoped to terms."
+ },
+ {
+  "method": "GET",
+  "path": "/secretariat/register",
+  "action": "secretariat.read",
+  "mfa": false,
+  "section": "Legal matters and company records",
+  "effect": "directors, mandates, meeting packs and pending filings."
+ },
+ {
+  "method": "POST",
+  "path": "/secretariat/filings",
+  "action": "filing.manage",
+  "mfa": true,
+  "section": "Legal matters and company records",
+  "effect": "assigned filing."
+ },
+ {
+  "method": "POST",
+  "path": "/secretariat/filings/{id}/receipt",
+  "action": "filing.manage",
+  "mfa": true,
+  "section": "Legal matters and company records",
+  "effect": "accepted or reopened obligation."
+ },
+ {
+  "method": "GET",
+  "path": "/secretariat/metrics",
+  "action": "secretariat.report",
+  "mfa": false,
+  "section": "Legal matters and company records",
+  "effect": "missing records, open resolutions and due registrations."
+ },
+ {
+  "method": "GET",
+  "path": "/security/signals",
+  "action": "security.read",
+  "mfa": true,
+  "section": "Security reviews and supporting operations",
+  "effect": "safe sign-in, scope-change and unusual activity evidence."
+ },
+ {
+  "method": "GET",
+  "path": "/security/conflicts",
+  "action": "security.review",
+  "mfa": true,
+  "section": "Security reviews and supporting operations",
+  "effect": "incompatible roles and expired delegations."
+ },
+ {
+  "method": "POST",
+  "path": "/security/cases",
+  "action": "security.intake",
+  "mfa": true,
+  "section": "Security reviews and supporting operations",
+  "effect": "restricted exposure review."
+ },
+ {
+  "method": "GET",
+  "path": "/security/cases/{id}",
+  "action": "security.read",
+  "mfa": true,
+  "section": "Security reviews and supporting operations",
+  "effect": "scoped evidence, containment and follow-up history."
+ },
+ {
+  "method": "POST",
+  "path": "/security/cases/{id}/contain",
+  "action": "security.contain",
+  "mfa": true,
+  "section": "Security reviews and supporting operations",
+  "effect": "bounded approved restriction."
+ },
+ {
+  "method": "POST",
+  "path": "/security/cases/{id}/restore",
+  "action": "security.restore",
+  "mfa": true,
+  "section": "Security reviews and supporting operations",
+  "effect": "verified restoration."
+ },
+ {
+  "method": "POST",
+  "path": "/security/cases/{id}/review",
+  "action": "security.review",
+  "mfa": true,
+  "section": "Security reviews and supporting operations",
+  "effect": "independent retest or closure."
+ },
+ {
+  "method": "GET",
+  "path": "/security/metrics",
+  "action": "security.report",
+  "mfa": true,
+  "section": "Security reviews and supporting operations",
+  "effect": "time to detect, contain, review and restore."
+ },
+ {
+  "method": "GET",
+  "path": "/evidence/{id}/content",
+  "action": "proof.read",
+  "mfa": false,
+  "section": "Security reviews and supporting operations",
+  "effect": "one-use private content. Sensitive files require fresh MFA."
+ },
+ {
+  "method": "GET",
+  "path": "/calendars",
+  "action": "calendar.read",
+  "mfa": false,
+  "section": "Security reviews and supporting operations",
+  "effect": "working periods, holidays, zone and revision."
+ },
+ {
+  "method": "POST",
+  "path": "/calendars",
+  "action": "calendar.manage",
+  "mfa": true,
+  "section": "Security reviews and supporting operations",
+  "effect": "approved calendar version."
+ }
+]

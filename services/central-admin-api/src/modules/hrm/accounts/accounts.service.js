@@ -22,9 +22,13 @@ const {
   departmentRole,
   explicitGrants,
   inheritedGrants,
+  tierGrants,
   isRoleGrant,
   managerSection,
 } = require("../../../shared/auth/effective-access");
+const { accountChange, OFFBOARDING_LINK } = require("../../hq/lifecycle/legacy");
+
+const ENDING = ["INACTIVE", "LOCKED"];
 
 const ACCOUNT_SELECT = {
   id: true,
@@ -367,6 +371,7 @@ class AccountsService {
       role: accountRole(user, explicit),
       departmentRole: departmentRole(user, explicit),
       inherited: inheritedGrants(user, explicit),
+      tierGrants: tierGrants(user),
       manual,
       emailMarketing,
     };
@@ -497,11 +502,19 @@ class AccountsService {
     }
     update = applyRole(update, data.role, nextDepartment);
     const rolesBefore = (await roleGrantsByUser([accountId])).get(accountId) || [];
+    if (ENDING.includes(update.status) && accountId === actor.id) {
+      throw new ApiError(400, "You cannot deactivate your own account");
+    }
+    const change = await accountChange({ client: prisma, accountId, actor, existing: { ...existing, role: accountRole(existing, rolesBefore) }, changes: { ...update, ...(data.role ? { role: data.role } : {}) }, source: "HR_ACCOUNT", req });
 
-    const updated = await prisma.adminUser.update({
-      where: { id: accountId },
-      data: update,
-      select: ACCOUNT_SELECT,
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.adminUser.update({
+        where: { id: accountId },
+        data: update,
+        select: ACCOUNT_SELECT,
+      });
+      await change.apply(tx);
+      return row;
     });
 
     // Department defaults follow the new department/role/status at once
@@ -519,6 +532,7 @@ class AccountsService {
     const mailOffboarding = update.status && mailLifecycle.isMailRevokingStatus(update.status)
       ? await offboardMail({ accountId, actor, trigger: `HR_ACCOUNT_${update.status}`, req })
       : undefined;
+    await change.mailResult(mailOffboarding);
 
     await createAuditLog({
       adminUserId: actor.id,
@@ -532,53 +546,10 @@ class AccountsService {
     return mapAccountDetail(updated, rolesAfter);
   }
 
-  async deleteAccount({ id, actor, req }) {
-    const accountId = assertUuid(id, "account id");
-    if (accountId === actor.id) {
-      throw new ApiError(400, "You cannot delete your own account");
-    }
-
-    const existing = await prisma.adminUser.findUnique({
-      where: { id: accountId },
-    });
-    if (!existing) throw new ApiError(404, "Account not found");
-
-    // A delete attempt revokes Mail access first; Mail history is retained
-    // (Restrict foreign keys), so such an account cannot be deleted.
-    const mailOffboarding = await offboardMail({ accountId, actor, trigger: "HR_ACCOUNT_DELETE_ATTEMPT", req });
-
-    try {
-      await prisma.$transaction(async (tx) => {
-        // Delete all grants first
-        await tx.adminSectionGrant.deleteMany({
-          where: { adminUserId: accountId },
-        });
-
-        await tx.task.deleteMany({
-          where: { OR: [{ assigneeId: accountId }, { assignerId: accountId }] },
-        });
-        await tx.projectMember.deleteMany({ where: { adminUserId: accountId } });
-        await tx.teamMember.deleteMany({ where: { adminUserId: accountId } });
-        await tx.notification.deleteMany({ where: { adminUserId: accountId } });
-        await tx.refreshToken.deleteMany({ where: { adminUserId: accountId } });
-        await tx.adminUser.delete({ where: { id: accountId } });
-      });
-    } catch (error) {
-      if (!isForeignKeyViolation(error)) throw error;
-      const message = mailOffboarding.status === "OFFBOARDED"
-        ? "This account has retained records (such as CosmicForge Mail history) and cannot be deleted. Its Mail access has been revoked; deactivate the account instead."
-        : "This account has retained records (such as CosmicForge Mail history) and cannot be deleted. Offboard the user from Mail and deactivate the account instead.";
-      throw new ApiError(409, message, [{ reason: "RECORDS_RETAINED", mailOffboarding: mailOffboarding.status }]);
-    }
-
-    await createAuditLog({
-      adminUserId: actor.id,
-      action: "USER_DELETED",
-      targetId: accountId,
-      targetType: "admin_user",
-      metadata: { email: existing.email },
-      req,
-    });
+  // Retired: accounts are never deleted. Nothing is read or changed here.
+  async deleteAccount({ id }) {
+    assertUuid(id, "account id");
+    throw new ApiError(405, "Accounts are retained with their records. Use offboarding to end access", [{ code: "RETENTION_PROTECTED", retryable: false, link: OFFBOARDING_LINK }]);
   }
 
   async updateStatus({ id, status, reassignTo, actor, req }) {
@@ -599,8 +570,10 @@ class AccountsService {
     }
 
     const newOwnerId = reassignTo || actor.id;
+    const change = await accountChange({ client: prisma, accountId, actor, existing, changes: { status }, source: "HR_ACCOUNT", req });
 
     const updated = await prisma.$transaction(async (tx) => {
+      await change.apply(tx);
       if (status === "INACTIVE") {
         await tx.refreshToken.updateMany({
           where: { adminUserId: accountId },
@@ -634,6 +607,7 @@ class AccountsService {
     const mailOffboarding = mailLifecycle.isMailRevokingStatus(status)
       ? await offboardMail({ accountId, actor, trigger: `HR_ACCOUNT_${status}`, req })
       : undefined;
+    await change.mailResult(mailOffboarding);
 
     await createAuditLog({
       adminUserId: actor.id,
@@ -659,6 +633,9 @@ class AccountsService {
       select: ACCOUNT_SELECT,
     });
     if (!user) throw new ApiError(404, "Account not found");
+    if (ENDING.includes(user.status)) {
+      throw new ApiError(409, "This account is not active. Restore it before sending an invitation");
+    }
 
     // The previous link stops working; no password is generated or emailed.
     // An account that already set its password keeps it until the new link
@@ -683,7 +660,7 @@ class AccountsService {
   // explicit grants (source MANUAL).
   async getMyGrants(actor) {
     const manual = await explicitGrants(prisma, actor);
-    const grants = [...inheritedGrants(actor, manual), ...manual].map(({ module, section, mode, expiresAt, source }) => ({ module, section, mode, expiresAt, source }));
+    const grants = [...inheritedGrants(actor, manual), ...tierGrants(actor), ...manual].map(({ module, section, mode, expiresAt, source }) => ({ module, section, mode, expiresAt, source }));
     return { tier: actor.tier, department: actor.department || null, role: accountRole(actor, manual), isTeamLead: Boolean(actor.isTeamLead), grants };
   }
 
@@ -725,6 +702,8 @@ class AccountsService {
       grant: data,
       brands: data.module === MAIL_MARKETING_MODULE ? await activeBrandSlugs() : null,
     });
+
+    await accountChange({ client: prisma, accountId, actor, changes: { grants: true }, source: "HR_GRANT", req });
 
     // Check if grant already exists (not revoked)
     const existing = await prisma.adminSectionGrant.findFirst({
@@ -814,7 +793,11 @@ class AccountsService {
     const normalized = [];
     for (const g of toCreate) normalized.push(await normalizeGrant({ actor, accountId, grant: g, brands }));
 
+    // Removing access is always possible; adding it goes through HQ once managed there.
+    const change = toRevoke.length || toCreate.length ? await accountChange({ client: prisma, accountId, actor, changes: normalized.length ? { grants: true } : {}, source: "HR_GRANT", req }) : null;
+
     const result = await prisma.$transaction(async (tx) => {
+      if (change) await change.apply(tx);
       if (toRevoke.length) {
         await tx.adminSectionGrant.updateMany({
           where: { id: { in: toRevoke.map((g) => g.id) }, revokedAt: null },
@@ -886,6 +869,8 @@ class AccountsService {
     if (update.expiresAt !== undefined) {
       update.expiresAt = update.expiresAt ? new Date(update.expiresAt) : null;
     }
+
+    await accountChange({ client: prisma, accountId: grant.adminUserId, actor, changes: { grants: true }, source: "HR_GRANT", req });
 
     const updated = await prisma.adminSectionGrant.update({
       where: { id },

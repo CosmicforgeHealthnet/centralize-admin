@@ -146,3 +146,37 @@ test("product admin client validates envelopes against the expected product", as
     server.close();
   }
 });
+
+test("binary mode accepts only the listed file types on 200, bounded; errors stay JSON", async () => {
+  const pdf = Buffer.from("%PDF-1.7 test");
+  const server = http.createServer((req, res) => {
+    if (req.url.startsWith("/file")) { res.writeHead(200, { "Content-Type": "application/pdf" }); return res.end(pdf); }
+    if (req.url.startsWith("/huge")) { res.writeHead(200, { "Content-Type": "application/pdf" }); return res.end(Buffer.alloc(200)); }
+    if (req.url.startsWith("/declared")) { res.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": "500" }); return res.end(Buffer.alloc(500)); }
+    if (req.url.startsWith("/html")) { res.writeHead(200, { "Content-Type": "text/html" }); return res.end("<html>"); }
+    if (req.url.startsWith("/missing")) { res.writeHead(404, { "Content-Type": "application/pdf" }); return res.end("x"); }
+    res.writeHead(404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: { code: "NOT_FOUND" } }));
+  });
+  const port = await listen(server);
+  try {
+    const target = S.createFixedTarget({ ref: "t", transport: "http-loopback", origin: "http://127.0.0.1:" + port, address: "127.0.0.1" }, { allowInsecureLoopback: true });
+    const client = S.createServiceClient({ target, auth, timeoutMs: 1000 });
+    const binary = { types: ["application/pdf"], maxBytes: 100 };
+    const file = await client.request({ path: "/file", binary });
+    assert.equal(file.status, 200);
+    assert.equal(file.contentType, "application/pdf");
+    assert.equal(file.json, null);
+    assert.deepEqual(file.body, pdf);
+    await assert.rejects(client.request({ path: "/huge", binary }), (e) => e.code === "RESPONSE_TOO_LARGE");
+    await assert.rejects(client.request({ path: "/declared", binary }), (e) => e.code === "RESPONSE_TOO_LARGE");
+    await assert.rejects(client.request({ path: "/html", binary }), (e) => e.code === "CONTENT_TYPE_REFUSED");
+    await assert.rejects(client.request({ path: "/missing", binary }), (e) => e.code === "CONTENT_TYPE_REFUSED");
+    const notFound = await client.request({ path: "/other", binary });
+    assert.equal(notFound.status, 404);
+    assert.equal(notFound.json.error.code, "NOT_FOUND");
+    await assert.rejects(client.request({ path: "/file" }), (e) => e.code === "CONTENT_TYPE_REFUSED");
+  } finally {
+    server.close();
+  }
+});

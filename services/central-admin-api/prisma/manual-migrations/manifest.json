@@ -187,6 +187,76 @@
       "order": 37,
       "file": "20261103_mail_final_gap_closure.sql",
       "sha256": "70952bf8a685cfe04e230b522fa103f343cdacd36c97c25b1dba5f04f350d8e6"
+    },
+    {
+      "order": 38,
+      "file": "20261119_hr_department_cf_meet_operations.sql",
+      "sha256": "2406103710de59cac244a093c467bbc9e2e60c6d0dfdda62ceb66ba80da95dc9"
+    },
+    {
+      "order": 39,
+      "file": "20261205_product_action_requests.sql",
+      "sha256": "8b4002ff0bd69af7d4e408566d53efcbe456cf4edc7a159f5725bde07fcf8ad6"
+    },
+    {
+      "order": 40,
+      "file": "20261206_hq_verification_inbox.sql",
+      "sha256": "944e569df5a9330a035f01fdec3688327c0e1c568227284cbfaa285ff1aca212"
+    },
+    {
+      "order": 41,
+      "file": "20261206_karryam_referral_campaigns.sql",
+      "sha256": "1c9e7c41e62ff8f2e07489d709719267380e96783250b33a354e5fe298b3c492"
+    },
+    {
+      "order": 42,
+      "file": "20261218_direct_karryam_verification.sql",
+      "sha256": "807c8d28bd13c30b0cca181eb76ad9eb2eb8d733d2994660c964df13e77a8ba4"
+    },
+    {
+      "order": 43,
+      "file": "20261218_hq_verification_case_check_type.sql",
+      "sha256": "5132cbde7d6b3af6163291f4091fb31e50d08088c0773cbb004ba69a6be88cae"
+    },
+    {
+      "order": 44,
+      "file": "20261231_hq_verification_case_owner.sql",
+      "sha256": "60bbcdcd8b092de9ca76455107ef36f886f6495acb131760258327e52a570fbd"
+    },
+    {
+      "order": 45,
+      "file": "20270102_01_hq_foundation.sql",
+      "sha256": "995076cc1b1770389077b8df89ff8e9a0446c37179a1265c6b4e565794fc42f2"
+    },
+    {
+      "order": 46,
+      "file": "20270102_02_hq_organization.sql",
+      "sha256": "5da0db3eb8e98a5cd83c297c362b421804f7bfae2b4581b06646ffe1db657314"
+    },
+    {
+      "order": 47,
+      "file": "20270102_03_hq_authority.sql",
+      "sha256": "aaf050f180a22c34c7e46df65a0e0bc2ba95d7097f465f4bbe0b4f5397b22ae8"
+    },
+    {
+      "order": 48,
+      "file": "20270102_04_hq_work.sql",
+      "sha256": "ca1c09b45ad52e1d0d956f79cb90e10c31906d0df7063b43baf5dd8479aa5290"
+    },
+    {
+      "order": 49,
+      "file": "20270102_05_hq_requests.sql",
+      "sha256": "39e9bb9ee6f3e55292377e74e05bd6f324caf5dc59404773e93e770592615d67"
+    },
+    {
+      "order": 50,
+      "file": "20270102_06_hq_control.sql",
+      "sha256": "1d6f5cde580f18eb9833cbcf60e57189c72e82391e8e3e25f675ff5547753b93"
+    },
+    {
+      "order": 51,
+      "file": "20270102_07_hq_integrity.sql",
+      "sha256": "5384c8f5bf8cd0665f004790db09b6b75689e3784b2962bf8f0d0e214045ef86"
     }
   ]
 }

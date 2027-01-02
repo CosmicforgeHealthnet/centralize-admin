@@ -39,7 +39,9 @@ function maskEmail(email) {
   return `${local.slice(0, 1)}***@${domain}`;
 }
 
-function planReconciliation({ accounts, grants, brands }) {
+// `managed`: accounts of people managed in CosmicForge HQ. Their roles and
+// access change only there, so this script reports them and changes nothing.
+function planReconciliation({ accounts, grants, brands, managed = new Set() }) {
   const grantsByUser = new Map();
   for (const grant of grants) {
     if (!grantsByUser.has(grant.adminUserId)) grantsByUser.set(grant.adminUserId, []);
@@ -59,7 +61,7 @@ function planReconciliation({ accounts, grants, brands }) {
 
     for (const grant of manual) {
       const covered = inherited.find((entry) => entry.module === grant.module && entry.section === grant.section);
-      if (covered && SECTION_MODE_RANK[covered.mode] >= SECTION_MODE_RANK[grant.mode] && !grant.expiresAt) {
+      if (covered && SECTION_MODE_RANK[covered.mode] >= SECTION_MODE_RANK[grant.mode] && !grant.expiresAt && !managed.has(account.id)) {
         redundant.push({ id: grant.id, adminUserId: account.id, key: `${grant.module}:${grant.section}:${grant.mode}` });
       }
       if (grant.module === "mail-marketing") {
@@ -72,6 +74,7 @@ function planReconciliation({ accounts, grants, brands }) {
       if (grant.section !== `manage:${account.department}`) flags.push(`STALE_MANAGER_ROLE:${grant.section}`);
     }
 
+    if (managed.has(account.id)) flags.push("MANAGED_IN_HQ");
     if (account.isTeamLead && !account.department) flags.push("TEAM_LEAD_WITHOUT_DEPARTMENT");
     if (!account.department && account.status === "ACTIVE" && !["SUPER", "EXECUTIVE"].includes(account.tier)) flags.push("NO_DEPARTMENT");
     if (role === "STAFF" && LEADERSHIP_TITLE.test(account.position || "")) {
@@ -154,7 +157,11 @@ async function main(argv = process.argv.slice(2)) {
       }),
       prisma.mailOrganization.findMany({ where: { status: "ACTIVE" }, select: { slug: true } }).then((rows) => rows.map((row) => row.slug)).catch(() => null),
     ]);
-    const plan = planReconciliation({ accounts, grants, brands });
+    const { installed } = require("../../src/modules/hq/lifecycle/legacy");
+    const managed = new Set(await installed(prisma)
+      ? (await prisma.hqAccountLink.findMany({ where: { linkStatus: "VERIFIED", validTo: null, personRef: { entityMemberPersonIdList: { some: {} } } }, select: { adminUserId: true } })).map((link) => link.adminUserId)
+      : []);
+    const plan = planReconciliation({ accounts, grants, brands, managed });
 
     let revoked = 0;
     if (apply && plan.redundant.length) {

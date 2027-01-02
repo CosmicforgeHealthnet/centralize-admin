@@ -4,6 +4,15 @@ const { hashPassword } = require("../../shared/utils/password.util");
 const { createAuditLog } = require("../../shared/middlewares/audit.middleware");
 const ApiError = require("../../shared/utils/ApiError");
 const mailLifecycle = require("../../shared/mail/mail-lifecycle");
+const { accountChange } = require("../hq/lifecycle/legacy");
+
+// Company-wide reading belongs to Executive and Super accounts. An Admin
+// account works inside its own department and never with senior accounts.
+const companyWide = (actor) => ["SUPER", "EXECUTIVE"].includes(actor?.tier);
+function assertWithin(actor, user) {
+  if (companyWide(actor)) return;
+  if (!actor?.department || user.department !== actor.department || companyWide(user)) throw new ApiError(404, "User not found");
+}
 
 // Fields we never return to the client
 const SAFE_USER_SELECT = {
@@ -25,11 +34,12 @@ const SAFE_USER_SELECT = {
 };
 
 class AdminUsersService {
-  async getAllUsers({ page = 1, limit = 20, tier, department, status }) {
+  async getAllUsers({ page = 1, limit = 20, tier, department, status, actor }) {
     const where = {};
     if (tier) where.tier = tier;
     if (department) where.department = department;
     if (status) where.status = status;
+    if (!companyWide(actor)) where.AND = [actor?.department ? { department: actor.department, tier: { in: ["EMPLOYEE", "ADMIN"] } } : { id: actor?.id || "" }];
 
     const skip = (page - 1) * limit;
     const total = await prisma.adminUser.count({ where });
@@ -52,12 +62,13 @@ class AdminUsersService {
     };
   }
 
-  async getUserById(id) {
+  async getUserById(id, actor) {
     const user = await prisma.adminUser.findUnique({
       where: { id },
       select: SAFE_USER_SELECT,
     });
     if (!user) throw new ApiError(404, "User not found");
+    if (user.id !== actor?.id) assertWithin(actor, user);
     return user;
   }
 
@@ -149,24 +160,23 @@ class AdminUsersService {
   async updateUser({ id, data, updatedBy, req }) {
     const user = await prisma.adminUser.findUnique({ where: { id } });
     if (!user) throw new ApiError(404, "User not found");
+    const modifier = await prisma.adminUser.findUnique({ where: { id: updatedBy } });
 
     // Prevent modifying SUPER accounts unless you are SUPER
-    if (user.tier === "SUPER") {
-      const modifier = await prisma.adminUser.findUnique({
-        where: { id: updatedBy },
-      });
-      if (modifier?.tier !== "SUPER") {
-        throw new ApiError(
-          403,
-          "Only Super accounts can modify other Super accounts",
-        );
-      }
+    if (user.tier === "SUPER" && modifier?.tier !== "SUPER") {
+      throw new ApiError(403, "Only Super accounts can modify other Super accounts");
     }
+    assertWithin(modifier, user);
+    if (modifier?.tier !== "SUPER") {
+      if (data.tier && data.tier !== user.tier && (companyWide(data) || id === updatedBy)) throw new ApiError(403, "Only Super accounts can assign Super or Executive tiers");
+      if (!companyWide(modifier) && data.department && data.department !== modifier.department) throw new ApiError(403, "You can only manage accounts within your own department");
+    }
+    const change = await accountChange({ client: prisma, accountId: id, actor: modifier, existing: user, changes: data, source: "ADMIN_USER", req });
 
-    const updated = await prisma.adminUser.update({
-      where: { id },
-      data,
-      select: SAFE_USER_SELECT,
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.adminUser.update({ where: { id }, data, select: SAFE_USER_SELECT });
+      await change.apply(tx);
+      return row;
     });
 
     await createAuditLog({
@@ -189,9 +199,14 @@ class AdminUsersService {
     if (user.tier === "SUPER")
       throw new ApiError(403, "Super accounts cannot be deactivated");
 
+    const actor = await prisma.adminUser.findUnique({ where: { id: deactivatedBy } });
+    assertWithin(actor, user);
+
     const newOwnerId = reassignTo || deactivatedBy;
+    const change = await accountChange({ client: prisma, accountId: id, actor, existing: user, changes: { status: "INACTIVE" }, source: "ADMIN_USER", req });
 
     await prisma.$transaction(async (tx) => {
+      await change.apply(tx);
       await tx.refreshToken.updateMany({
         where: { adminUserId: id },
         data: { isRevoked: true },
@@ -220,6 +235,7 @@ class AdminUsersService {
 
     // Mail offboarding (best effort; never fails the deactivation).
     const mailOffboarding = await mailLifecycle.offboardMailForAccount({ accountId: id, actorId: deactivatedBy, trigger: "ADMIN_USER_INACTIVE", req });
+    await change.mailResult(mailOffboarding);
 
     await createAuditLog({
       adminUserId: deactivatedBy,
@@ -235,11 +251,19 @@ class AdminUsersService {
     const user = await prisma.adminUser.findUnique({ where: { id } });
     if (!user) throw new ApiError(404, "User not found");
 
+    const actor = await prisma.adminUser.findUnique({ where: { id: activatedBy } });
+    if (user.tier === "SUPER" && actor?.tier !== "SUPER") throw new ApiError(403, "Only Super accounts can change Super account status");
+    assertWithin(actor, user);
+    const change = await accountChange({ client: prisma, accountId: id, actor, existing: user, changes: { status: "ACTIVE" }, source: "ADMIN_USER", req });
+
     // Reactivation deliberately restores nothing in Mail: memberships,
     // sender grants and forwarding stay revoked; IT re-grants explicitly.
-    await prisma.adminUser.update({
-      where: { id },
-      data: { status: "ACTIVE", failedLoginAttempts: 0, lockedUntil: null },
+    await prisma.$transaction(async (tx) => {
+      await tx.adminUser.update({
+        where: { id },
+        data: { status: "ACTIVE", failedLoginAttempts: 0, lockedUntil: null },
+      });
+      await change.apply(tx);
     });
 
     await createAuditLog({
@@ -254,37 +278,31 @@ class AdminUsersService {
   async resetUserPassword({ id, newPassword, resetBy, req }) {
     const user = await prisma.adminUser.findUnique({ where: { id } });
     if (!user) throw new ApiError(404, "User not found");
+    if (typeof newPassword !== "string" || !newPassword) throw new ApiError(400, "Enter a new password");
 
     // Prevent resetting SUPER passwords unless you are SUPER
-    if (user.tier === "SUPER") {
-      const resetter = await prisma.adminUser.findUnique({
-        where: { id: resetBy },
-      });
-      if (resetter?.tier !== "SUPER") {
-        throw new ApiError(
-          403,
-          "Only Super accounts can reset Super account passwords",
-        );
-      }
+    const resetter = await prisma.adminUser.findUnique({ where: { id: resetBy } });
+    if (user.tier === "SUPER" && resetter?.tier !== "SUPER") {
+      throw new ApiError(403, "Only Super accounts can reset Super account passwords");
     }
+    assertWithin(resetter, user);
+    const change = await accountChange({ client: prisma, accountId: id, actor: resetter, existing: user, changes: { credentials: true }, source: "ADMIN_USER", req });
 
     const hashed = await hashPassword(newPassword);
 
-    await prisma.adminUser.update({
-      where: { id },
-      data: {
-        password: hashed,
-        mustChangePassword: true, // Force them to change on next login
-        failedLoginAttempts: 0,
-        status: user.status === "LOCKED" ? "ACTIVE" : user.status,
-        lockedUntil: null,
-      },
-    });
-
-    // Revoke all their refresh tokens
-    await prisma.refreshToken.updateMany({
-      where: { adminUserId: id },
-      data: { isRevoked: true },
+    await prisma.$transaction(async (tx) => {
+      await tx.adminUser.update({
+        where: { id },
+        data: {
+          password: hashed,
+          mustChangePassword: true, // Force them to change on next login
+          failedLoginAttempts: 0,
+          status: user.status === "LOCKED" ? "ACTIVE" : user.status,
+          lockedUntil: null,
+        },
+      });
+      // Every session and refresh token ends with the old password.
+      await change.apply(tx);
     });
 
     await createAuditLog({
@@ -296,8 +314,9 @@ class AdminUsersService {
     });
   }
 
-  async getAuditLogs({ page = 1, limit = 50, adminUserId, action }) {
+  async getAuditLogs({ page = 1, limit = 50, adminUserId, action, actor }) {
     const where = {};
+    if (!companyWide(actor)) where.AND = [actor?.department ? { adminUser: { is: { department: actor.department, tier: { in: ["EMPLOYEE", "ADMIN"] } } } } : { adminUserId: actor?.id || "" }];
     if (adminUserId) where.adminUserId = adminUserId;
     if (action) where.action = action;
 

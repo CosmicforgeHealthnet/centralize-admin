@@ -2,6 +2,7 @@ const { prisma } = require("../../../shared/config/database");
 const ApiError = require("../../../shared/utils/ApiError");
 const { createAuditLog } = require("../../../shared/middlewares/audit.middleware");
 const mailLifecycle = require("../../../shared/mail/mail-lifecycle");
+const { accountChange } = require("../../hq/lifecycle/legacy");
 const {
   assertSelfOrTier,
   assertSensitiveTier,
@@ -367,11 +368,25 @@ class EmployeesService {
       "tier",
       "status",
     ]);
+    const existing = await prisma.adminUser.findUnique({ where: { id: employeeId } });
+    if (!existing) throw new ApiError(404, "Employee not found");
+    // The same limits as the accounts page: no self-service exit or promotion,
+    // and only Super accounts touch Super accounts or senior tiers.
+    if (employeeId === actor.id && ["INACTIVE", "LOCKED"].includes(update.status)) throw new ApiError(400, "You cannot deactivate your own account");
+    if (actor.tier !== "SUPER") {
+      if (existing.tier === "SUPER") throw new ApiError(403, "Only Super accounts can update Super accounts");
+      if (update.tier && update.tier !== existing.tier && ["SUPER", "EXECUTIVE"].includes(update.tier)) throw new ApiError(403, "Only Super accounts can assign Super or Executive tiers");
+    }
+    const change = await accountChange({ client: prisma, accountId: employeeId, actor, existing, changes: update, source: "HR_EMPLOYEE", req });
 
-    const updated = await prisma.adminUser.update({
-      where: { id: employeeId },
-      data: update,
-      select: EMPLOYEE_DETAIL_SELECT,
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.adminUser.update({
+        where: { id: employeeId },
+        data: update,
+        select: EMPLOYEE_DETAIL_SELECT,
+      });
+      await change.apply(tx);
+      return row;
     });
 
     // INACTIVE/LOCKED revokes Mail access (best effort, never fails the HR
@@ -379,6 +394,7 @@ class EmployeesService {
     const mailOffboarding = update.status && mailLifecycle.isMailRevokingStatus(update.status)
       ? await mailLifecycle.offboardMailForAccount({ accountId: employeeId, actorId: actor?.id || null, trigger: `HR_EMPLOYEE_${update.status}`, req })
       : undefined;
+    await change.mailResult(mailOffboarding);
 
     await this.auditProfileUpdate({ actor, employeeId, section: "employment", changes: update, req, extra: mailOffboarding ? { mailOffboarding: mailOffboarding.status } : undefined });
     return mapEmployeeDetail(updated, isSensitiveTier(actor));

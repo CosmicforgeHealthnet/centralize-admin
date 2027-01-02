@@ -20,6 +20,7 @@ const DEPARTMENTS = [
   "RTC",
   "TELEMEDICINE",
   "OPERATIONS",
+  "CF_MEET_OPERATIONS",
 ];
 
 const TIERS = ["SUPER", "EXECUTIVE", "ADMIN", "EMPLOYEE"];
@@ -330,7 +331,9 @@ async function destroyCloudinaryResource(publicId, resourceType = "auto") {
 
 function csvEscape(value) {
   if (value === null || value === undefined) return "";
-  const text = String(value);
+  let text = String(value);
+  // A spreadsheet must never run a cell somebody typed; numbers stay numbers.
+  if (typeof value === "string" && /^\s*[=+\-@\t\r]/.test(text) && !/^[+-]?\d+(\.\d+)?$/.test(text)) text = `'${text}`;
   if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
   return text;
 }

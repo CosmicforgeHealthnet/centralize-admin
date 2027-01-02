@@ -14,6 +14,7 @@ const {
 } = require("./admin-users.validator");
 
 router.use(authenticate);
+router.use(require("../hq/lifecycle/legacy").staffReadLimit());
 
 router.get("/", requireTier("ADMIN"), controller.getAllUsers);
 router.get("/audit-logs", requireTier("ADMIN"), controller.getAuditLogs);
