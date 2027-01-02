@@ -62,4 +62,4 @@ async function current(db, { environment, now, component }) {
   });
 }
 
-module.exports = { sample, current, COMPONENTS, REQUIRED, STALE_MS };
+module.exports = { probes, sample, current, COMPONENTS, REQUIRED, STALE_MS };

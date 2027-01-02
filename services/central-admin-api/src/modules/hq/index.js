@@ -5,6 +5,7 @@
 
 const { Prisma } = require("../../generated/admin-client");
 const { createSchemaReadiness } = require("../../shared/auth/schema-readiness");
+const { hqLimiter } = require("../../shared/middlewares/rateLimiter.middleware");
 const { loadHqConfig } = require("./hq.config");
 
 // Registers every resource and operation exactly once.
@@ -59,13 +60,7 @@ function createHqDeps({ prisma, env = process.env, logger, config = loadHqConfig
   };
 }
 
-// Signed-in HQ traffic is limited per account, not per shared office address.
-function createLimiter() {
-  const { rateLimit } = require("express-rate-limit");
-  return rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: true, legacyHeaders: false, keyGenerator: (req) => `hq:${req.adminUser.id}`, handler: (_req, _res, next) => next(require("../../shared/hq/request-errors").hqError("RATE_LIMITED")) });
-}
-
-function createHq({ authenticate, requireAuthSchema, limiter = createLimiter(), ...options }) {
+function createHq({ authenticate, requireAuthSchema, limiter = hqLimiter, ...options }) {
   const deps = createHqDeps(options);
   const { createHqRouter } = require("./router");
   const { createUploadRouter } = require("./evidence");

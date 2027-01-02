@@ -2923,8 +2923,6 @@
       }
      },
      "required": [
-      "openWork",
-      "overdueWork",
       "staff"
      ]
     },

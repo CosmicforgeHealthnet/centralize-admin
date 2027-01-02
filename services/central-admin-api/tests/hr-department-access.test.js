@@ -80,13 +80,16 @@ const prisma = {
   mailOrganization: model("mailOrganization"),
   auditLog: model("auditLog"),
   refreshToken: model("refreshToken"),
+  adminSession: model("adminSession", () => ({ revokedAt: null })),
+  adminAuthEvent: model("adminAuthEvent"),
+  accountSetupToken: model("accountSetupToken"),
   team: model("team"),
   project: model("project"),
   leaveRequest: model("leaveRequest"),
   leaveBalance: model("leaveBalance"),
   $transaction: async (fn) => fn(prisma),
 };
-for (const name of ["refreshToken", "team", "project", "leaveRequest", "leaveBalance"]) tables[name] = [];
+for (const name of ["refreshToken", "adminSession", "adminAuthEvent", "accountSetupToken", "team", "project", "leaveRequest", "leaveBalance"]) tables[name] = [];
 
 function stub(relative, exports) {
   const resolved = require.resolve(relative);
@@ -359,7 +362,9 @@ test("6. changing department removes the old department access", async () => {
 test("7. deactivating an employee removes department access", async () => {
   const leaver = await createEmployee({ name: "Leaver", email: "leaver@hq.test", department: "MARKETING" });
   assert.equal((await call(marketingApp, "GET", "/api/marketing/campaigns", leaver.id)).status, 200);
+  await prisma.adminSession.create({ data: { adminUserId: leaver.id } });
   await accounts.updateStatus({ id: leaver.id, status: "INACTIVE", actor: HR, req: {} });
+  assert.ok(tables.adminSession.filter((row) => row.adminUserId === leaver.id).every((row) => row.revokedAt), "deactivation ends live sessions");
   assert.deepEqual(access.inheritedGrants(asUser(leaver.id)), []);
   assert.equal((await call(marketingApp, "GET", "/api/marketing/campaigns", leaver.id)).status, 403);
   assert.equal((await call(directoryApp, "GET", "/api/hrm/departments/mine/employees", leaver.id)).status, 403);

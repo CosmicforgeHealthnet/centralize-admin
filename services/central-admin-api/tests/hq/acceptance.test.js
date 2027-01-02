@@ -124,6 +124,61 @@ test("corporate, request and export acceptance cases", async (t) => {
     }
   });
 
+  const ask = async (who, key, fields, scope = {}) => {
+    const draft = await who.post("/requests", { typeVersionId: w.type(key), targetScope: w.scope({ departmentId: w.departments.D07, ...scope }), purpose: `Synthetic ${key}`, fields });
+    const current = await who.get(`/requests/${draft.id}`);
+    await who.post(`/requests/${draft.id}/submit`, { draftVersion: current.draft.revision }, current.version);
+    return draft.id;
+  };
+  await step("an approved publication or product action is never reported as done by HQ", async () => {
+    const post = await prisma.socialPost.findFirst().catch(() => null);
+    assert.equal(post, null, "no live marketing record exists here");
+    for (const [key, destination, fields] of [["PUBLICATION", "MARKETING_PUBLICATION", { brand: "Karryam", channel: "EMAIL", audience: "Synthetic list" }], ["PRODUCT_ACTION", "PRODUCT_ACTION", { productKey: "karryam", capability: "drivers.review", target: "Synthetic case" }]]) {
+      const id = await ask(s.eze, key, fields);
+      const reviewer = (await prisma.hqRequestStep.findFirst({ where: { requestId: id, state: "READY" } })).assigneeId;
+      assert.equal((await w.decide(id, [s.head, s.chief, founder, alternate].find((p) => p.personId === reviewer))).status, "APPROVED");
+      const row = await w.row("REQUEST", id);
+      const r = await s.eze.raw("POST", `/requests/${id}/execute`, { ifMatch: row.version, body: { approvedVersionId: row.currentVersionId, destinationKeys: [destination] } });
+      const states = (await prisma.hqExecution.findMany({ where: { requestId: id } })).map((e) => e.state);
+      assert.ok(!states.includes("SUCCEEDED"), `${key} ${states}`);
+      assert.notEqual((await w.row("REQUEST", id)).status, "SUCCEEDED");
+      t.diagnostic(`${key} without an owner record: HTTP ${r.status} ${r.code || states}`);
+    }
+  });
+  await step("with no independent reviewer a request is blocked and nothing is skipped", async () => {
+    const held = await prisma.hqGrant.findMany({ where: { revokedAt: null, roleVersionRef: { roleActionRoleVersionIdList: { some: { actionKey: "mandate.read" } } } }, select: { id: true } });
+    const ids = held.map((g) => g.id);
+    await prisma.hqGrant.updateMany({ where: { id: { in: ids } }, data: { revokedAt: new Date() } });
+    const id = await ask(s.eze, "TRAVEL", { travelerId: s.eze.personId, itinerary: "Lagos to Jos", startsAt: later(7200), endsAt: later(8640), fundingNote: "Team budget" });
+    const row = await w.row("REQUEST", id);
+    assert.equal(row.status, "BLOCKED");
+    assert.match(row.blockedReason, /^NO_ELIGIBLE_REVIEWER_STAGE_\d$/);
+    await prisma.hqGrant.updateMany({ where: { id: { in: ids } }, data: { revokedAt: null } });
+  });
+  await step("a stage that needs two people waits for both", async () => {
+    const policy = await founder.post("/policies", { key: "PAIR_REVIEW", kind: "POLICY_EXCEPTION", conditions: { family: "POLICY_EXCEPTION" }, stages: [{ stage: 1, label: "Two people", slots: 2, quorum: 2, mandatory: true, requiredAction: "work.assign", dueMinutes: 1440 }], term: { startsAt: later(-1) } });
+    await w.act(founder, "POST", `/policies/${policy.id}/publish`, ["POLICY", policy.id], { revision: 1 }, { approve: "policy.publish" });
+    const type = await founder.post("/request-types", { key: "PAIR", name: "Two person review", family: "POLICY_EXCEPTION", category: "Governance", form: { fields: { topic: { kind: "label", required: true } } }, ownerOfficeId: w.offices["Hana Head post"], handlerKey: "HQ_PLANNING", policyId: policy.id });
+    await w.act(founder, "POST", `/request-types/${type.id}/publish`, ["REQUEST_TYPE", type.id], { revision: 1 }, { approve: "type.publish" });
+    const draft = await s.eze.post("/requests", { typeVersionId: type.id, targetScope: w.scope({ departmentId: w.departments.D07 }), purpose: "Two person check", fields: { topic: "Synthetic" } });
+    await s.eze.post(`/requests/${draft.id}/submit`, { draftVersion: 1 }, draft.version);
+    assert.equal((await w.decide(draft.id, s.head)).status, "IN_REVIEW");
+    await assert.rejects(w.decide(draft.id, s.head), /CONFLICT_OF_DUTY/);
+    assert.equal((await w.decide(draft.id, s.chief)).status, "APPROVED");
+  });
+  await step("a growing queue is reported, drains completely and repeats nothing", async () => {
+    await w.worker.drain();
+    const before = await prisma.hqNotice.count();
+    for (let i = 0; i < 40; i += 1) await s.head.post("/work", { title: `Queue item ${i}`, assigneeId: s.eze.personId, dueAt: later(1440), priority: "LOW" });
+    await prisma.hqOutbox.updateMany({ where: { state: "PENDING", nextAt: { lte: new Date() } }, data: { nextAt: new Date(Date.now() - 10 * 60_000) } });
+    const { probes } = require("../../src/modules/hq/platform/health");
+    const queue = async () => (typeof probes === "function" ? probes(w.deps) : probes).QUEUE();
+    assert.deepEqual(await queue(), { state: "DEGRADED", reasonCode: "BACKLOG" });
+    await w.worker.drain();
+    assert.equal(await prisma.hqOutbox.count({ where: { state: "PENDING", nextAt: { lte: new Date() } } }), 0);
+    assert.equal(await prisma.hqNotice.count(), before + 40);
+  });
+
   await step("an unrelated company group is invisible, even to the Founder", async () => {
     const { id: _i, createdAt: _c, updatedAt: _u, ...own } = await prisma.hqEntity.findUnique({ where: { id: w.entityId } });
     const id = crypto.randomUUID();

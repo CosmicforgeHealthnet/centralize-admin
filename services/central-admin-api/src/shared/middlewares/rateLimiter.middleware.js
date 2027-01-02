@@ -34,4 +34,14 @@ const passwordResetLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-module.exports = { globalLimiter, authLimiter, passwordResetLimiter };
+// Signed-in HQ traffic is limited per account, not per shared office address.
+const hqLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `hq:${req.adminUser.id}`,
+  handler: (_req, _res, next) => next(require("../hq/request-errors").hqError("RATE_LIMITED")),
+});
+
+module.exports = { globalLimiter, authLimiter, passwordResetLimiter, hqLimiter };

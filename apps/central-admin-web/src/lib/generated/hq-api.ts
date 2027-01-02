@@ -1781,8 +1781,8 @@ export interface HqResponses {
   getDepartmentsById: {
     code: string | null;
     counters: {
-      openWork: number;
-      overdueWork: number;
+      openWork?: number;
+      overdueWork?: number;
       staff: number;
     };
     endAt: string | null;

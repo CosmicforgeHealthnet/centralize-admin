@@ -14295,7 +14295,7 @@ paths:
                             type: "integer"
                           staff:
                             type: "integer"
-                        required: ["openWork", "overdueWork", "staff"]
+                        required: ["staff"]
                       endAt:
                         type: ["string", "null"]
                         format: "date-time"
