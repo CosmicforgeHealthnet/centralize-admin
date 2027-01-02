@@ -122,7 +122,7 @@ fi
 
 mode="${1:-}"
 case "$mode" in
-  --migrate-preflight|--migrate-apply|--services-preflight|--services-deploy|--services-remove|--production-schema-names|--containers|--staging-checks|--pilot-storage-setup|--storage-setup|--storage-check|--mail-diagnose|--marketing-access-diagnose) ;;
+  --migrate-preflight|--migrate-apply|--services-preflight|--services-deploy|--services-remove|--production-schema-names|--containers|--staging-checks|--pilot-storage-setup|--storage-setup|--storage-check|--mail-diagnose|--marketing-access-diagnose|--staging-evidence) ;;
   *) echo 'Usage (root): ca-mail-staging-ops.sh --migrate-preflight|--migrate-apply|--services-preflight|--services-deploy|--storage-setup|--storage-check|--staging-checks|--mail-diagnose|--marketing-access-diagnose [--target=production] | --services-remove|--production-schema-names|--containers|--pilot-storage-setup' >&2; exit 2 ;;
 esac
 [[ "$mode" == --pilot-storage-setup ]] && mode=--storage-setup
@@ -149,7 +149,7 @@ lock_holder() {
 # during a mutating Mail operation or the database isolation cutover, and a
 # concurrent production deploy waits for them instead of reporting a cutover.
 readonly_mode=false
-case "$mode" in --migrate-preflight|--services-preflight|--production-schema-names|--containers|--staging-checks|--storage-check|--mail-diagnose|--marketing-access-diagnose) readonly_mode=true ;; esac
+case "$mode" in --migrate-preflight|--services-preflight|--production-schema-names|--containers|--staging-checks|--storage-check|--mail-diagnose|--marketing-access-diagnose|--staging-evidence) readonly_mode=true ;; esac
 lock_kind=-x; [[ "$readonly_mode" == true ]] && lock_kind=-s
 mkdir -p /run/lock
 exec 8>"/run/lock/centralize-admin-mail-$target.lock"
@@ -1119,6 +1119,46 @@ marketing_access_diagnose() {
   pass 'read-only marketing access diagnostic recorded (counts, booleans, brand slugs only)'
 }
 
+# What the staging release gate and the running release really left behind:
+# exact images, gate receipts, the backup/rehearsal/apply log, tables and
+# constraints, rows kept, and every section of the API. Reads only, apart from
+# one synthetic account that is closed again.
+staging_evidence() {
+  identity || { fail "$target identity"; return 1; }
+  local bad=0 c image out log state=/var/lib/ca-staging-release-gate dir now
+  for c in "$APP" admin-server-staging-mail-mail-worker admin-server-staging-hq-worker; do
+    image="$(docker inspect -f '{{.Image}}' "$c" 2>/dev/null)" || { fail "$c is missing"; bad=1; continue; }
+    info "$c: $(docker inspect -f '{{.State.Status}} restarts={{.RestartCount}} started={{.State.StartedAt}} {{.Config.Image}}' "$c")"
+    info "$c: runs $(docker image inspect -f '{{join .RepoDigests " "}} revision={{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")"
+  done
+  if systemctl is-active --quiet ca-staging-release-gate.socket && [[ ! -e /etc/systemd/system/ca-staging-migrations.socket ]]; then pass 'the release gate listens; the earlier gate is gone'; else fail 'release gate sockets'; bad=1; fi
+  for out in $(ls -1t "$state/receipts" 2>/dev/null | head -3); do info "gate receipt: $(tr -d '\n' < "$state/receipts/$out" | tr -s ' ')"; done
+  # The newest run that applied something, and the newest gate run of all.
+  log="$(grep -lsE '^PASS: orders [0-9]+-[0-9]+ applied to ' $(ls -1dt "$BACKUP_BASE"/mail-staging-*/run.log) | head -1 || true)"
+  if [[ -n "$log" ]]; then
+    dir="$(dirname "$log")"; info "apply run: $dir"
+    grep -E '^(PASS|FAIL|INFO): ' "$log" | sort -u | cut -c1-300 | sed 's/^/  | /'
+    if (cd "$dir" && sha256sum --quiet -c "$DEST.dump.sha256") && docker exec -i "$DB" pg_restore --list < "$dir/$DEST.dump" >/dev/null; then pass "its backup is intact and readable ($(du -h "$dir/$DEST.dump" | cut -f1))"; else fail 'backup of the apply run'; bad=1; fi
+    now="$run_dir/counts-now.txt"; table_counts "$DEST" > "$now"
+    out="$(awk -F'|' 'NR==FNR{n[$1]=$2;next} !($1 in n){print $1" is gone";next} n[$1]+0<$2+0{print $1" "$2"->"n[$1]}' "$now" "$dir/source-counts.txt")"
+    if [[ -z "$out" ]]; then pass "all $(wc -l < "$dir/source-counts.txt") earlier tables exist with at least their earlier rows"; else info "earlier tables with fewer rows than at the backup: $(tr '\n' ';' <<<"$out")"; fi
+  else fail 'no applied run is recorded'; bad=1; fi
+  info "HQ schema: $(psql_db "$DEST" <<'SQL'
+SELECT json_build_object('tables', (SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename ~ '^hq_'),
+  'constraints', (SELECT json_object_agg(t, n) FROM (SELECT CASE contype WHEN 'p' THEN 'primary' WHEN 'f' THEN 'foreign' WHEN 'u' THEN 'unique' WHEN 'c' THEN 'check' ELSE contype::text END t, count(*) n FROM pg_constraint WHERE conrelid::regclass::text ~ '^"?hq_' AND contype <> 'n' GROUP BY 1) x),
+  'notValidated', (SELECT count(*) FROM pg_constraint WHERE conrelid::regclass::text ~ '^"?hq_' AND NOT convalidated),
+  'invalidIndexes', (SELECT count(*) FROM pg_index WHERE NOT indisvalid),
+  'triggers', (SELECT count(*) FROM pg_trigger WHERE tgrelid::regclass::text ~ '^"?hq_' AND NOT tgisinternal),
+  'openSyntheticSessions', (SELECT count(*) FROM admin_sessions s JOIN admin_users u ON u.id = s.admin_user_id WHERE u.email LIKE '%.example.invalid' AND s.revoked_at IS NULL AND s.absolute_expires_at > now()),
+  'activeSyntheticAccounts', (SELECT count(*) FROM admin_users WHERE email LIKE '%.example.invalid' AND status::text = 'ACTIVE'));
+SQL
+)"
+  out="$(docker exec -i -w /app "$APP" node - < "$BUNDLE_DIR/ca-staging-sections.js" 2>/dev/null | grep '^CA_SECTIONS ' | tail -1 || true)"
+  echo "${out:-CA_SECTIONS none}"
+  if [[ "$out" == 'CA_SECTIONS {"ok":true,'* ]]; then pass 'every section of the API answers'; else fail 'sections of the API'; bad=1; fi
+  return "$bad"
+}
+
 list_containers() {
   local id
   for id in $(docker ps -aq --no-trunc); do
@@ -1131,6 +1171,7 @@ case "$mode" in
   --containers) list_containers ;;
   --mail-diagnose) mail_diagnose ;;
   --marketing-access-diagnose) marketing_access_diagnose ;;
+  --staging-evidence) staging_evidence ;;
   --staging-checks) staging_checks ;;
   --storage-setup) storage_setup ;;
   --storage-check) storage_check ;;
